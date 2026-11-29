@@ -164,9 +164,9 @@ defmodule Fluffy.Backend.Phoenix do
     inert_if_kept(session, &submit(&1, navigation.submission, navigation.redirects))
   end
 
-  # The view that redirected is gone.
+  # The view that redirected is gone. A redirect a view reports after mounting starts a new count.
   def navigate(%Session{} = session, %Redirect{} = navigation) do
-    inert_if_kept(session, &follow_redirect(&1, navigation.destination, navigation.flash, navigation.redirects))
+    inert_if_kept(session, &follow_redirect(&1, navigation.destination, navigation.flash, 0))
   end
 
   def navigate(%Session{} = session, %StaticConn{conn: conn}) do
