@@ -17,7 +17,7 @@ BEFORE = "defmodule Example do\n  def value, do: 1 + 1\nend\n"
 AFTER = BEFORE.replace("1 + 1", "2")
 UNFORMATTED = AFTER.replace("do: 2", "do:\n    2")
 TITLE = f"Simplify {SOURCE}"
-BODY = "Nightly refactor focused on Static and LiveView drivers and form state. Review the diff before merging."
+BODY = "Share the conversion path to keep cookie fields consistent."
 
 
 def pr(branch, *, repo=REPO, draft=True):
@@ -25,6 +25,23 @@ def pr(branch, *, repo=REPO, draft=True):
 
 
 class NightlyTest(unittest.TestCase):
+    def test_normalization_describes_only_files_that_remain(self):
+        identity = {"base": "parent"}
+        files = {SOURCE: AFTER, "lib/formatting.ex": UNFORMATTED}
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(nightly, "check_verifier"),
+              patch.object(nightly.update, "blob", return_value=BEFORE),
+              patch.object(run, "capture", side_effect=[AFTER.encode(), BEFORE.encode()]),
+              patch.object(nightly, "stage", return_value="tree"),
+              patch.object(nightly, "output")):
+            directory = Path(tmp)
+            (directory / "proposal").mkdir()
+            nightly.write_proposal(directory / "proposal" / "proposal.json",
+                                   identity | {"files": files, "title": "Simplify both files", "body": BODY})
+            nightly.normalize("parent", directory, identity)
+            self.assertEqual(nightly.read_proposal(directory / "normalized" / "proposal.json", identity),
+                             ({SOURCE: AFTER}, TITLE, f"Changed: `{SOURCE}`."))
+
     def test_initial_schedule_and_original_manual_dispatch_keep_their_rules(self):
         with (tempfile.TemporaryDirectory() as directory,
               patch.object(nightly.playwright_pilot, "check_actor") as actor,
@@ -179,6 +196,7 @@ class NightlyTest(unittest.TestCase):
                 output.assert_not_called()
 
                 model.returncode = 0
+                model.events = [start, {"type": "text", "part": {"text": BODY}}, stop]
                 nightly.infer(parent, identity, directory)
                 output.assert_called_once_with("proposed", "true")
             proposal = directory / "proposal"
@@ -235,7 +253,8 @@ class NightlyTest(unittest.TestCase):
                   patch.object(run, "app_token", return_value=nullcontext("app")), redirect_stdout(io.StringIO())):
                 nightly.publish_pr("main", parent, "99", files, title, body)
                 push.assert_called_once_with(branch, "app", "")
-                payload = {"head": branch, "base": "main", "title": TITLE, "body": BODY, "draft": False}
+                payload = {"head": branch, "base": "main", "title": TITLE, "draft": False,
+                           "body": f"## Summary\n\n{BODY}\n\n## Verification\n\n`mix check` passed."}
                 api.assert_called_once_with("pulls", token="app", payload=payload)
 
                 api.reset_mock()
