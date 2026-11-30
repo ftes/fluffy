@@ -23,6 +23,6 @@ runs:
     - shell: bash
       run: npm install --global @opencode/cli@2.4.2
     - id: auth
-      uses: ftes/ci/opencode-auth@d96c96307cb566ff6e927c636cc41c8cc51111e5 # v1.0.15
+      uses: ftes/ci/opencode-auth@21efd0ad436427deae20681a57eec9787014f831 # v1.0.20
       with:
         client-id: ${{ inputs.client-id }}

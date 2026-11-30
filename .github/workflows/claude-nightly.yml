@@ -88,8 +88,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ftes/ci/setup@d96c96307cb566ff6e927c636cc41c8cc51111e5 # v1.0.15
-      - uses: ftes/ci/playwright-browser@d96c96307cb566ff6e927c636cc41c8cc51111e5 # v1.0.15
+      - uses: ftes/ci/setup@21efd0ad436427deae20681a57eec9787014f831 # v1.0.20
+      - uses: ftes/ci/playwright-browser@21efd0ad436427deae20681a57eec9787014f831 # v1.0.20
       - name: Prepare the test assets and pinned Playwright source
         run: |
           mix assets.build
