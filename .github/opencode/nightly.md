@@ -17,9 +17,8 @@ cleanups.
 Preserve observable behavior and driver boundaries. Do not add features, fix
 unrelated bugs, weaken tests, or change dependencies, configuration, or CI.
 Edit only existing Elixir source and test files. A separate job runs `mix check`.
-If you edit files, finish with a short PR description in plain prose. Say what
-changed, why it is simpler, and what behavior is preserved. Do not claim checks
-ran or include headings, links, or mentions.
+Use the formatted diff to describe what changed, why it is simpler, and what
+behavior is preserved. Submit that description with the editor's summary tool.
 
 If nothing is clearly worth proposing, or behavior is uncertain, leave the files
 unchanged. In that case, finish with a short explanation for the public CI log:
