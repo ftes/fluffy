@@ -14,7 +14,7 @@ defmodule Fluffy.Driver.Static do
 
   @impl true
   def open_browser(%Session{} = session, open_fun) do
-    endpoint = Session.context(session).http.endpoint
+    endpoint = Session.context(session).endpoint
     document = Session.page_state(session).client_dom.document
     Fluffy.OpenBrowser.write(document, Fluffy.OpenBrowser.static_asset_resolver(endpoint), open_fun)
     session
@@ -35,7 +35,7 @@ defmodule Fluffy.Driver.Static do
 
       %Expect{target: :page, kind: :url, expected: expected} ->
         actual = Session.current_page(session).url
-        base_url = Session.context(session).http.base_url
+        base_url = Session.context(session).base_url
         Expect.Internal.assert!(expectation, Expect.Internal.url_matches?(expected, base_url, actual), actual)
 
       %Expect{} ->
