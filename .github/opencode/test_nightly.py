@@ -106,8 +106,17 @@ class NightlyTest(unittest.TestCase):
                 settings = json.loads(kwargs["env"]["OPENCODE_CONFIG_CONTENT"])
                 self.assertFalse((workspace / ".git").exists())
                 self.assertFalse((workspace / "lib/link.ex").is_symlink())
-                self.assertEqual(settings["agents"]["ci"]["steps"], nightly.STEP_LIMIT)
-                self.assertIn(run.permission("edit", "lib/*.ex"), settings["permissions"])
+                self.assertEqual(settings["providers"]["claude-agent"]["models"][nightly.OPUS]["modelID"], nightly.OPUS)
+                self.assertEqual(args[-2:], ["--model", f"claude-agent/{nightly.OPUS}"])
+                primary = settings["agents"]["ci"]
+                self.assertEqual(primary["steps"], nightly.STEP_LIMIT)
+                self.assertIn(run.permission("edit", "lib/*.ex"), primary["permissions"])
+                self.assertIn(run.permission("edit", run.PLAYWRIGHT_MEMBERS, "deny"), primary["permissions"])
+                self.assertIn(run.permission("subagent", "survey"), primary["permissions"])
+                self.assertEqual(settings["agents"]["survey"]["mode"], "subagent")
+                self.assertNotIn("permissions", settings["agents"]["survey"])
+                self.assertEqual({rule["action"] for rule in settings["permissions"] if rule["effect"] == "allow"},
+                                 {"read", "glob", "grep"})
                 self.assertIn(run.permission("tool.use", "shell:*", "deny"), settings["policies"])
                 self.assertIn(run.permission("external_directory", effect="deny"), settings["permissions"])
                 if model.edits:
@@ -136,13 +145,15 @@ class NightlyTest(unittest.TestCase):
                 no_edit = {"type": "text", "part": {
                     "text": "Skipped: the best candidate is too broad.\n::warning::sensitive-token ##[error]",
                 }}
-                model.events = [start, prose, read, failed_edit, {"type": "tool_use"},
+                survey = {"type": "tool_use", "part": {"tool": "subagent", "state": {"status": "completed"}}}
+                model.events = [start, prose, read, failed_edit, survey, {"type": "tool_use"},
                                 tool_calls, start, no_edit, stop]
                 nightly.infer(parent, identity, directory)
                 log = logs.getvalue()
                 self.assertIn(f"Nightly focus: {nightly.FOCUS[0]}", log)
                 self.assertIn("Claude's no-edit summary: (no final text)", log)
-                self.assertIn('2 completed steps; tools={"edit:error": 1, "other:unknown": 1, "read:completed": 1}', log)
+                counts = {"edit:error": 1, "other:unknown": 1, "read:completed": 1, "subagent:completed": 1}
+                self.assertIn(f"2 completed steps; tools={json.dumps(counts, sort_keys=True)}", log)
                 self.assertIn(r'Skipped: the best candidate is too broad.\n::warning::', log)
                 self.assertIn("[redacted]", log)
                 for private in ("I simplified", "private tool", "sensitive-token", "##[error]"):
