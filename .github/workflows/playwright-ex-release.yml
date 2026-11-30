@@ -1,22 +1,24 @@
-name: PlaywrightEx Update Pilot
+name: PlaywrightEx Release Update
 
 on:
+  schedule:
+    - cron: "37 4 * * *"
   workflow_dispatch:
     inputs:
       release:
-        description: "Exact newer PlaywrightEx Hex release (for example, 1.65.0)"
-        required: true
+        description: "Exact PlaywrightEx Hex release (defaults to latest)"
+        required: false
         type: string
 
 concurrency:
-  group: playwright-ex-pilot
+  group: playwright-ex-release
   cancel-in-progress: false
 
 permissions: {}
 
 env:
   BASE_BRANCH: ${{ github.event.repository.default_branch }}
-  PLAYWRIGHT_TO: ${{ inputs.release }}
+  TRIGGERING_ACTOR: ${{ github.triggering_actor }}
 
 jobs:
   prepare:
@@ -27,6 +29,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      release: ${{ steps.select.outputs.release }}
       previous: ${{ steps.select.outputs.previous }}
       context: ${{ steps.upload.outputs.artifact-id }}
     steps:
@@ -37,11 +40,13 @@ jobs:
       - name: Check maintainer, release and branch
         id: select
         env:
+          PLAYWRIGHT_TO: ${{ inputs.release }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -B .github/opencode/playwright_pilot.py select
       - name: Prepare bounded upstream and inventory context
         if: steps.select.outputs.previous != ''
         env:
+          PLAYWRIGHT_TO: ${{ steps.select.outputs.release }}
           PLAYWRIGHT_FROM: ${{ steps.select.outputs.previous }}
         run: python3 -B .github/opencode/playwright_pilot.py context
       - id: upload
@@ -54,6 +59,8 @@ jobs:
 
   classify:
     needs: prepare
+    env:
+      PLAYWRIGHT_TO: ${{ needs.prepare.outputs.release }}
     if: needs.prepare.outputs.context != '' && github.actor == github.triggering_actor
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -67,10 +74,15 @@ jobs:
           ref: ${{ github.sha }}
           sparse-checkout: .github/opencode
           persist-credentials: false
-      - name: Install pinned OpenCode and Claude Code
+      - name: Check release workflow actor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/opencode/playwright_pilot.py authorize
+      - uses: ftes/ci/opencode-install@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
+      - name: Install pinned Claude Code
         run: | # zizmor: ignore[adhoc-packages] (exact CLI and native binary versions)
           npm install --prefix "$RUNNER_TEMP/pilot-tools" --no-audit --no-fund \
-            @opencode/cli@2.4.2 @anthropic-ai/claude-code@2.1.332
+            @anthropic-ai/claude-code@2.1.332
           echo "$RUNNER_TEMP/pilot-tools/node_modules/.bin" >> "$GITHUB_PATH"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -107,6 +119,7 @@ jobs:
           --health-timeout 5s
           --health-retries 30
     env:
+      PLAYWRIGHT_TO: ${{ needs.prepare.outputs.release }}
       MIX_ENV: test
     outputs:
       verified: ${{ steps.upload.outputs.artifact-id }}
@@ -117,6 +130,8 @@ jobs:
           persist-credentials: false
       - name: Set up Elixir and Erlang
         uses: ftes/ci/setup@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
+        with:
+          cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.classify.outputs.proposal }}
@@ -133,7 +148,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: verify
+    needs: [prepare, verify]
     if: github.actor == github.triggering_actor
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -144,6 +159,7 @@ jobs:
       actions: read
       id-token: write
     env:
+      PLAYWRIGHT_TO: ${{ needs.prepare.outputs.release }}
       GIT_CONFIG_NOSYSTEM: '1'
       GIT_CONFIG_GLOBAL: /dev/null
     steps:

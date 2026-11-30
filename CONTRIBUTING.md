@@ -42,12 +42,14 @@ in `AGENTS.md`.
 
 ## Updating PlaywrightEx
 
-Maintainers can run **PlaywrightEx Update Pilot** on the default branch from Actions with an
-exact newer Hex release. It checks the prepared update with `mix check` before opening a draft
-with the normal PR checks. PlaywrightEx dependency and inventory changes use manual review.
-Review the member classifications and release notes before marking it ready. A repeated release
-with an existing pilot PR is skipped. If a run pushes the branch
-but stops before opening the PR, inspect the branch before removing it and dispatching again.
+**PlaywrightEx Release Update** checks Hex daily at 04:37 UTC. Maintainers can also run it on
+the default branch from Actions, optionally selecting an exact release. Only a newer release
+gets a draft PR, after `mix check` passes. Review the member classifications, release notes and
+normal PR checks before marking it ready.
+
+The updater skips releases with an existing update branch or any previous update PR, even a
+closed one. If publication stops after the push, inspect the branch and open the draft manually;
+reruns do not recover or replace it.
 
 To prepare the requirement, lockfiles and usage rules locally, run
 `elixir dev/playwright_release.exs prepare <version>`.
