@@ -150,9 +150,19 @@ def validate(data):
 def proposal_summary(text):
     text = text.strip()
     if (len(text) > SUMMARY_LIMIT or any(not char.isprintable() and char != "\n" for char in text)
-            or re.search(r"<|```|~~~|[@#][\w-]+|https?://|/agent\b|!\[|\]\(", text, re.IGNORECASE)):
+            or re.search(r"</?[a-z][^>]*>|<[!?]|```|~~~|[@#][\w-]+|https?://|/agent\b|!\[|\]\(",
+                         text, re.IGNORECASE)):
         return ""
     return text
+
+
+def changed_files_summary(files):
+    return "Changed: " + ", ".join(f"`{path}`" for path in sorted(files)) + "."
+
+
+def proposal_title(files):
+    title = f"Simplify {', '.join(sorted(files))}"
+    return title if len(title) <= 120 else title[:117] + "..."
 
 
 def infer(parent, identity, directory):
@@ -177,11 +187,8 @@ def infer(parent, identity, directory):
         excerpt = json.dumps(summary[:800]).replace("##[", r"\u0023#[")
         print(f"Claude's no-edit summary: {excerpt if summary else '(no final text)'}")
         return
-    title = f"Simplify {', '.join(sorted(files))}"
-    if len(title) > 120:
-        title = title[:117] + "..."
-    body = proposal_summary(summary) or "Changed: " + ", ".join(f"`{path}`" for path in sorted(files)) + "."
-    proposal = identity | {"files": files, "title": title, "body": body}
+    body = proposal_summary(summary) or changed_files_summary(files)
+    proposal = identity | {"files": files, "title": proposal_title(files), "body": body}
     write_proposal(directory / "proposal.json", proposal)
     output("proposed", "true")
 
@@ -233,6 +240,9 @@ def normalize(parent, directory, identity):
         return
     artifact = directory / "normalized" / "proposal.json"
     artifact.parent.mkdir()
+    if normalized.keys() != files.keys():
+        title = proposal_title(normalized)
+        body = changed_files_summary(normalized)
     write_proposal(artifact, identity | {"files": normalized, "title": title, "body": body})
     output("tree", stage(parent, normalized))
 

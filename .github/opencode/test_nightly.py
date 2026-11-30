@@ -25,6 +25,23 @@ def pr(branch, *, repo=REPO, draft=True):
 
 
 class NightlyTest(unittest.TestCase):
+    def test_normalization_describes_only_files_that_remain(self):
+        identity = {"base": "parent"}
+        files = {SOURCE: AFTER, "lib/formatting.ex": UNFORMATTED}
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.object(nightly, "check_verifier"),
+              patch.object(nightly.update, "blob", return_value=BEFORE),
+              patch.object(run, "capture", side_effect=[AFTER.encode(), BEFORE.encode()]),
+              patch.object(nightly, "stage", return_value="tree"),
+              patch.object(nightly, "output")):
+            directory = Path(tmp)
+            (directory / "proposal").mkdir()
+            nightly.write_proposal(directory / "proposal" / "proposal.json",
+                                   identity | {"files": files, "title": "Simplify both files", "body": BODY})
+            nightly.normalize("parent", directory, identity)
+            self.assertEqual(nightly.read_proposal(directory / "normalized" / "proposal.json", identity),
+                             ({SOURCE: AFTER}, TITLE, f"Changed: `{SOURCE}`."))
+
     def test_initial_schedule_and_original_manual_dispatch_keep_their_rules(self):
         with (tempfile.TemporaryDirectory() as directory,
               patch.object(nightly.playwright_pilot, "check_actor") as actor,
