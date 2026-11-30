@@ -8,5 +8,8 @@ Preserve observable behavior and driver boundaries. Do not add features, fix
 unrelated bugs, weaken tests, or change dependencies, configuration, or CI.
 Edit only existing Elixir source and test files. A separate job runs `mix check`.
 If nothing is clearly worth proposing, or behavior is uncertain, leave the files
-unchanged and return `{}`. Otherwise return exactly one JSON object with `title`
-(an imperative one-line commit subject) and `body` (a short PR explanation).
+unchanged and use {} as your final answer. If you made an edit, use this shape:
+{"title":"Imperative one-line commit subject","body":"Short PR explanation"}
+
+After your last tool call, give only the JSON object. Do not add a summary outside
+the object, wrap it in a Markdown fence, or include any other text.
