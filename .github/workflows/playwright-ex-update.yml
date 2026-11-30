@@ -111,7 +111,7 @@ jobs:
       - name: Check that the verifier has no OIDC
         run: python3 -B .github/opencode/playwright_update.py check-verifier
       - name: Set up toolchain and deps
-        uses: ftes/ci/setup@21efd0ad436427deae20681a57eec9787014f831 # v1.0.20
+        uses: ftes/ci/setup@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
       - name: Prepare and verify the dependency update
         env:
           GH_TOKEN: ${{ github.token }}
