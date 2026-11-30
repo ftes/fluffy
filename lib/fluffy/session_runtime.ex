@@ -127,38 +127,20 @@ defmodule Fluffy.SessionRuntime do
     {:reply, {:ok, external_pages[external_id]}, %{state | external_pages: external_pages}}
   end
 
-  def handle_call({:page_state, id, page_state}, _from, state) do
-    case fetch_page(state, id) do
-      {:ok, page} -> {:reply, :ok, %{state | pages: Map.put(state.pages, id, %{page | state: page_state})}}
-      {:error, _} = error -> {:reply, error, state}
-    end
-  end
+  def handle_call({:page_state, id, page_state}, _from, state),
+    do: update_page_reply(state, id, &%{&1 | state: page_state})
 
-  def handle_call({:replace_page, page}, _from, state) do
-    case fetch_page(state, page.id) do
-      {:ok, _previous} -> {:reply, :ok, %{state | pages: Map.put(state.pages, page.id, page)}}
-      {:error, _} = error -> {:reply, error, state}
-    end
-  end
+  def handle_call({:replace_page, page}, _from, state), do: update_page_reply(state, page.id, fn _previous -> page end)
 
   def handle_call({:close_page, id}, _from, state), do: {:reply, :ok, remove_page(state, id)}
 
-  def handle_call({:initialize, backend, context, page}, _from, %{backend: nil} = state) do
-    case backend.prepare_page(context, page) do
-      {:ok, registration} -> register_page_reply(%{state | backend: backend, context: context}, registration)
-      {:error, _} = error -> {:reply, error, state}
-    end
-  end
+  def handle_call({:initialize, backend, context, page}, _from, %{backend: nil} = state),
+    do: register_page_reply(%{state | backend: backend, context: context}, page, state)
 
   def handle_call({:initialize, _backend, _context, _registration}, _from, state),
     do: {:reply, {:error, "session is already initialized"}, state}
 
-  def handle_call({:register_page, page}, _from, state) do
-    case state.backend.prepare_page(state.context, page) do
-      {:ok, registration} -> register_page_reply(state, registration)
-      {:error, _} = error -> {:reply, error, state}
-    end
-  end
+  def handle_call({:register_page, page}, _from, state), do: register_page_reply(state, page, state)
 
   def handle_call(:resources, _from, state),
     do: {:reply, {:ok, Enum.map(state.resources, fn {resource, _cleanup} -> resource end)}, state}
@@ -248,10 +230,20 @@ defmodule Fluffy.SessionRuntime do
     end
   end
 
-  defp register_page_reply(state, registration) do
-    case put_page(state, registration) do
-      {:ok, id, updated} -> {:reply, {:ok, id}, updated}
+  defp update_page_reply(state, id, update) do
+    case fetch_page(state, id) do
+      {:ok, page} -> {:reply, :ok, %{state | pages: Map.put(state.pages, id, update.(page))}}
       {:error, _} = error -> {:reply, error, state}
+    end
+  end
+
+  # Registers `page` in `state`; on failure the runtime keeps `unchanged`.
+  defp register_page_reply(state, page, unchanged) do
+    with {:ok, registration} <- state.backend.prepare_page(state.context, page),
+         {:ok, id, updated} <- put_page(state, registration) do
+      {:reply, {:ok, id}, updated}
+    else
+      {:error, _} = error -> {:reply, error, unchanged}
     end
   end
 
