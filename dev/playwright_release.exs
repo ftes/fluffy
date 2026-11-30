@@ -7,7 +7,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
   @consumer_lock "integration/consumer/mix.lock"
   @guides ["docs/installation.md", "usage-rules.md"]
   @lock_entry ~r/^  "playwright": \{:hex, :playwright_ex, "([^"]+)"[^\n]*/m
-  @requirement ~r/^([ \t]*\{:playwright, ")~> [^"]+(", hex: :playwright_ex\},)$/m
+  @requirement ~r/^([ \t]*\{:playwright, ")~> ([^"]+)(", hex: :playwright_ex\},)$/m
 
   def main(["prepare", release]) do
     File.cd!(Path.expand("..", __DIR__), fn -> prepare(version!(release)) end)
@@ -27,11 +27,13 @@ defmodule Fluffy.Dev.PlaywrightRelease do
     originals = Map.new(paths, &{&1, File.read!(&1)})
     config = originals[@project]
 
-    if length(Regex.scan(@requirement, config)) != 1 do
-      raise "Expected one PlaywrightEx requirement in #{@project}"
-    end
+    previous_floor =
+      case Regex.scan(@requirement, config) do
+        [[_, _, version, _]] -> version
+        _ -> raise "Expected one PlaywrightEx requirement in #{@project}"
+      end
 
-    {_, previous} = lock_entry!(originals[@lock], @lock)
+    lock_entry!(originals[@lock], @lock)
     lock_entry!(originals[@oldest_lock], @oldest_lock)
 
     try do
@@ -51,7 +53,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
       File.write!(@lock, newest)
       mix(["setup"])
       mix(["usage_rules.sync", "--yes"])
-      if previous != release, do: update_notes(previous, release)
+      if previous_floor != release, do: update_notes(previous_floor, release)
     rescue
       error ->
         Enum.each(originals, fn {path, content} -> File.write!(path, content) end)
@@ -66,7 +68,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
 
     for path <- @guides do
       original = File.read!(path)
-      updated = String.replace(original, "~> #{previous}", "~> #{release}")
+      updated = String.replace(original, ~s({:playwright, "~> #{previous}"), ~s({:playwright, "~> #{release}"))
       if updated != original, do: File.write!(path, updated)
     end
 
@@ -85,7 +87,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
 
   defp set_requirement(config, requirement) do
     updated =
-      Regex.replace(@requirement, config, fn _, before, after_requirement ->
+      Regex.replace(@requirement, config, fn _, before, _version, after_requirement ->
         before <> requirement <> after_requirement
       end)
 
