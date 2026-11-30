@@ -12,7 +12,12 @@ concurrency:
 permissions: {}
 
 env:
-  BASE_BRANCH: ${{ github.event.repository.default_branch }}
+  NIGHTLY_MIN_ROLE: maintain
+  NIGHTLY_MAX_FILE_BYTES: "262144"
+  NIGHTLY_MAX_WORKSPACE_BYTES: "8388608"
+  NIGHTLY_MAX_ARTIFACT_BYTES: "524288"
+  # The old Fluffy policy excludes generated members and dotted module filenames.
+  NIGHTLY_EXCLUSIONS: "test/support/playwright_members.ex *.*.ex *.*.exs"
 
 jobs:
   infer:
@@ -32,23 +37,36 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check eligibility and collect recent PR titles
-        id: select
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-        run: python3 -B .github/opencode/nightly.py select
-      - name: Install pinned OpenCode and Claude Code
+      - id: focus
+        name: Pick tonight's focus
+        run: |
+          areas=(
+            "Static and LiveView drivers and form state (lib/fluffy/driver/{static,live,phoenix}*)"
+            "Playwright driver and backend (lib/fluffy/{driver,backend}/playwright*)"
+            "HTML semantics, locators, and actionability (lib/fluffy/locator*, lib/fluffy/driver/phoenix/)"
+            "public API and options (lib/fluffy.ex, lib/fluffy/{page,expect,options}*)"
+            "sessions, backends, and events (lib/fluffy/{session,backend,event}*)"
+            "timeouts and test context (lib/fluffy/{timeouts,deadline,test_timeout,test_info}.ex)"
+            "tests and support code (test/), without weakening what a test checks"
+          )
+          echo "area=${areas[$(((10#$(date -u +%j) - 1) % ${#areas[@]}))]}" >> "$GITHUB_OUTPUT"
+      - id: select
+        uses: ftes/ci/opencode-nightly@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
+        with:
+          phase: select
+          focus: ${{ steps.focus.outputs.area }}
+      - name: Build the trusted Mix formatter
         if: steps.select.outputs.eligible == 'true'
-        run: | # zizmor: ignore[adhoc-packages] (exact CLI versions, before model authentication)
-          npm install --prefix "$RUNNER_TEMP/nightly-tools" --no-audit --no-fund \
-            @opencode/cli@2.4.2 @anthropic-ai/claude-code@2.1.332
-      - name: Propose one change with Claude Code Opus
+        run: docker build -f .github/nightly-formatter.Dockerfile -t nightly-formatter .
+      - id: infer
         if: steps.select.outputs.eligible == 'true'
-        id: infer
-        env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: PATH="$RUNNER_TEMP/nightly-tools/node_modules/.bin:$PATH" python3 -B .github/opencode/nightly.py infer
+        uses: ftes/ci/opencode-nightly@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
+        with:
+          phase: infer
+          prompt: .github/opencode/nightly.md
+          exclude: ${{ env.NIGHTLY_EXCLUSIONS }}
+          editor-tools: "true"
+          claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       - id: upload
         if: steps.infer.outputs.proposed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -89,7 +107,11 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: ftes/ci/setup@21efd0ad436427deae20681a57eec9787014f831 # v1.0.20
+        with:
+          cache: "false"
       - uses: ftes/ci/playwright-browser@21efd0ad436427deae20681a57eec9787014f831 # v1.0.20
+        with:
+          cache: "false"
       - name: Prepare the test assets and pinned Playwright source
         run: |
           mix assets.build
@@ -100,7 +122,10 @@ jobs:
           path: ${{ runner.temp }}/proposal
       - name: Format with the trusted checkout
         id: normalize
-        run: python3 -B .github/opencode/nightly.py normalize
+        uses: ftes/ci/opencode-nightly@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
+        with:
+          phase: normalize
+          exclude: ${{ env.NIGHTLY_EXCLUSIONS }}
       # Seal both the files and their tree before the checked code can run.
       - id: seal
         if: steps.normalize.outputs.tree != ''
@@ -112,9 +137,11 @@ jobs:
           retention-days: 1
       - name: Check the proposed tree
         if: steps.seal.outputs.artifact-id != ''
-        env:
-          CHECKED_TREE: ${{ steps.normalize.outputs.tree }}
-        run: python3 -B .github/opencode/nightly.py verify
+        uses: ftes/ci/opencode-nightly@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
+        with:
+          phase: verify
+          sealed-tree: ${{ steps.normalize.outputs.tree }}
+          exclude: ${{ env.NIGHTLY_EXCLUSIONS }}
 
   publish:
     needs: verify
@@ -138,10 +165,11 @@ jobs:
           artifact-ids: ${{ needs.verify.outputs.normalized }}
           path: ${{ runner.temp }}/normalized
       - name: Open the checked PR for review
+        uses: ftes/ci/opencode-nightly@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
         env:
-          GH_TOKEN: ${{ github.token }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          CHECKED_TREE: ${{ needs.verify.outputs.tree }}
           GIT_CONFIG_NOSYSTEM: '1'
           GIT_CONFIG_GLOBAL: /dev/null
-        run: python3 -B .github/opencode/nightly.py publish
+        with:
+          phase: publish
+          sealed-tree: ${{ needs.verify.outputs.tree }}
+          exclude: ${{ env.NIGHTLY_EXCLUSIONS }}
