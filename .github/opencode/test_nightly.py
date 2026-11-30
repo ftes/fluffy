@@ -16,8 +16,8 @@ SOURCE = "lib/example.ex"
 BEFORE = "defmodule Example do\n  def value, do: 1 + 1\nend\n"
 AFTER = BEFORE.replace("1 + 1", "2")
 UNFORMATTED = AFTER.replace("do: 2", "do:\n    2")
-TITLE = "Simplify value"
-BODY = "Return the same result directly."
+TITLE = "Simplify Static and LiveView drivers and form state"
+BODY = "Nightly refactor focused on Static and LiveView drivers and form state. Review the diff before merging."
 
 
 def pr(branch, *, repo=REPO, draft=True):
@@ -94,25 +94,62 @@ class NightlyTest(unittest.TestCase):
             run.git("-c", "user.name=Test", "-c", "user.email=test@example.net", "commit", "-qm", "base")
             parent = run.git("rev-parse", "HEAD")
             identity = {"repository": REPO, "run": "99", "base": parent}
-            (directory / "context.json").write_text("{}")
+            (directory / "context.json").write_text(json.dumps({"focus": nightly.FOCUS[0]}))
+            subprocess_run = nightly.subprocess.run
 
-            def model(_, *, workspace, settings):
+            def model(args, **kwargs):
+                if list(args[:3]) == ["opencode", "--standalone", "auth"]:
+                    return nightly.subprocess.CompletedProcess(args, 0)
+                if list(args[:3]) != ["opencode", "--standalone", "run"]:
+                    return subprocess_run(args, **kwargs)
+                workspace = kwargs["cwd"]
+                settings = json.loads(kwargs["env"]["OPENCODE_CONFIG_CONTENT"])
                 self.assertFalse((workspace / ".git").exists())
                 self.assertFalse((workspace / "lib/link.ex").is_symlink())
+                self.assertEqual(settings["agents"]["ci"]["steps"], nightly.STEP_LIMIT)
                 self.assertIn(run.permission("edit", "lib/*.ex"), settings["permissions"])
                 self.assertIn(run.permission("tool.use", "shell:*", "deny"), settings["policies"])
                 self.assertIn(run.permission("external_directory", effect="deny"), settings["permissions"])
                 if model.edits:
                     (workspace / SOURCE).write_text(UNFORMATTED)
-                    return {"title": TITLE, "body": BODY}
-                return {}
+                return nightly.subprocess.CompletedProcess(
+                    args, model.returncode, stdout="\n".join(map(json.dumps, model.events)).encode(),
+                )
 
+            start = {"type": "step_start"}
+            stop = {"type": "step_finish", "part": {"reason": "stop"}}
+            prose = {"type": "text", "part": {"text": "I simplified the example."}}
+            tool_calls = {"type": "step_finish", "part": {"reason": "tool-calls"}}
             model.edits = False
-            with (patch.object(nightly.playwright_pilot, "claude_json", side_effect=model),
+            model.returncode = 0
+            model.events = [start, stop]
+            with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test"),
+                  patch.object(nightly.subprocess, "run", side_effect=model),
                   patch.object(nightly, "output") as output, redirect_stdout(io.StringIO())):
                 nightly.infer(parent, identity, directory)
+                model.events = [start, prose, stop]
+                nightly.infer(parent, identity, directory)
                 output.assert_not_called()
+                self.assertFalse((directory / "proposal.json").exists())
+
                 model.edits = True
+                failures = (
+                    ([start, prose], "not_final"),
+                    ([start, prose, stop, {"type": "error", "error": {"type": "provider.auth"}}], "upstream_error"),
+                    ([start, tool_calls] * (nightly.STEP_LIMIT - 1) + [start, prose, stop], "step_limit"),
+                )
+                for records, category in failures:
+                    model.events = records
+                    with self.subTest(category=category), self.assertRaisesRegex(ValueError, rf"\[{category}\]"):
+                        nightly.infer(parent, identity, directory)
+                    self.assertFalse((directory / "proposal.json").exists())
+                model.events = [start, prose, stop]
+                model.returncode = 130
+                with self.assertRaises(nightly.subprocess.CalledProcessError):
+                    nightly.infer(parent, identity, directory)
+                output.assert_not_called()
+
+                model.returncode = 0
                 nightly.infer(parent, identity, directory)
                 output.assert_called_once_with("proposed", "true")
             proposal = directory / "proposal"
@@ -124,8 +161,6 @@ class NightlyTest(unittest.TestCase):
                 nightly.read_proposal(raw, identity | {"run": "100"})
 
             # Keep real Git subprocesses and check both Mix invocations' inputs.
-            subprocess_run = nightly.subprocess.run
-
             def mix_process(args, **kwargs):
                 if args == ("mix", "format", "--stdin-filename", SOURCE, "-"):
                     self.assertEqual(Path(SOURCE).read_text(), BEFORE)

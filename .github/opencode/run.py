@@ -152,9 +152,10 @@ def config():
     }
 
 
-def result_from_events(events, *, allow_tools=True):
+def result_from_events(events, *, allow_tools=True, require_json=True, step_limit=None):
     chunks = []
     finished = False
+    steps = 0
     for number, line in enumerate(events, 1):
         try:
             event = json.loads(line)
@@ -180,11 +181,16 @@ def result_from_events(events, *, allow_tools=True):
         if kind == "step_start":
             chunks = []
             finished = False
-        if kind == "text":
+        if kind == "text" and require_json:
             chunks.append(value)
         if kind == "step_finish":
+            steps += 1
             finished = value == "stop"
     check(finished, "OpenCode response [not_final]: OpenCode did not finish its final answer")
+    # OpenCode can finish with "stop" on the last, tool-disabled step at its configured limit.
+    check(step_limit is None or steps < step_limit, "OpenCode response [step_limit]: agent step limit reached")
+    if not require_json:
+        return
     final = "".join(chunks)
     check(final.strip(), "OpenCode response [empty_final]: the completed step returned no text")
     try:

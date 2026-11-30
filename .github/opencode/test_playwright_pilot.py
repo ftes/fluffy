@@ -123,7 +123,7 @@ class PlaywrightPilotTest(unittest.TestCase):
         result = subprocess.CompletedProcess([], 0, stdout=stdout.encode())
         with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test"),
               patch.object(subprocess, "run", return_value=result)):
-            self.assertEqual(pilot.claude_json("Return JSON."), answer)
+            self.assertEqual(pilot.claude_session("Return JSON."), answer)
 
     def test_failed_claude_process_reports_only_the_safe_upstream_category(self):
         result = subprocess.CompletedProcess([], 1, stdout=b'{"type":"error","error":'
@@ -131,7 +131,7 @@ class PlaywrightPilotTest(unittest.TestCase):
         with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test"),
               patch.object(subprocess, "run", return_value=result)):
             with self.assertRaisesRegex(ValueError, r"\[upstream_error\]: provider\.auth$"):
-                pilot.claude_json("Return JSON.")
+                pilot.claude_session("Return JSON.")
 
     def test_classifications_are_typed_data_and_cannot_replace_inventory_code(self):
         proposal = {"members": {"Playwright.Page": {"old_member": None, "new_member": ["unwrap", "gap"]}}}
