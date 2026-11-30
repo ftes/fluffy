@@ -69,6 +69,13 @@ human and agent reviews alike.
 - A PR fixes its issue. Edge cases and gaps that predate it are follow-ups: note them
   instead of adding code for them in the PR.
 
+## Nightly improvements
+
+The nightly rotates through Fluffy's code and can leave one small refactor as a draft after
+`mix check`, or skip. Normal PR CI runs on the draft. Review it, mark it ready, or close it;
+the nightly leaves existing PRs alone and waits while its previous draft or PR is open.
+Maintainers can also run `gh workflow run claude-nightly.yml --ref main`.
+
 ## Asking the agent
 
 Maintainers can use `/agent` followed by a request in an issue, PR comment, or review.

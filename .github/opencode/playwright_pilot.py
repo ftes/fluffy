@@ -37,9 +37,12 @@ def public_json(url):
 def check_actor():
     run.check(os.environ["GITHUB_ACTOR"] == os.environ["GITHUB_TRIGGERING_ACTOR"],
               "Only the original maintainer can rerun this pilot")
-    actor = quote(os.environ["GITHUB_ACTOR"], safe="")
-    role = run.api(f"collaborators/{actor}/permission")["role_name"]
-    run.check(role in ("admin", "maintain"), "The PlaywrightEx pilot requires the repository maintain or admin role")
+    check_maintainer(os.environ["GITHUB_ACTOR"])
+
+
+def check_maintainer(login):
+    role = run.api(f"collaborators/{quote(login, safe='')}/permission")["role_name"]
+    run.check(role in ("admin", "maintain"), "This workflow requires the repository maintain or admin role")
 
 
 def may_publish(release, base):
@@ -146,7 +149,7 @@ def model_settings():
     }
 
 
-def classify(context):
+def claude_json(prompt, *, workspace=None, settings=None):
     update.check_verifier()
     token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
     run.check(token, "CLAUDE_CODE_OAUTH_TOKEN is required")
@@ -158,7 +161,7 @@ def classify(context):
             HOME=f"{profile}/home", CLAUDE_CONFIG_DIR=f"{profile}/claude",
             XDG_CONFIG_HOME=f"{profile}/config", XDG_DATA_HOME=f"{profile}/data",
             XDG_CACHE_HOME=f"{profile}/cache", XDG_STATE_HOME=f"{profile}/state",
-            CLAUDE_CODE_OAUTH_TOKEN=token, OPENCODE_CONFIG_CONTENT=json.dumps(model_settings()),
+            CLAUDE_CODE_OAUTH_TOKEN=token, OPENCODE_CONFIG_CONTENT=json.dumps(settings or model_settings()),
             OPENCODE_DISABLE_PROJECT_CONFIG="1", OPENCODE_CONFIG_PROJECT_DISABLE="1",
         )
         Path(env["HOME"]).mkdir()
@@ -168,17 +171,20 @@ def classify(context):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         result = subprocess.run(
             [*opencode, "run", "--archived", "--format", "json", "--agent", "ci", "--model", MODEL],
-            cwd=cwd, env=env, input=PROMPT + "\n" + json.dumps(context), text=True,
+            cwd=workspace or cwd, env=env, input=prompt, text=True,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
         )
     try:
         events = [json.loads(line) for line in result.stdout.splitlines()]
-        run.check(not any(event["type"] in ("tool_use", "error") for event in events),
-                  "Unexpected tool use or provider error")
-        proposal = validate_classifications(run.result_from_events(result.stdout.splitlines()))
+        if workspace is None:
+            run.check(not any(event["type"] == "tool_use" for event in events), "Unexpected tool use")
+        return run.result_from_events(result.stdout.splitlines())
     except (KeyError, ValueError) as error:
-        raise ValueError("OpenCode did not return a valid inventory proposal") from error
-    return proposal
+        raise ValueError("Claude Code did not return a complete JSON response") from error
+
+
+def classify(context):
+    return validate_classifications(claude_json(PROMPT + "\n" + json.dumps(context)))
 
 
 def verify(release, previous, parent, run_id):

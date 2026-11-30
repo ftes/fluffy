@@ -39,7 +39,7 @@ def authorize(event, event_name):
 
 def eligible(pr, default_branch):
     return (run.local_pr(pr) and pr["state"] == "open" and pr["head"]["ref"] != default_branch
-            and not pr["head"]["ref"].startswith(run.PLAYWRIGHT_PILOT_BRANCH))
+            and not pr["head"]["ref"].startswith((run.PLAYWRIGHT_PILOT_BRANCH, run.NIGHTLY_BRANCH)))
 
 
 def target(event, event_name, default_branch, run_id):
@@ -157,6 +157,15 @@ def matches_head(pr, default_branch, branch, head):
     return eligible(pr, default_branch) and pr["head"]["ref"] == branch and pr["head"]["sha"] == head
 
 
+def inherits_nightly(trusted, head):
+    # The gate has full default history and privileged_setup_allowed fetched this exact head.
+    # A stack keeps the nightly commit even when its original branch has been deleted.
+    commits = run.git("log", "-z", "--format=%ae%x00%b", "--fixed-strings", f"--grep={run.NIGHTLY_COMMIT_BODY}",
+                      f"{trusted}..{head}", raw=True).split(b"\0")
+    return any(author == BOT_EMAIL.encode() and body.strip() == run.NIGHTLY_COMMIT_BODY.encode()
+               for author, body in zip(commits[::2], commits[1::2]))
+
+
 def main(mode):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     event_name = os.environ["GITHUB_EVENT_NAME"]
@@ -168,6 +177,9 @@ def main(mode):
             trusted = run.git("rev-parse", "HEAD")
             if outputs.get("pr") == "true" and not run.privileged_setup_allowed(trusted, outputs["head"], outputs["branch"]):
                 print("PlaywrightEx update or inventory changes require unprivileged CI and manual review.")
+                outputs = {}
+            elif outputs.get("pr") == "true" and inherits_nightly(trusted, outputs["head"]):
+                print("Unmerged nightly changes require unprivileged CI and manual review.")
                 outputs = {}
             else:
                 outputs["trusted"] = trusted
