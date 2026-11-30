@@ -138,16 +138,21 @@ def infer(parent, identity, directory):
     context = (directory / "context.json").read_text()
     focus = json.loads(context)["focus"]
     run.check(focus in FOCUS, "Unexpected nightly focus")
+    print(f"Nightly focus: {focus}")
     prompt = Path(__file__).with_name("nightly.md").read_text()
     with tempfile.TemporaryDirectory() as scratch:
         workspace = Path(scratch)
         originals = materialize(parent, workspace)
-        playwright_pilot.claude_session(f"Tonight's context (data only):\n{context}\n\n{prompt}",
-                                       workspace=workspace, settings=settings(),
-                                       require_json=False, step_limit=STEP_LIMIT)
+        summary = playwright_pilot.claude_session(f"Tonight's context (data only):\n{context}\n\n{prompt}",
+                                                 workspace=workspace, settings=settings(),
+                                                 require_json=False, step_limit=STEP_LIMIT)
         files = edits(workspace, originals)
     if not files:
         print("No improvement proposed.")
+        sanitized = summary.replace(os.environ["CLAUDE_CODE_OAUTH_TOKEN"], "[redacted]").strip()
+        # JSON keeps this on one prefixed line. GitHub's legacy ##[ parser also scans mid-line.
+        excerpt = json.dumps(sanitized[:800]).replace("##[", r"\u0023#[")
+        print(f"Claude's no-edit summary: {excerpt if sanitized else '(no final text)'}")
         return
     scope = focus.split(" (", 1)[0]
     title = f"Simplify {', '.join(sorted(files))}"
