@@ -5,6 +5,9 @@ defmodule Fluffy.Support.Web.PageController do
 
   alias Fluffy.Support.Repo
 
+  # A raised request (`Fluffy.ServerTraceTest`).
+  def burnt_howler(_conn, _params), do: raise("the Howler burst into flames")
+
   def health(conn, _params) do
     send_resp(conn, 200, "ok")
   end

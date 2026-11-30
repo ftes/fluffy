@@ -9,6 +9,7 @@ defmodule Fluffy.Application do
   def start(_type, _args) do
     Fluffy.Sandbox.config()
     _config = Fluffy.Options.config!()
+    Fluffy.ServerTrace.attach()
 
     Supervisor.start_link(
       [
