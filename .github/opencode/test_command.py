@@ -96,12 +96,72 @@ class GateTest(unittest.TestCase):
                     with (patch.object(run, "api", side_effect=[{"permission": "admin"}, pr()]),
                           patch.object(run, "git", return_value=base),
                           patch.object(run, "privileged_setup_allowed", return_value=allowed) as guard,
+                          patch.object(command, "inherits_nightly", return_value=False),
                           contextlib.redirect_stdout(io.StringIO())):
                         command.main("gate")
                     guard.assert_called_once_with(base, HEAD, BRANCH)
                     actual = dict(line.split("=", 1) for line in output.read_text().splitlines())
                     self.assertEqual(actual, {"run": "true", "pr": "true", "number": "32", "branch": BRANCH,
                                               "head": HEAD, "trusted": base} if allowed else {})
+
+    def test_gate_checks_unmerged_nightly_history_even_without_the_original_branch(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            with contextlib.chdir(source):
+                run.git("init", "-q", "-b", "main")
+                run.git("config", "user.name", "Test")
+                run.git("config", "user.email", "test@example.com")
+                run.git("config", "commit.gpgsign", "false")
+                for name in run.PLAYWRIGHT_SETUP_INPUTS:
+                    path = Path(name)
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    if name == "mix.exs":
+                        path.write_text('  {:playwright, "~> 1.65.0", hex: :playwright_ex}\n')
+                    else:
+                        path.write_text('  "playwright": {:hex, :playwright_ex, "1.65.0", ...},\n')
+                run.git("add", "-A")
+                run.git("commit", "-qm", "base")
+                base = run.git("rev-parse", "HEAD")
+                run.git("switch", "-qc", "ordinary")
+                run.git("commit", "--allow-empty", "-qm", "ordinary", "-m", run.NIGHTLY_COMMIT_BODY)
+                ordinary = run.git("rev-parse", "HEAD")
+                run.git("switch", "-qc", "opencode/nightly-99", base)
+                Path("feature.ex").write_text("nightly change\n")
+                run.git("add", "feature.ex")
+                nightly = command.commit("nightly", run.NIGHTLY_COMMIT_BODY, base)
+                run.git("switch", "-qc", "stack")
+                run.git("commit", "--allow-empty", "-qm", "stack")
+                stack = run.git("rev-parse", "HEAD")
+                run.git("branch", "-D", "opencode/nightly-99")
+
+            run.git("clone", "-q", "--no-local", "--single-branch", "-b", "main", str(source), "gate")
+            event = {"sender": MEMBER, "comment": request(),
+                     "issue": {"number": 32, "pull_request": {"url": "pulls/32"}}}
+            event_path = root / "event.json"
+            event_path.write_text(json.dumps(event))
+            output = root / "output"
+            with (contextlib.chdir(root / "gate"),
+                  patch.dict(os.environ, GH_TOKEN="read-only", GITHUB_EVENT_PATH=str(event_path),
+                             GITHUB_OUTPUT=str(output), GITHUB_EVENT_NAME="issue_comment",
+                             DEFAULT_BRANCH="main", GITHUB_RUN_ID="99")):
+                for label, head, branch, trusted, allowed in (
+                    ("ordinary", ordinary, "ordinary", base, True),
+                    ("direct", nightly, "opencode/nightly-99", base, False),
+                    ("stack", stack, "stack", base, False),
+                    ("renamed", nightly, "renamed", base, False),
+                    ("merged", stack, "stack", nightly, True),
+                ):
+                    with (self.subTest(label=label),
+                          patch.object(run, "api", side_effect=[{"permission": "write"}, pr(branch=branch, head=head)]),
+                          contextlib.redirect_stdout(io.StringIO())):
+                        run.git("switch", "-q", "--detach", trusted)
+                        output.write_text("")
+                        command.main("gate")
+                        actual = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                        self.assertEqual(actual, {"run": "true", "pr": "true", "number": "32", "branch": branch,
+                                                  "head": head, "trusted": trusted} if allowed else {})
 
 
 class PublishTest(unittest.TestCase):

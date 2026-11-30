@@ -37,8 +37,11 @@ def public_json(url):
 def check_actor():
     run.check(os.environ["GITHUB_ACTOR"] == os.environ["GITHUB_TRIGGERING_ACTOR"],
               "Only the original maintainer can rerun this pilot")
-    actor = quote(os.environ["GITHUB_ACTOR"], safe="")
-    role = run.api(f"collaborators/{actor}/permission")["role_name"]
+    check_maintainer(os.environ["GITHUB_ACTOR"])
+
+
+def check_maintainer(login):
+    role = run.api(f"collaborators/{quote(login, safe='')}/permission")["role_name"]
     run.check(role in ("admin", "maintain"), "This workflow requires the repository maintain or admin role")
 
 

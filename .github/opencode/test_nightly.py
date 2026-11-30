@@ -24,17 +24,42 @@ def pr(branch, *, repo=REPO, draft=True):
 
 
 class NightlyTest(unittest.TestCase):
-    def test_dispatch_checks_the_actor_but_schedule_does_not(self):
+    def test_initial_schedule_and_original_manual_dispatch_keep_their_rules(self):
         with (tempfile.TemporaryDirectory() as directory,
               patch.object(nightly.playwright_pilot, "check_actor") as actor,
               patch.object(nightly.publish, "remote_head", return_value="base"),
               patch.object(nightly, "list_prs", return_value=[]),
               patch.object(nightly, "output") as output):
             for event in ("schedule", "workflow_dispatch"):
-                with patch.dict(os.environ, GITHUB_EVENT_NAME=event):
+                with patch.dict(os.environ, GITHUB_EVENT_NAME=event, GITHUB_RUN_ATTEMPT="1"):
                     nightly.select("main", "base", Path(directory))
                 self.assertEqual(actor.call_count, int(event == "workflow_dispatch"))
                 output.assert_called_with("eligible", "true")
+
+    def test_scheduled_rerun_checks_the_actual_triggerer_before_inference_or_publication(self):
+        with (tempfile.TemporaryDirectory() as directory,
+              patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="2",
+                         GITHUB_ACTOR="original-owner", TRIGGERING_ACTOR="rerun-user"),
+              patch.object(run, "api", return_value={"role_name": "write"}) as api,
+              patch.object(nightly.publish, "remote_head", return_value="base") as remote,
+              patch.object(nightly, "list_prs", return_value=[]),
+              patch.object(nightly, "output") as output,
+              patch.object(run, "app_token") as app, redirect_stdout(io.StringIO())):
+            with self.assertRaisesRegex(ValueError, "maintain or admin"):
+                nightly.select("main", "base", Path(directory))
+            with self.assertRaisesRegex(ValueError, "maintain or admin"):
+                nightly.publish_draft("main", "base", "99", {SOURCE: AFTER}, TITLE, BODY)
+            self.assertEqual([call.args for call in api.call_args_list],
+                             [("collaborators/rerun-user/permission",)] * 2)
+            remote.assert_not_called()
+            app.assert_not_called()
+            api.return_value = {"role_name": "maintain"}
+            nightly.select("main", "base", Path(directory))
+            nightly.publish_draft("main", "base", "99", {SOURCE: AFTER}, TITLE, BODY)
+            self.assertEqual([call.args for call in api.call_args_list],
+                             [("collaborators/rerun-user/permission",)] * 4)
+            output.assert_called_once_with("eligible", "true")
+            remote.assert_called_with("opencode/nightly-99")
 
     def test_ignores_forks_and_legacy_ready_prs_but_waits_for_an_open_nightly(self):
         with patch.object(run, "REPO", REPO):
@@ -104,7 +129,7 @@ class NightlyTest(unittest.TestCase):
             draft = pr(branch) | {"base": {"sha": parent, "ref": "main"}, "state": "open",
                                   "user": {"login": run.BOT}, "html_url": "https://example.test/pr"}
             draft["head"]["sha"] = "published"
-            with (patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", CHECKED_TREE=tree),
+            with (patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="1", CHECKED_TREE=tree),
                   patch.object(run, "REPO", REPO), patch.object(nightly, "list_prs", return_value=[]),
                   patch.object(nightly.publish, "remote_head", side_effect=[None, parent, parent, parent, "published"]),
                   patch.object(nightly.publish, "pull_requests", return_value=[]),
@@ -121,7 +146,7 @@ class NightlyTest(unittest.TestCase):
         for filename in ("mix.exs", ".github/workflows/ci.yml", run.PLAYWRIGHT_MEMBERS, "lib/../outside.ex"):
             with self.subTest(filename=filename), self.assertRaises(ValueError):
                 nightly.validate({"files": {filename: AFTER}, "title": TITLE, "body": BODY})
-        with (patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", CHECKED_TREE="checked"),
+        with (patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="1", CHECKED_TREE="checked"),
               patch.object(nightly.publish, "remote_head", return_value=None),
               patch.object(nightly.publish, "pull_requests", return_value=[]),
               patch.object(nightly, "list_prs", return_value=[]),

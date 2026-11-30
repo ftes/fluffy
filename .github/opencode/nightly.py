@@ -40,9 +40,15 @@ def has_nightly(prs):
                                     or (pr["draft"] and pr["head"]["ref"].startswith(LEGACY))) for pr in prs)
 
 
-def select(base, parent, directory):
+def check_trigger():
     if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
         playwright_pilot.check_actor()
+    elif os.environ["GITHUB_RUN_ATTEMPT"] != "1":
+        playwright_pilot.check_maintainer(os.environ["TRIGGERING_ACTOR"])
+
+
+def select(base, parent, directory):
+    check_trigger()
     run.check(publish.remote_head(base) == parent, "The default branch moved")
     open_prs = list_prs("open", paginate=True)
     if has_nightly(open_prs):
@@ -181,14 +187,13 @@ def verify(parent, files):
 
 
 def publish_draft(base, parent, run_id, files, title, body):
-    if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
-        playwright_pilot.check_actor()
+    check_trigger()
     branch = f"{run.NIGHTLY_BRANCH}{run_id}"
     if publish.remote_head(branch) or publish.pull_requests(branch) or has_nightly(list_prs("open", paginate=True)):
         print("An improvement branch or PR already exists.")
         return
     run.check(stage(parent, files) == os.environ["CHECKED_TREE"], "The proposal does not match the checked tree")
-    sha = publish.commit(title, "Nightly improvement verified with mix check.", parent)
+    sha = publish.commit(title, run.NIGHTLY_COMMIT_BODY, parent)
     run.check(publish.remote_head(base) == parent, "The default branch moved")
     with run.app_token() as token:
         run.check(publish.remote_head(base) == parent, "The default branch moved")
