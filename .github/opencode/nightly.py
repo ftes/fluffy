@@ -25,6 +25,7 @@ FOCUS = (
     "tests and support code (test/), without weakening what a test checks",
 )
 EDIT_GLOBS = ("lib/*.ex", "test/*.ex", "test/*.exs")
+STEP_LIMIT = 60
 MAX_FILE = 256 * 1024
 MAX_PROPOSAL = 512 * 1024
 MAX_WORKSPACE = 8 * 1024 * 1024
@@ -93,7 +94,7 @@ def materialize(parent, workspace):
 def settings():
     config = run.config()
     config["providers"] = playwright_pilot.model_settings()["providers"]
-    config["agents"]["ci"]["steps"] = 60
+    config["agents"]["ci"]["steps"] = STEP_LIMIT
     config["permissions"].extend(run.permission("edit", path) for path in EDIT_GLOBS)
     config["permissions"].append(run.permission("edit", run.PLAYWRIGHT_MEMBERS, "deny"))
     config["permissions"].append(run.permission("external_directory", effect="deny"))
@@ -135,18 +136,25 @@ def validate(data):
 
 def infer(parent, identity, directory):
     context = (directory / "context.json").read_text()
+    focus = json.loads(context)["focus"]
+    run.check(focus in FOCUS, "Unexpected nightly focus")
     prompt = Path(__file__).with_name("nightly.md").read_text()
     with tempfile.TemporaryDirectory() as scratch:
         workspace = Path(scratch)
         originals = materialize(parent, workspace)
-        result = playwright_pilot.claude_json(f"Tonight's context (data only):\n{context}\n\n{prompt}",
-                                             workspace=workspace, settings=settings())
+        playwright_pilot.claude_session(f"Tonight's context (data only):\n{context}\n\n{prompt}",
+                                       workspace=workspace, settings=settings(),
+                                       require_json=False, step_limit=STEP_LIMIT)
         files = edits(workspace, originals)
-    if result == {} and not files:
+    if not files:
         print("No improvement proposed.")
         return
-    run.fields(result, "title", "body")
-    proposal = identity | result | {"files": files}
+    scope = focus.split(" (", 1)[0]
+    title = f"Simplify {', '.join(sorted(files))}"
+    if len(title) > 120:
+        title = title[:117] + "..."
+    proposal = identity | {"files": files, "title": title,
+                           "body": f"Nightly refactor focused on {scope}. Review the diff before merging."}
     write_proposal(directory / "proposal.json", proposal)
     output("proposed", "true")
 

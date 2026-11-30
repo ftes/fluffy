@@ -150,7 +150,7 @@ def model_settings():
     }
 
 
-def claude_json(prompt, *, workspace=None, settings=None):
+def claude_session(prompt, *, workspace=None, settings=None, require_json=True, step_limit=None):
     update.check_verifier()
     token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
     run.check(token, "CLAUDE_CODE_OAUTH_TOKEN is required")
@@ -182,13 +182,14 @@ def claude_json(prompt, *, workspace=None, settings=None):
         events = io.StringIO(result.stdout.decode())
     except UnicodeDecodeError:
         raise ValueError("OpenCode response [invalid_event_stream]: output is not UTF-8") from None
-    answer = run.result_from_events(events, allow_tools=workspace is not None)
+    answer = run.result_from_events(events, allow_tools=workspace is not None,
+                                    require_json=require_json, step_limit=step_limit)
     result.check_returncode()
     return answer
 
 
 def classify(context):
-    return validate_classifications(claude_json(PROMPT + "\n" + json.dumps(context)))
+    return validate_classifications(claude_session(PROMPT + "\n" + json.dumps(context)))
 
 
 def verify(release, previous, parent, run_id):
