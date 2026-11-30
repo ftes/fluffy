@@ -85,7 +85,7 @@ defmodule Fluffy.Driver.Live.Upload do
         }
       end)
 
-    UploadCompat.file_input!(view, form_selector, upload_name, entries, Session.context(session).http.endpoint)
+    UploadCompat.file_input!(view, form_selector, upload_name, entries, Session.context(session).endpoint)
   end
 
   defp start_live_upload(session, client_dom, selected_files, target, event_context, form_key, form_selector, upload) do

@@ -6,7 +6,6 @@ defmodule Fluffy.Backend.Phoenix do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Fluffy.Backend.Phoenix.Context
   alias Fluffy.Backend.Phoenix.CookieJar
   alias Fluffy.Backend.Phoenix.HTTP
   alias Fluffy.Backend.Phoenix.HTTP.Client, as: HTTPClient
@@ -39,14 +38,12 @@ defmodule Fluffy.Backend.Phoenix do
   def start_session(options) do
     # No sandbox header: requests and LiveViews run in the test process or with it in
     # `$callers`, so they use its sandbox connection, as with Phoenix.ConnTest.
-    context = %Context{
-      http: %HTTPClient{
-        base_url: Keyword.fetch!(options, :base_url),
-        endpoint: Keyword.fetch!(options, :endpoint),
-        cookie_jar: CookieJar.new(),
-        initial_conn: Keyword.get(options, :conn),
-        request_headers: request_headers(options[:extra_http_headers], options[:conn])
-      }
+    context = %HTTPClient{
+      base_url: Keyword.fetch!(options, :base_url),
+      endpoint: Keyword.fetch!(options, :endpoint),
+      cookie_jar: CookieJar.new(),
+      initial_conn: Keyword.get(options, :conn),
+      request_headers: request_headers(options[:extra_http_headers], options[:conn])
     }
 
     page = %Page.State{driver: :unvisited, state: %NoDocument.State{}}
@@ -98,36 +95,36 @@ defmodule Fluffy.Backend.Phoenix do
   def runtime_event(_context, _message), do: :ignore
 
   @impl true
-  def base_url(%Session{} = session), do: Session.context(session).http.base_url
+  def base_url(%Session{} = session), do: Session.context(session).base_url
 
   @impl true
-  def endpoint(%Session{} = session), do: Session.context(session).http.endpoint
+  def endpoint(%Session{} = session), do: Session.context(session).endpoint
 
   # The session's cookie jar plays the browser context's cookie store: requests send what
   # it holds when they are made, as a browser does.
   @impl true
   def add_cookies(%Session{} = session, cookies) do
-    http = Session.context(session).http
-    put_http(session, %{http | cookie_jar: CookieJar.add_cookies(http.cookie_jar, cookies)})
+    http = Session.context(session)
+    Session.put_context(session, %{http | cookie_jar: CookieJar.add_cookies(http.cookie_jar, cookies)})
   end
 
   @impl true
-  def cookies(%Session{} = session, urls), do: CookieJar.cookies(Session.context(session).http.cookie_jar, urls)
+  def cookies(%Session{} = session, urls), do: CookieJar.cookies(Session.context(session).cookie_jar, urls)
 
   @impl true
   def clear_cookies(%Session{} = session, options) when is_list(options) or is_map(options) do
     filters = Fluffy.Options.validate_clear_cookies!(options)
-    http = Session.context(session).http
-    put_http(session, %{http | cookie_jar: CookieJar.clear_cookies(http.cookie_jar, filters)})
+    http = Session.context(session)
+    Session.put_context(session, %{http | cookie_jar: CookieJar.clear_cookies(http.cookie_jar, filters)})
   end
 
   @impl true
   def visit(%Session{} = session, path) do
-    http = Session.context(session).http
+    http = Session.context(session)
     # A test that visits another origin has nothing in the app to check.
     url = HTTP.validate_url!(http, URI.merge(http.base_url, path))
     {http, response} = HTTP.request(http, url)
-    session = put_http(session, http)
+    session = Session.put_context(session, http)
 
     # Playwright's goto fails when the browser aborts the navigation; the
     # browser keeps the cookies the response set.
@@ -208,7 +205,7 @@ defmodule Fluffy.Backend.Phoenix do
 
   defp follow_link(%Session{} = session, href, download_name) do
     current_url = Session.current_page(session).url
-    url = URI.merge(current_url || Session.context(session).http.base_url, href)
+    url = URI.merge(current_url || Session.context(session).base_url, href)
 
     if same_document_navigation?(current_url, url) do
       Session.commit_page(session, Session.current_driver(session), Session.page_state(session), URI.to_string(url),
@@ -255,7 +252,7 @@ defmodule Fluffy.Backend.Phoenix do
 
   defp commit_live(%Session{} = session, view, html, destination, redirects) do
     url =
-      URI.merge(Session.current_page(session).url || Session.context(session).http.base_url, destination)
+      URI.merge(Session.current_page(session).url || Session.context(session).base_url, destination)
 
     # A redirect the view reported right after mounting is followed now; the
     # mounted document commits first, so the view is released like any other.
@@ -289,7 +286,7 @@ defmodule Fluffy.Backend.Phoenix do
   # Requests a view's redirect destination, after `redirects` redirects so far,
   # with the flash it carries.
   defp follow_redirect(session, destination, flash, redirects) do
-    url = URI.merge(Session.context(session).http.base_url, destination)
+    url = URI.merge(Session.context(session).base_url, destination)
 
     session
     |> put_live_redirect_flash(flash)
@@ -298,15 +295,15 @@ defmodule Fluffy.Backend.Phoenix do
 
   defp commit_conn(%Session{} = session, conn, destination) do
     url =
-      URI.merge(Session.current_page(session).url || Session.context(session).http.base_url, destination)
+      URI.merge(Session.current_page(session).url || Session.context(session).base_url, destination)
 
-    {http, response} = HTTP.follow(Session.context(session).http, conn, url)
-    session |> put_http(http) |> finish_response(response, nil)
+    {http, response} = HTTP.follow(Session.context(session), conn, url)
+    session |> Session.put_context(http) |> finish_response(response, nil)
   end
 
   defp request(session, url, method, body, download_name, redirects) do
-    {http, response} = HTTP.request(Session.context(session).http, url, method, body, redirects)
-    session |> put_http(http) |> finish_response(response, download_name)
+    {http, response} = HTTP.request(Session.context(session), url, method, body, redirects)
+    session |> Session.put_context(http) |> finish_response(response, download_name)
   end
 
   # Like the LiveView client's Browser.redirect, a redirect's flash travels to
@@ -316,19 +313,11 @@ defmodule Fluffy.Backend.Phoenix do
   defp put_live_redirect_flash(session, nil), do: session
 
   defp put_live_redirect_flash(session, flash) do
-    token =
-      if is_map(flash),
-        do: Phoenix.LiveView.Utils.sign_flash(Session.context(session).http.endpoint, flash),
-        else: flash
+    http = Session.context(session)
+    token = if is_map(flash), do: Phoenix.LiveView.Utils.sign_flash(http.endpoint, flash), else: flash
 
-    http =
-      HTTP.store_cookie_header(
-        Session.context(session).http,
-        URI.parse(Session.context(session).http.base_url),
-        "#{@live_flash_cookie}=#{token}; Path=/; Max-Age=60"
-      )
-
-    put_http(session, http)
+    cookie = "#{@live_flash_cookie}=#{token}; Path=/; Max-Age=60"
+    Session.put_context(session, HTTP.store_cookie_header(http, URI.parse(http.base_url), cookie))
   end
 
   defp finish_response(session, %HTTPResponse{conn: nil, request: %{url: url}}, _download_name),
@@ -388,10 +377,6 @@ defmodule Fluffy.Backend.Phoenix do
 
   defp commit_response(conn, _session, url, _redirects) do
     raise NavigationFailure, "Phoenix navigation failed with HTTP #{conn.status} for #{URI.to_string(url)}"
-  end
-
-  defp put_http(%Session{} = session, %HTTPClient{} = http) do
-    Session.put_context(session, %{Session.context(session) | http: http})
   end
 
   defp same_document_navigation?(nil, _url), do: false

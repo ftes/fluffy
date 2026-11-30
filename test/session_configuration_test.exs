@@ -20,7 +20,7 @@ defmodule Fluffy.SessionConfigurationTest do
 
     session = start_session(:phoenix)
 
-    assert Fluffy.Session.context(session).http.endpoint == Endpoint
+    assert Fluffy.Session.context(session).endpoint == Endpoint
     assert base_url(session) == Endpoint.url()
 
     session
