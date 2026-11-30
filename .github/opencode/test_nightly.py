@@ -15,6 +15,7 @@ REPO = "ftes/fluffy"
 SOURCE = "lib/example.ex"
 BEFORE = "defmodule Example do\n  def value, do: 1 + 1\nend\n"
 AFTER = BEFORE.replace("1 + 1", "2")
+UNFORMATTED = AFTER.replace("do: 2", "do:\n    2")
 TITLE = "Simplify value"
 BODY = "Return the same result directly."
 
@@ -102,7 +103,7 @@ class NightlyTest(unittest.TestCase):
                 self.assertIn(run.permission("tool.use", "shell:*", "deny"), settings["policies"])
                 self.assertIn(run.permission("external_directory", effect="deny"), settings["permissions"])
                 if model.edits:
-                    (workspace / SOURCE).write_text(AFTER)
+                    (workspace / SOURCE).write_text(UNFORMATTED)
                     return {"title": TITLE, "body": BODY}
                 return {}
 
@@ -117,26 +118,44 @@ class NightlyTest(unittest.TestCase):
             proposal = directory / "proposal"
             proposal.mkdir()
             (directory / "proposal.json").rename(proposal / "proposal.json")
-            files, title, body = nightly.read_proposal(directory, identity)
-            self.assertEqual((files, title, body), ({SOURCE: AFTER}, TITLE, BODY))
+            raw = proposal / "proposal.json"
+            self.assertEqual(nightly.read_proposal(raw, identity), ({SOURCE: UNFORMATTED}, TITLE, BODY))
             with self.assertRaisesRegex(ValueError, "another run or base"):
-                nightly.read_proposal(directory, identity | {"run": "100"})
+                nightly.read_proposal(raw, identity | {"run": "100"})
 
-            # Keep real Git subprocesses, but stand in for Mix while checking its exact input.
+            # Keep real Git subprocesses and check both Mix invocations' inputs.
             subprocess_run = nightly.subprocess.run
 
-            def verify_process(args, **kwargs):
+            def mix_process(args, **kwargs):
+                if args == ("mix", "format", "--stdin-filename", SOURCE, "-"):
+                    self.assertEqual(Path(SOURCE).read_text(), BEFORE)
+                    self.assertEqual(run.git("diff", "--cached", "--name-only"), "")
+                    self.assertEqual(kwargs["input"], UNFORMATTED.encode())
+                    return nightly.subprocess.CompletedProcess(args, 0, stdout=mix_process.formatted.encode())
                 if args == ["mix", "check"]:
                     self.assertEqual(Path(SOURCE).read_text(), AFTER)
                     self.assertEqual(run.git("diff", "--name-only"), "")
                     return
                 return subprocess_run(args, **kwargs)
 
-            with (patch.object(nightly.subprocess, "run", side_effect=verify_process),
-                  patch.object(nightly, "output") as checked):
-                nightly.verify(parent, files)
-            tree = run.git("write-tree")
-            checked.assert_called_once_with("tree", tree)
+            sealed = directory / "normalized" / "proposal.json"
+            with (patch.object(nightly.subprocess, "run", side_effect=mix_process),
+                  patch.object(nightly, "output") as checked, redirect_stdout(io.StringIO())):
+                mix_process.formatted = BEFORE
+                nightly.normalize(parent, directory, identity)
+                self.assertFalse(sealed.exists())
+                checked.assert_not_called()
+
+                mix_process.formatted = AFTER
+                nightly.normalize(parent, directory, identity)
+                files, title, body = nightly.read_proposal(sealed, identity)
+                self.assertEqual((files, title, body), ({SOURCE: AFTER}, TITLE, BODY))
+                tree = run.git("write-tree")
+                checked.assert_called_once_with("tree", tree)
+                with patch.dict(os.environ, CHECKED_TREE=tree):
+                    with self.assertRaisesRegex(ValueError, "sealed tree"):
+                        nightly.verify(parent, {SOURCE: UNFORMATTED})
+                    nightly.verify(parent, files)
 
             branch = "opencode/nightly-99"
             draft = pr(branch) | {"base": {"sha": parent, "ref": "main"}, "state": "open",

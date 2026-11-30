@@ -147,15 +147,19 @@ def infer(parent, identity, directory):
         return
     run.fields(result, "title", "body")
     proposal = identity | result | {"files": files}
-    validate(proposal)
-    raw = json.dumps(proposal).encode()
-    run.check(len(raw) <= MAX_PROPOSAL, "The nightly proposal is too large")
-    (directory / "proposal.json").write_bytes(raw)
+    write_proposal(directory / "proposal.json", proposal)
     output("proposed", "true")
 
 
-def read_proposal(directory, identity):
-    with (directory / "proposal" / "proposal.json").open("rb") as stream:
+def write_proposal(path, proposal):
+    validate(proposal)
+    raw = json.dumps(proposal).encode()
+    run.check(len(raw) <= MAX_PROPOSAL, "The nightly proposal is too large")
+    path.write_bytes(raw)
+
+
+def read_proposal(path, identity):
+    with path.open("rb") as stream:
         raw = stream.read(MAX_PROPOSAL + 1)
     run.check(len(raw) <= MAX_PROPOSAL, "The nightly proposal is too large")
     data = json.loads(raw)
@@ -174,16 +178,39 @@ def stage(parent, files):
     return run.git("write-tree")
 
 
-def verify(parent, files):
+def check_verifier():
     update.check_verifier()
     run.check(not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"), "Verification must not have model credentials")
-    tree = stage(parent, files)
+
+
+def normalize(parent, directory, identity):
+    check_verifier()
+    files, title, body = read_proposal(directory / "proposal" / "proposal.json", identity)
+    normalized = {}
+    for path, content in files.items():
+        original = update.blob(parent, path)
+        formatted = run.capture("mix", "format", "--stdin-filename", path, "-", raw=True,
+                                input=content.encode()).decode()
+        if formatted != original:
+            normalized[path] = formatted
+    if not normalized:
+        print("No changes remain after formatting.")
+        return
+    artifact = directory / "normalized" / "proposal.json"
+    artifact.parent.mkdir()
+    write_proposal(artifact, identity | {"files": normalized, "title": title, "body": body})
+    output("tree", stage(parent, normalized))
+
+
+def verify(parent, files):
+    check_verifier()
+    tree = os.environ["CHECKED_TREE"]
+    run.check(stage(parent, files) == tree, "The proposal does not match the sealed tree")
     for path, content in files.items():
         Path(path).write_bytes(content.encode())
     subprocess.run(["mix", "check"], check=True)
     run.git("diff", "--exit-code")
     run.check(run.git("write-tree") == tree, "Verification changed the checked tree")
-    output("tree", tree)
 
 
 def publish_draft(base, parent, run_id, files, title, body):
@@ -233,8 +260,10 @@ def main(mode):
         select(base, parent, directory)
     elif mode == "infer":
         infer(parent, identity, directory)
+    elif mode == "normalize":
+        normalize(parent, directory, identity)
     else:
-        files, title, body = read_proposal(directory, identity)
+        files, title, body = read_proposal(directory / "normalized" / "proposal.json", identity)
         if mode == "verify":
             verify(parent, files)
         else:
