@@ -47,11 +47,11 @@ class PlaywrightPilotTest(unittest.TestCase):
 
     def test_scheduled_rerun_requires_original_actor_with_current_maintainer_access(self):
         with (patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="2",
-                         GITHUB_ACTOR="owner", TRIGGERING_ACTOR="other"), patch.object(run, "api") as api):
+                         GITHUB_ACTOR="owner", GITHUB_TRIGGERING_ACTOR="other"), patch.object(run, "api") as api):
             with self.assertRaisesRegex(ValueError, "original maintainer"):
                 pilot.authorize()
             api.assert_not_called()
-            os.environ["TRIGGERING_ACTOR"] = "owner"
+            os.environ["GITHUB_TRIGGERING_ACTOR"] = "owner"
             api.return_value = {"role_name": "write"}
             with self.assertRaisesRegex(ValueError, "maintain or admin"):
                 pilot.authorize()
@@ -82,11 +82,13 @@ class PlaywrightPilotTest(unittest.TestCase):
         lookup.assert_not_called()
         app.assert_not_called()
 
-    def test_occupied_branch_skips_before_loading_artifact_or_minting_app_token(self):
+    def test_orphan_branch_skips_selection_but_fails_publication_before_loading_artifact_or_minting_token(self):
         with (patch.object(publish, "pull_requests", return_value=[]),
               patch.object(publish, "remote_head", return_value="b" * 40),
               patch.object(update, "read_artifact") as load, patch.object(run, "app_token") as app):
-            pilot.publish_update(RELEASE, "main", BASE, "9", "10")
+            self.assertFalse(pilot.may_publish(RELEASE))
+            with self.assertRaisesRegex(ValueError, f"{BRANCH} exists without a PR.*open the draft manually"):
+                pilot.publish_update(RELEASE, "main", BASE, "9", "10")
         load.assert_not_called()
         app.assert_not_called()
 

@@ -34,8 +34,8 @@ def public_json(url):
     return json.loads(run.capture("curl", "-fsSL", "--retry", "3", "--max-time", "30", url))
 
 
-def check_actor(triggering_actor=None):
-    run.check(os.environ["GITHUB_ACTOR"] == (triggering_actor or os.environ["GITHUB_TRIGGERING_ACTOR"]),
+def check_actor():
+    run.check(os.environ["GITHUB_ACTOR"] == os.environ["GITHUB_TRIGGERING_ACTOR"],
               "Only the original maintainer can rerun this workflow")
     check_maintainer(os.environ["GITHUB_ACTOR"])
 
@@ -48,15 +48,19 @@ def check_maintainer(login):
 def authorize():
     if os.environ["GITHUB_EVENT_NAME"] == "schedule" and os.environ["GITHUB_RUN_ATTEMPT"] == "1":
         return
-    check_actor(os.environ["TRIGGERING_ACTOR"])
+    check_actor()
 
 
-def may_publish(release):
-    for branch in (f"{BRANCH_PREFIX}{release}", f"opencode/playwright-ex-{release}", f"claude/playwright-ex-{release}"):
+def may_publish(release, *, publishing=False):
+    target = f"{BRANCH_PREFIX}{release}"
+    for branch in (target, f"opencode/playwright-ex-{release}", f"claude/playwright-ex-{release}"):
         if any(run.local_pr(pr) for pr in publish.pull_requests(branch)):
             print(f"A PR already handled {branch}.")
             return False
         if publish.remote_head(branch) is not None:
+            run.check(not (publishing and branch == target),
+                      f"Incomplete publication: {branch} exists without a PR. Inspect the branch and open the "
+                      "draft manually as described in CONTRIBUTING.md (Updating PlaywrightEx).")
             print(f"Branch {branch} already exists.")
             return False
     return True
@@ -219,7 +223,7 @@ def verify(release, previous, parent, run_id):
 
 
 def publish_update(release, base, parent, run_id, artifact):
-    if not may_publish(release):
+    if not may_publish(release, publishing=True):
         return
     files, body = checked_files(update.read_artifact(artifact, "verified", run_id, parent, release), release)
     run.check(body == BODY, "Unexpected publication summary")
