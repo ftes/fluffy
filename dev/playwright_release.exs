@@ -5,6 +5,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
   @lock "mix.lock"
   @oldest_lock "mix.lock.oldest"
   @consumer_lock "integration/consumer/mix.lock"
+  @guides ["docs/installation.md", "usage-rules.md"]
   @lock_entry ~r/^  "playwright": \{:hex, :playwright_ex, "([^"]+)"[^\n]*/m
   @requirement ~r/^([ \t]*\{:playwright, ")~> [^"]+(", hex: :playwright_ex\},)$/m
 
@@ -22,7 +23,8 @@ defmodule Fluffy.Dev.PlaywrightRelease do
   end
 
   defp prepare(release) do
-    originals = Map.new([@project, @lock, @oldest_lock, @consumer_lock], &{&1, File.read!(&1)})
+    paths = [@project, @lock, @oldest_lock, @consumer_lock, "CHANGELOG.md" | @guides]
+    originals = Map.new(paths, &{&1, File.read!(&1)})
     config = originals[@project]
 
     if length(Regex.scan(@requirement, config)) != 1 do
@@ -47,15 +49,14 @@ defmodule Fluffy.Dev.PlaywrightRelease do
       verify_floor(floor)
       File.write!(@oldest_lock, floor)
       File.write!(@lock, newest)
+      mix(["setup"])
+      mix(["usage_rules.sync", "--yes"])
+      if previous != release, do: update_notes(previous, release)
     rescue
       error ->
         Enum.each(originals, fn {path, content} -> File.write!(path, content) end)
         reraise error, __STACKTRACE__
     end
-
-    mix(["setup"])
-    mix(["usage_rules.sync", "--yes"])
-    if previous != release, do: update_notes(previous, release)
   end
 
   defp update_notes(previous, release) do
@@ -63,7 +64,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
     changelog = File.read!("CHANGELOG.md")
     if !Regex.match?(heading, changelog), do: raise("CHANGELOG.md needs an Unreleased section")
 
-    for path <- ["docs/installation.md", "usage-rules.md"] do
+    for path <- @guides do
       original = File.read!(path)
       updated = String.replace(original, "~> #{previous}", "~> #{release}")
       if updated != original, do: File.write!(path, updated)
