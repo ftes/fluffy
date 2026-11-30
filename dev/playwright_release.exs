@@ -29,6 +29,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
       raise "Expected one PlaywrightEx requirement in #{@project}"
     end
 
+    {_, previous} = lock_entry!(originals[@lock], @lock)
     lock_entry!(originals[@oldest_lock], @oldest_lock)
 
     try do
@@ -54,6 +55,24 @@ defmodule Fluffy.Dev.PlaywrightRelease do
 
     mix(["setup"])
     mix(["usage_rules.sync", "--yes"])
+    if previous != release, do: update_notes(previous, release)
+  end
+
+  defp update_notes(previous, release) do
+    heading = ~r/^## Unreleased$/m
+    changelog = File.read!("CHANGELOG.md")
+    if !Regex.match?(heading, changelog), do: raise("CHANGELOG.md needs an Unreleased section")
+
+    for path <- ["docs/installation.md", "usage-rules.md"] do
+      original = File.read!(path)
+      updated = String.replace(original, "~> #{previous}", "~> #{release}")
+      if updated != original, do: File.write!(path, updated)
+    end
+
+    File.write!(
+      "CHANGELOG.md",
+      Regex.replace(heading, changelog, "## Unreleased\n\n- Requires PlaywrightEx #{release}.", global: false)
+    )
   end
 
   defp version!(value) do

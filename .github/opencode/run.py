@@ -1,7 +1,6 @@
 """Run a read-only OpenCode PR review and publish its validated verdict."""
 
 import base64
-from collections import Counter
 import contextlib
 import hashlib
 import json
@@ -24,7 +23,8 @@ TEXT_DIFF_ARGS = ("diff", "--no-ext-diff", "--no-textconv")
 DIFF_ARGS = (*TEXT_DIFF_ARGS, "--binary")
 READ_TOOLS = ("read", "glob", "grep")
 SAFE_ENV = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR")
-PLAYWRIGHT_PILOT_BRANCH = "opencode/playwright-ex-pilot-"
+PLAYWRIGHT_RELEASE_BRANCH = "opencode/playwright-ex-release-"
+LEGACY_PLAYWRIGHT_BRANCH = "opencode/playwright-ex-pilot-"
 NIGHTLY_BRANCH = "opencode/nightly-"
 NIGHTLY_COMMIT_BODY = "Nightly improvement verified with mix check."
 PLAYWRIGHT_MEMBERS = "test/support/playwright_members.ex"
@@ -153,11 +153,9 @@ def config():
     }
 
 
-def result_from_events(events, *, allow_tools=True, require_json=True, step_limit=None):
+def result_from_events(events, *, allow_tools=True):
     chunks = []
-    tools = Counter()
     finished = False
-    steps = 0
     for number, line in enumerate(events, 1):
         try:
             event = json.loads(line)
@@ -178,34 +176,17 @@ def result_from_events(events, *, allow_tools=True, require_json=True, step_limi
                      "provider.transport", "provider.internal", "provider.invalid-output", "provider.timeout",
                      "permission.rejected", "tool.execution")
             raise ValueError(f"OpenCode response [upstream_error]: {label if label in known else 'unknown'}")
-        if kind == "tool_use":
-            if not allow_tools:
-                raise ValueError("OpenCode response [unexpected_tool]: tools were disabled")
-            if not require_json:
-                # Report activity without logging tool arguments, results, or errors.
-                part = event.get("part")
-                name = part.get("tool") if isinstance(part, dict) else None
-                state = part.get("state") if isinstance(part, dict) else None
-                status = state.get("status") if isinstance(state, dict) else None
-                name = name if name in (*READ_TOOLS, "edit", "write", "apply_patch", "subagent") else "other"
-                status = status if status in ("completed", "error") else "unknown"
-                tools[f"{name}:{status}"] += 1
+        if kind == "tool_use" and not allow_tools:
+            raise ValueError("OpenCode response [unexpected_tool]: tools were disabled")
         if kind == "step_start":
             chunks = []
             finished = False
         if kind == "text":
             chunks.append(value)
         if kind == "step_finish":
-            steps += 1
             finished = value == "stop"
-    if not require_json:
-        print(f"OpenCode activity: {steps} completed steps; tools={json.dumps(tools, sort_keys=True)}")
     check(finished, "OpenCode response [not_final]: OpenCode did not finish its final answer")
-    # OpenCode can finish with "stop" on the last, tool-disabled step at its configured limit.
-    check(step_limit is None or steps < step_limit, "OpenCode response [step_limit]: agent step limit reached")
     final = "".join(chunks)
-    if not require_json:
-        return final
     check(final.strip(), "OpenCode response [empty_final]: the completed step returned no text")
     try:
         answer = json.loads(final)
@@ -289,7 +270,7 @@ def ensure_commit(sha):
 
 
 def privileged_setup_allowed(trusted, head, branch):
-    if branch.startswith(PLAYWRIGHT_PILOT_BRANCH):
+    if branch.startswith((PLAYWRIGHT_RELEASE_BRANCH, LEGACY_PLAYWRIGHT_BRANCH)):
         return False
     check(all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (trusted, head)), "Invalid setup commit")
     ensure_commit(head)

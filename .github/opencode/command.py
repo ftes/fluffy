@@ -39,7 +39,7 @@ def authorize(event, event_name):
 
 def eligible(pr, default_branch):
     return (run.local_pr(pr) and pr["state"] == "open" and pr["head"]["ref"] != default_branch
-            and not pr["head"]["ref"].startswith((run.PLAYWRIGHT_PILOT_BRANCH, run.NIGHTLY_BRANCH)))
+            and not pr["head"]["ref"].startswith((run.PLAYWRIGHT_RELEASE_BRANCH, run.LEGACY_PLAYWRIGHT_BRANCH, run.NIGHTLY_BRANCH)))
 
 
 def target(event, event_name, default_branch, run_id):

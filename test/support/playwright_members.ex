@@ -254,7 +254,7 @@ defmodule Fluffy.Support.PlaywrightMembers do
     }
   end
 
-  # The pilot supplies names and classification data. Keep executable inventory logic here.
+  # The release workflow supplies names and classification data. Keep executable inventory logic here.
   defp apply_classifications(table, kind) do
     overrides = @classifications_path |> File.read!() |> Jason.decode!() |> Map.get(kind, %{})
 

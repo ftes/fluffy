@@ -60,7 +60,8 @@ jobs:
       (!github.event.pull_request.draft ||
         (github.event.pull_request.user.login == 'opencode-agent[bot]' &&
          github.event.pull_request.head.repo.full_name == github.repository &&
-         (startsWith(github.event.pull_request.head.ref, 'opencode/playwright-ex-pilot-') ||
+         (startsWith(github.event.pull_request.head.ref, 'opencode/playwright-ex-release-') ||
+          startsWith(github.event.pull_request.head.ref, 'opencode/playwright-ex-pilot-') ||
           startsWith(github.event.pull_request.head.ref, 'opencode/nightly-')))) &&
       (github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size)
     runs-on: ${{ vars.RUNNER == 'github' && 'ubuntu-26.04' || 'ubicloud-standard-2-ubuntu-2604' }}

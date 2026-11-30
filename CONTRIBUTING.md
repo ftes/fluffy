@@ -44,14 +44,14 @@ in `AGENTS.md`.
 
 **PlaywrightEx Release Update** checks Hex daily at 04:37 UTC. Maintainers can also run it on
 the default branch from Actions, optionally selecting an exact release. Only a newer release
-gets a draft PR, after `mix check` passes. Review the member classifications, release notes and
+gets a draft PR from `opencode/playwright-ex-release-<version>`, after `mix check` passes. Review the member classifications, release notes and
 normal PR checks before marking it ready.
 
 The updater skips releases with an existing update branch or any previous update PR, even a
 closed one. If publication stops after the push, inspect the branch and open the draft manually;
 reruns do not recover or replace it.
 
-To prepare the requirement, lockfiles and usage rules locally, run
+To prepare the requirement, lockfiles, usage rules and release notes locally, run
 `elixir dev/playwright_release.exs prepare <version>`.
 
 ## Terms

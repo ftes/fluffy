@@ -5,17 +5,15 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tempfile
 from urllib.parse import quote
 import zipfile
 
-import playwright_update as update
-import publish
 import run
 
-BRANCH_PREFIX = run.PLAYWRIGHT_PILOT_BRANCH
 MODEL = "claude-agent/ci-sonnet"
 BODY = "Bumps the PlaywrightEx requirement and lockfiles, syncs usage rules, and checks the Fluffy member inventory."
 CLASSIFICATIONS = run.PLAYWRIGHT_CLASSIFICATIONS
@@ -30,6 +28,106 @@ Return {} if no classifications need changing. Leave renamed members and broader
 """
 
 
+LOCKFILES = ("mix.lock", "mix.lock.oldest", "integration/consumer/mix.lock")
+HEX_LOCK = r'^  "playwright": \{:hex, :playwright_ex, "([^"]+)"'
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
+INVENTORY = run.PLAYWRIGHT_MEMBERS
+DEPENDENCY = r'^[ \t]*\{:playwright, "~> ([^"]+)", hex: :playwright_ex\},?$'
+UPDATE_FILES = (
+    *LOCKFILES, "mix.exs", "CHANGELOG.md", "docs/installation.md", "usage-rules.md", run.PLAYWRIGHT_CLASSIFICATIONS,
+    ".agents/skills/playwright/SKILL.md",
+    ".agents/skills/playwright/references/playwright/playwright.md",
+)
+MAX_ARTIFACT = 512 * 1024
+CHECKS = "\n\nChecks: `mix check` and the oldest lockfile's `mix deps.get --check-locked` passed."
+
+
+def version(value):
+    run.check(isinstance(value, str) and VERSION.fullmatch(value), "Invalid PlaywrightEx release")
+    return value
+
+
+def validate_version(release, files):
+    for name in (*LOCKFILES, "mix.exs"):
+        match = re.search(HEX_LOCK if name in LOCKFILES else DEPENDENCY, files[name], re.M)
+        run.check(match and match[1] == release, f"Expected PlaywrightEx {release} in {name}")
+
+
+def identity(kind, run_id, parent, release):
+    return {"kind": kind, "repository": run.REPO, "run": run_id, "base": parent, "release": release}
+
+
+def write_artifact(kind, run_id, parent, release, **data):
+    info = identity(kind, run_id, parent, release) | data
+    result = json.dumps(info, ensure_ascii=False).encode()
+    run.check(len(result) <= MAX_ARTIFACT, "Update data exceeds the artifact size limit")
+    (Path(os.environ["RUNNER_TEMP"]) / f"{kind}.json").write_bytes(result)
+
+
+def read_artifact(artifact_id, kind, run_id, parent, release):
+    run.check(re.fullmatch(r"[0-9]+", artifact_id) and re.fullmatch(r"[0-9]+", run_id), "Invalid artifact identity")
+    record = run.api(f"actions/artifacts/{artifact_id}")
+    workflow = record["workflow_run"]
+    run.check(not record["expired"] and record["size_in_bytes"] <= MAX_ARTIFACT
+              and re.fullmatch(rf"playwright-{kind}-[0-9]+", record["name"])
+              and str(workflow["id"]) == run_id and workflow["head_sha"] == parent
+              and workflow["repository_id"] == workflow["head_repository_id"],
+              "Artifact is not from the selected update run and base")
+    archive = run.gh("api", f"repos/{run.REPO}/actions/artifacts/{artifact_id}/zip", raw=True)
+    run.check(len(archive) <= MAX_ARTIFACT, "Oversized artifact archive")
+    with zipfile.ZipFile(io.BytesIO(archive)) as contents:
+        name = f"{kind}.json"
+        run.check(contents.namelist() == [name], "Unexpected artifact files")
+        entry = contents.getinfo(name)
+        mode = stat.S_IFMT(entry.external_attr >> 16)
+        run.check(mode in (0, stat.S_IFREG) and entry.file_size <= MAX_ARTIFACT, "Invalid artifact entry")
+        data = json.loads(contents.read(entry))
+    expected = identity(kind, run_id, parent, release)
+    run.fields(data, *expected, "body", "files")
+    run.check(all(data[key] == value for key, value in expected.items()), "Artifact metadata does not match")
+    return data
+
+
+def blob(revision, path):
+    run.check(run.git("ls-tree", revision, "--", path).startswith("100644 blob "), f"Not a regular file: {path}")
+    return run.git("show", f"{revision}:{path}", raw=True).decode()
+
+
+def changed_files(parent, revision):
+    paths = os.fsdecode(run.git("diff", "--name-only", "-z", "--no-renames", parent, revision, raw=True))
+    names = paths.split("\0")[:-1]
+    run.check(set(names) <= set(UPDATE_FILES), "Unexpected changed paths in the update")
+    return {name: blob(revision, name) for name in names}
+
+
+def checked_files(data, release):
+    files = data["files"]
+    run.check(type(files) is dict and set(LOCKFILES + ("mix.exs", "CHANGELOG.md")) <= files.keys()
+              and files.keys() <= set(UPDATE_FILES),
+              "Unexpected update paths or missing required files")
+    run.check(all(type(value) is str and "\0" not in value for value in files.values()),
+              "Update files must be text")
+    validate_version(release, files)
+    if CLASSIFICATIONS in files:
+        validate_classifications(json.loads(files[CLASSIFICATIONS]))
+    return files, run.text(data["body"], 12000)
+
+
+def stage_replacements(parent, files):
+    # Use a fresh Git index. No patch paths, modes, hooks, worktree files or Git
+    # configuration from another job participate in staging.
+    run.check(run.git("rev-parse", "HEAD") == parent, "Unexpected update base")
+    for name, content in files.items():
+        blob(parent, name)
+        oid = run.git("hash-object", "-w", "--stdin", input=content)
+        run.git("update-index", "--cacheinfo", f"100644,{oid},{name}")
+
+
+def check_verifier():
+    run.check(not any(name in os.environ for name in ("ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN")),
+              "The dependency verification job must not have OIDC")
+
+
 def public_json(url):
     return json.loads(run.capture("curl", "-fsSL", "--retry", "3", "--max-time", "30", url))
 
@@ -37,10 +135,7 @@ def public_json(url):
 def check_actor():
     run.check(os.environ["GITHUB_ACTOR"] == os.environ["GITHUB_TRIGGERING_ACTOR"],
               "Only the original maintainer can rerun this workflow")
-    check_maintainer(os.environ["GITHUB_ACTOR"])
-
-
-def check_maintainer(login):
+    login = os.environ["GITHUB_ACTOR"]
     role = run.api(f"collaborators/{quote(login, safe='')}/permission")["role_name"]
     run.check(role in ("admin", "maintain"), "This workflow requires the repository maintain or admin role")
 
@@ -51,23 +146,21 @@ def authorize():
     check_actor()
 
 
-def may_publish(release, *, publishing=False):
-    target = f"{BRANCH_PREFIX}{release}"
-    for branch in (target, f"opencode/playwright-ex-{release}", f"claude/playwright-ex-{release}"):
-        if any(run.local_pr(pr) for pr in publish.pull_requests(branch)):
-            print(f"A PR already handled {branch}.")
-            return False
-        if publish.remote_head(branch) is not None:
-            run.check(not (publishing and branch == target),
-                      f"Incomplete publication: {branch} exists without a PR. Inspect the branch and open the "
-                      "draft manually as described in CONTRIBUTING.md (Updating PlaywrightEx).")
-            print(f"Branch {branch} already exists.")
-            return False
-    return True
+def publisher():
+    # Only the trusted prepare and publish jobs install this pinned action.
+    sys.path.insert(0, os.environ["TRUSTED_PUBLICATION_PATH"])
+    import trusted_publication
+    return trusted_publication
+
+
+def branches(release):
+    return (f"{run.PLAYWRIGHT_RELEASE_BRANCH}{release}",
+            (f"{run.LEGACY_PLAYWRIGHT_BRANCH}{release}", f"opencode/playwright-ex-{release}",
+             f"claude/playwright-ex-{release}"))
 
 
 def select_release(release, base, parent, *, requested):
-    entries = re.findall(update.HEX_LOCK, Path("mix.lock").read_text(), re.M)
+    entries = re.findall(HEX_LOCK, Path("mix.lock").read_text(), re.M)
     run.check(len(entries) == 1, "Expected one PlaywrightEx Hex entry in mix.lock")
     previous = entries[0]
     target = version_key(release)
@@ -76,14 +169,16 @@ def select_release(release, base, parent, *, requested):
         run.check(not requested, f"PlaywrightEx {release} was requested; select a release newer than the locked {previous}.")
         print(f"PlaywrightEx {release} does not update the locked {previous}.")
         return None
-    run.check(publish.remote_head(base) == parent, "The default branch moved; dispatch again")
-    if may_publish(release):
+    publication = publisher()
+    run.check(publication.remote_head(base) == parent, "The default branch moved; dispatch again")
+    branch, aliases = branches(release)
+    if publication.available(branch, aliases=aliases):
         return previous
     return None
 
 
 def version_key(value):
-    core, _, prerelease = update.version(value).partition("-")
+    core, _, prerelease = version(value).partition("-")
     identifiers = tuple((0, int(part)) if part.isdigit() else (1, part) for part in prerelease.split("."))
     return tuple(map(int, core.split("."))), not prerelease, identifiers
 
@@ -97,9 +192,9 @@ def prepare_context(previous, release, parent, run_id):
     run.check(comparison["status"] == "ahead" and len(files) < 300, "Cannot get the complete upstream comparison")
     changes = [{key: item.get(key) for key in ("filename", "previous_filename", "status", "patch")}
                for item in files if item["filename"] == "CHANGELOG.md" or item["filename"].startswith("lib/")]
-    update.write_artifact("context", run_id, parent, release, previous=previous,
-                          inventory=update.blob(parent, update.INVENTORY),
-                          classifications=json.loads(update.blob(parent, CLASSIFICATIONS)), upstream=changes)
+    write_artifact("context", run_id, parent, release, previous=previous,
+                   inventory=blob(parent, INVENTORY),
+                   classifications=json.loads(blob(parent, CLASSIFICATIONS)), upstream=changes)
 
 
 def validate_classifications(data):
@@ -127,20 +222,13 @@ def update_classifications(previous, proposal):
     return json.dumps(classifications, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def checked_files(data, release):
-    files, body = update.checked_files(data, release)
-    if CLASSIFICATIONS in files:
-        validate_classifications(json.loads(files[CLASSIFICATIONS]))
-    return files, body
-
-
 def load_input(kind, run_id, parent, release, *fields):
-    path = Path(os.environ["RUNNER_TEMP"]) / "pilot-input" / f"{kind}.json"
+    path = Path(os.environ["RUNNER_TEMP"]) / "release-input" / f"{kind}.json"
     with path.open("rb") as stream:
-        raw = stream.read(update.MAX_ARTIFACT + 1)
-    run.check(len(raw) <= update.MAX_ARTIFACT, "Update data exceeds the artifact size limit")
+        raw = stream.read(MAX_ARTIFACT + 1)
+    run.check(len(raw) <= MAX_ARTIFACT, "Update data exceeds the artifact size limit")
     data = json.loads(raw)
-    expected = update.identity(kind, run_id, parent, release)
+    expected = identity(kind, run_id, parent, release)
     run.fields(data, *expected, *fields)
     run.check(all(data[key] == value for key, value in expected.items()), "Artifact metadata does not match")
     return {key: data[key] for key in fields}
@@ -159,8 +247,8 @@ def model_settings():
     }
 
 
-def claude_session(prompt, *, workspace=None, settings=None, model=MODEL, require_json=True, step_limit=None):
-    update.check_verifier()
+def classification_session(prompt):
+    check_verifier()
     token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
     run.check(token, "CLAUDE_CODE_OAUTH_TOKEN is required")
     with tempfile.TemporaryDirectory() as profile:
@@ -171,7 +259,7 @@ def claude_session(prompt, *, workspace=None, settings=None, model=MODEL, requir
             HOME=f"{profile}/home", CLAUDE_CONFIG_DIR=f"{profile}/claude",
             XDG_CONFIG_HOME=f"{profile}/config", XDG_DATA_HOME=f"{profile}/data",
             XDG_CACHE_HOME=f"{profile}/cache", XDG_STATE_HOME=f"{profile}/state",
-            CLAUDE_CODE_OAUTH_TOKEN=token, OPENCODE_CONFIG_CONTENT=json.dumps(settings or model_settings()),
+            CLAUDE_CODE_OAUTH_TOKEN=token, OPENCODE_CONFIG_CONTENT=json.dumps(model_settings()),
             OPENCODE_DISABLE_PROJECT_CONFIG="1", OPENCODE_CONFIG_PROJECT_DISABLE="1",
         )
         Path(env["HOME"]).mkdir()
@@ -180,8 +268,8 @@ def claude_session(prompt, *, workspace=None, settings=None, model=MODEL, requir
                        cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         result = subprocess.run(
-            [*opencode, "run", "--archived", "--format", "json", "--agent", "ci", "--model", model],
-            cwd=workspace or cwd, env=env, input=prompt.encode(),
+            [*opencode, "run", "--archived", "--format", "json", "--agent", "ci", "--model", MODEL],
+            cwd=cwd, env=env, input=prompt.encode(),
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
     if not result.stdout:
@@ -191,55 +279,50 @@ def claude_session(prompt, *, workspace=None, settings=None, model=MODEL, requir
         events = io.StringIO(result.stdout.decode())
     except UnicodeDecodeError:
         raise ValueError("OpenCode response [invalid_event_stream]: output is not UTF-8") from None
-    answer = run.result_from_events(events, allow_tools=workspace is not None,
-                                    require_json=require_json, step_limit=step_limit)
+    answer = run.result_from_events(events, allow_tools=False)
     result.check_returncode()
     return answer
 
 
 def classify(context):
-    return validate_classifications(claude_session(PROMPT + "\n" + json.dumps(context)))
+    return validate_classifications(classification_session(PROMPT + "\n" + json.dumps(context)))
 
 
-def verify(release, previous, parent, run_id):
-    update.check_verifier()
+def verify(release, parent, run_id):
+    check_verifier()
     run.check(not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"), "The verifier must not have a model credential")
     proposal = load_input("proposal", run_id, parent, release, "classifications")["classifications"]
-    classifications = update_classifications(update.blob(parent, CLASSIFICATIONS), proposal)
+    classifications = update_classifications(blob(parent, CLASSIFICATIONS), proposal)
     mix_env = os.environ | {"MIX_ENV": "test"}
     # The preparation script pins the exact release during dependency resolution.
     subprocess.run(["elixir", "dev/playwright_release.exs", "prepare", release], env=mix_env, check=True)
-    update.update_release_notes(previous, release)
     if proposal:
         Path(CLASSIFICATIONS).write_text(classifications)
     subprocess.run(["mix", "playwright.install", "--with-deps", "chromium"], env=mix_env, check=True)
     run.git("add", "-A")
     tree = run.git("write-tree")
-    files = update.changed_files(parent, tree)
+    files = changed_files(parent, tree)
     checked_files({"files": files, "body": BODY}, release)
     subprocess.run(["mix", "check"], env=mix_env, check=True)
     run.git("add", "-A")
     run.check(run.git("write-tree") == tree, "Verification changed the files it checked")
-    update.write_artifact("verified", run_id, parent, release, files=files, body=BODY)
+    write_artifact("verified", run_id, parent, release, files=files, body=BODY)
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print(f"tree={tree}", file=output)
 
 
 def publish_update(release, base, parent, run_id, artifact):
-    if not may_publish(release, publishing=True):
-        return
-    files, body = checked_files(update.read_artifact(artifact, "verified", run_id, parent, release), release)
+    files, body = checked_files(read_artifact(artifact, "verified", run_id, parent, release), release)
     run.check(body == BODY, "Unexpected publication summary")
-    update.stage_replacements(parent, files)
+    stage_replacements(parent, files)
     title = f"Update PlaywrightEx to {release}"
-    body += update.CHECKS
-    sha = publish.commit(title, body, parent)
-    branch = f"{BRANCH_PREFIX}{release}"
-    run.check(publish.remote_head(base) == parent, "The default branch moved; dispatch again")
-    with run.app_token() as token:
-        run.check(publish.remote_head(base) == parent, "The default branch moved; dispatch again")
-        publish.push(branch, token, "")
-        run.check(publish.remote_head(base) == parent, "The default branch moved before PR creation")
-        url, state = update.open_draft(branch, base, release, sha, body, token)
-    print(f"{state}: {url}")
+    body += CHECKS
+    run.check(run.git("write-tree") == os.environ["CHECKED_TREE"], "Publication differs from the checked tree")
+    branch, aliases = branches(release)
+    url = publisher().publish_draft(repository=run.REPO, base=base, parent=parent, branch=branch,
+                                    aliases=aliases, title=title, body=body, commit_body=body)
+    if url:
+        print(f"Draft opened: {url}")
 
 
 def main(mode):
@@ -252,21 +335,21 @@ def main(mode):
     if mode == "select":
         authorize()
         requested = os.environ.get("PLAYWRIGHT_TO")
-        release = update.version(requested or public_json("https://hex.pm/api/packages/playwright_ex")["latest_version"])
+        release = version(requested or public_json("https://hex.pm/api/packages/playwright_ex")["latest_version"])
         previous = select_release(release, base, parent, requested=bool(requested))
         if previous:
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                 print(f"release={release}", file=output)
                 print(f"previous={previous}", file=output)
         return
-    release = update.version(os.environ["PLAYWRIGHT_TO"])
+    release = version(os.environ["PLAYWRIGHT_TO"])
     if mode == "context":
         prepare_context(os.environ["PLAYWRIGHT_FROM"], release, parent, run_id)
     elif mode == "classify":
         data = load_input("context", run_id, parent, release, "previous", "inventory", "classifications", "upstream")
-        update.write_artifact("proposal", run_id, parent, release, classifications=classify(data | {"release": release}))
+        write_artifact("proposal", run_id, parent, release, classifications=classify(data | {"release": release}))
     elif mode == "verify":
-        verify(release, os.environ["PLAYWRIGHT_FROM"], parent, run_id)
+        verify(release, parent, run_id)
     else:
         run.check(mode == "publish", "Unknown release update stage")
         authorize()
