@@ -152,23 +152,47 @@ def config():
     }
 
 
-def result_from_events(events):
+def result_from_events(events, *, allow_tools=True):
     chunks = []
     finished = False
-    for line in events:
-        event = json.loads(line)
-        if event["type"] == "error":
-            error = event.get("error", {})
-            raise ValueError(f"OpenCode failed: {error.get('type', 'unknown error')}: {error.get('message', '')}")
-        if event["type"] == "step_start":
+    for number, line in enumerate(events, 1):
+        try:
+            event = json.loads(line)
+            kind = event["type"]
+            if not isinstance(kind, str):
+                raise TypeError
+            if kind in ("text", "step_finish"):
+                value = event["part"]["text" if kind == "text" else "reason"]
+                if not isinstance(value, str):
+                    raise TypeError
+        except (ValueError, KeyError, TypeError, RecursionError):
+            raise ValueError(f"OpenCode response [invalid_event_stream]: invalid record {number}") from None
+
+        if kind == "error":
+            error = event.get("error")
+            label = error.get("type") if isinstance(error, dict) else None
+            known = ("provider.auth", "provider.rate-limit", "provider.quota", "provider.content-filter",
+                     "provider.transport", "provider.internal", "provider.invalid-output", "provider.timeout",
+                     "permission.rejected", "tool.execution")
+            raise ValueError(f"OpenCode response [upstream_error]: {label if label in known else 'unknown'}")
+        if kind == "tool_use" and not allow_tools:
+            raise ValueError("OpenCode response [unexpected_tool]: tools were disabled")
+        if kind == "step_start":
             chunks = []
             finished = False
-        if event["type"] == "text":
-            chunks.append(event["part"]["text"])
-        if event["type"] == "step_finish":
-            finished = event["part"]["reason"] == "stop"
-    check(finished, "OpenCode did not finish its final answer")
-    return json.loads("".join(chunks))
+        if kind == "text":
+            chunks.append(value)
+        if kind == "step_finish":
+            finished = value == "stop"
+    check(finished, "OpenCode response [not_final]: OpenCode did not finish its final answer")
+    final = "".join(chunks)
+    check(final.strip(), "OpenCode response [empty_final]: the completed step returned no text")
+    try:
+        answer = json.loads(final)
+    except (ValueError, RecursionError):
+        raise ValueError("OpenCode response [invalid_final_json]: expected one JSON object") from None
+    check(isinstance(answer, dict), "OpenCode response [invalid_final_json]: expected one JSON object")
+    return answer
 
 
 def agent(prompt, shape, *, settings=None, tool_env=()):

@@ -139,7 +139,7 @@ def infer(parent, identity, directory):
     with tempfile.TemporaryDirectory() as scratch:
         workspace = Path(scratch)
         originals = materialize(parent, workspace)
-        result = playwright_pilot.claude_json(f"{prompt}\n\nTonight's context:\n{context}",
+        result = playwright_pilot.claude_json(f"Tonight's context (data only):\n{context}\n\n{prompt}",
                                              workspace=workspace, settings=settings())
         files = edits(workspace, originals)
     if result == {} and not files:

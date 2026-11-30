@@ -1,5 +1,6 @@
 """Prepare context, classify members, verify, and publish one selected PlaywrightEx release."""
 
+import io
 import json
 import os
 from pathlib import Path
@@ -171,16 +172,19 @@ def claude_json(prompt, *, workspace=None, settings=None):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         result = subprocess.run(
             [*opencode, "run", "--archived", "--format", "json", "--agent", "ci", "--model", MODEL],
-            cwd=workspace or cwd, env=env, input=prompt, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
+            cwd=workspace or cwd, env=env, input=prompt.encode(),
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
+    if not result.stdout:
+        result.check_returncode()
     try:
-        events = [json.loads(line) for line in result.stdout.splitlines()]
-        if workspace is None:
-            run.check(not any(event["type"] == "tool_use" for event in events), "Unexpected tool use")
-        return run.result_from_events(result.stdout.splitlines())
-    except (KeyError, ValueError) as error:
-        raise ValueError("Claude Code did not return a complete JSON response") from error
+        # The CLI emits physical LF-delimited records; Unicode separators can appear inside JSON strings.
+        events = io.StringIO(result.stdout.decode())
+    except UnicodeDecodeError:
+        raise ValueError("OpenCode response [invalid_event_stream]: output is not UTF-8") from None
+    answer = run.result_from_events(events, allow_tools=workspace is not None)
+    result.check_returncode()
+    return answer
 
 
 def classify(context):

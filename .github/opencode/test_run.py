@@ -73,6 +73,33 @@ class CliResultTest(unittest.TestCase):
                 "type": "error", "error": {"type": "provider.rate-limit"},
             }]))
 
+    def test_response_diagnostics_reject_incomplete_or_invalid_output_without_logging_it(self):
+        start = json.dumps({"type": "step_start"})
+        finish = json.dumps({"type": "step_finish", "part": {"reason": "stop"}})
+        def text(value):
+            return json.dumps({"type": "text", "part": {"text": value}})
+
+        cases = (
+            ([start, 'bad JSON with private content'], r"\[invalid_event_stream\]: invalid record 2$"),
+            ([start, text(None)], r"\[invalid_event_stream\]: invalid record 2$"),
+            ([start, text("{}")], r"\[not_final\]"),
+            ([start, text(" "), finish], r"\[empty_final\]"),
+            ([start, text('private commentary before {"answer":true}'), finish], r"\[invalid_final_json\]"),
+            ([start, text("```json\n{}\n```"), finish], r"\[invalid_final_json\]"),
+            ([start, text("[]"), finish], r"\[invalid_final_json\]"),
+            ([json.dumps({"type": "error", "error": {"type": "provider.private-data",
+                                                     "message": "private data"}})],
+             r"\[upstream_error\]: unknown$"),
+        )
+        for records, diagnostic in cases:
+            with self.subTest(diagnostic=diagnostic):
+                with self.assertRaisesRegex(ValueError, diagnostic) as caught:
+                    run.result_from_events(records)
+                self.assertNotIn("private", str(caught.exception))
+
+        with self.assertRaisesRegex(ValueError, r"\[unexpected_tool\]"):
+            run.result_from_events([start, '{"type":"tool_use"}', text("{}"), finish], allow_tools=False)
+
     def test_reviewer_never_allows_writes(self):
         config = run.config()
         self.assertEqual(config["share"], "disabled")

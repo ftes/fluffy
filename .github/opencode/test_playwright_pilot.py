@@ -89,7 +89,7 @@ class PlaywrightPilotTest(unittest.TestCase):
             {"type": "text", "part": {"text": '{}'}},
             {"type": "step_finish", "part": {"reason": "stop"}},
         ]
-        result = subprocess.CompletedProcess([], 0, stdout="\n".join(map(json.dumps, events)))
+        result = subprocess.CompletedProcess([], 0, stdout="\n".join(map(json.dumps, events)).encode())
         with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test", GH_TOKEN="unavailable",
                          OPENCODE_API_KEY="unavailable", ANTHROPIC_API_KEY="unavailable", PWD="/checkout"),
               patch.object(subprocess, "run", return_value=result) as cli):
@@ -103,11 +103,35 @@ class PlaywrightPilotTest(unittest.TestCase):
         self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "test")
         self.assertEqual(Path(env["HOME"]).parent, request.kwargs["cwd"].parent)
         self.assertEqual(request.args[0][-2:], ["--model", pilot.MODEL])
-        self.assertIn('"inventory": "reference"', request.kwargs["input"])
+        self.assertIn(b'"inventory": "reference"', request.kwargs["input"])
         config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
         self.assertEqual(config["providers"]["claude-agent"]["models"]["ci-sonnet"]["modelID"], "sonnet")
         self.assertEqual(config["permissions"], [run.permission("*", effect="deny")])
         self.assertIn(run.permission("tool.use", effect="deny"), config["policies"])
+
+    def test_claude_output_uses_physical_newlines_between_events(self):
+        answer = {"title": "Simplify the result", "body": "One line.\u2028A second line."}
+        events = [
+            {"type": "step_start", "timestamp": 1, "sessionID": "ses_fixture"},
+            {"type": "text", "timestamp": 2, "sessionID": "ses_fixture",
+             "part": {"type": "text", "text": json.dumps(answer, ensure_ascii=False)}},
+            {"type": "step_finish", "timestamp": 3, "sessionID": "ses_fixture",
+             "part": {"type": "step-finish", "reason": "stop"}},
+        ]
+        stdout = "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events)
+        self.assertGreater(len(stdout.splitlines()), len(events))
+        result = subprocess.CompletedProcess([], 0, stdout=stdout.encode())
+        with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test"),
+              patch.object(subprocess, "run", return_value=result)):
+            self.assertEqual(pilot.claude_json("Return JSON."), answer)
+
+    def test_failed_claude_process_reports_only_the_safe_upstream_category(self):
+        result = subprocess.CompletedProcess([], 1, stdout=b'{"type":"error","error":'
+                                             b'{"type":"provider.auth","message":"sensitive details"}}\n')
+        with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test"),
+              patch.object(subprocess, "run", return_value=result)):
+            with self.assertRaisesRegex(ValueError, r"\[upstream_error\]: provider\.auth$"):
+                pilot.claude_json("Return JSON.")
 
     def test_classifications_are_typed_data_and_cannot_replace_inventory_code(self):
         proposal = {"members": {"Playwright.Page": {"old_member": None, "new_member": ["unwrap", "gap"]}}}
