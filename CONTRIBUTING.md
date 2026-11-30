@@ -71,9 +71,9 @@ human and agent reviews alike.
 
 ## Nightly improvements
 
-The nightly rotates through Fluffy's code and can leave one small refactor as a draft after
-`mix check`, or skip. Normal PR CI runs on the draft. Review it, mark it ready, or close it;
-the nightly leaves existing PRs alone and waits while its previous draft or PR is open.
+The nightly rotates through Fluffy's code and can open one refactor PR after `mix check`, or
+skip. It opens the PR ready for automated review and normal CI. Maintainers decide whether
+to merge or close it; the nightly waits while its previous PR is open.
 Maintainers can also run `gh workflow run claude-nightly.yml --ref main`.
 
 ## Asking the agent
