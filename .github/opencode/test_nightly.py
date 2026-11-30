@@ -16,7 +16,7 @@ SOURCE = "lib/example.ex"
 BEFORE = "defmodule Example do\n  def value, do: 1 + 1\nend\n"
 AFTER = BEFORE.replace("1 + 1", "2")
 UNFORMATTED = AFTER.replace("do: 2", "do:\n    2")
-TITLE = "Simplify Static and LiveView drivers and form state"
+TITLE = f"Simplify {SOURCE}"
 BODY = "Nightly refactor focused on Static and LiveView drivers and form state. Review the diff before merging."
 
 

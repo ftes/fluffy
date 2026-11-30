@@ -150,7 +150,10 @@ def infer(parent, identity, directory):
         print("No improvement proposed.")
         return
     scope = focus.split(" (", 1)[0]
-    proposal = identity | {"files": files, "title": f"Simplify {scope}",
+    title = f"Simplify {', '.join(sorted(files))}"
+    if len(title) > 120:
+        title = title[:117] + "..."
+    proposal = identity | {"files": files, "title": title,
                            "body": f"Nightly refactor focused on {scope}. Review the diff before merging."}
     write_proposal(directory / "proposal.json", proposal)
     output("proposed", "true")
