@@ -8,4 +8,7 @@ Preserve observable behavior and driver boundaries. Do not add features, fix
 unrelated bugs, weaken tests, or change dependencies, configuration, or CI.
 Edit only existing Elixir source and test files. A separate job runs `mix check`.
 If nothing is clearly worth proposing, or behavior is uncertain, leave the files
-unchanged. Finish normally when done. Only the edits are used for the proposal.
+unchanged. In that case, finish with a short explanation for the public CI log:
+say what you looked at and why you skipped the best candidate, or what blocked
+you. Do not quote source, tool output, or configuration. Only the edits are used
+for the proposal.

@@ -1,6 +1,7 @@
 """Run a read-only OpenCode PR review and publish its validated verdict."""
 
 import base64
+from collections import Counter
 import contextlib
 import hashlib
 import json
@@ -154,6 +155,7 @@ def config():
 
 def result_from_events(events, *, allow_tools=True, require_json=True, step_limit=None):
     chunks = []
+    tools = Counter()
     finished = False
     steps = 0
     for number, line in enumerate(events, 1):
@@ -166,6 +168,10 @@ def result_from_events(events, *, allow_tools=True, require_json=True, step_limi
                 value = event["part"]["text" if kind == "text" else "reason"]
                 if not isinstance(value, str):
                     raise TypeError
+            if kind == "tool_use" and allow_tools and not require_json:
+                part = event["part"]
+                name = part["tool"]
+                status = part["state"]["status"]
         except (ValueError, KeyError, TypeError, RecursionError):
             raise ValueError(f"OpenCode response [invalid_event_stream]: invalid record {number}") from None
 
@@ -176,22 +182,30 @@ def result_from_events(events, *, allow_tools=True, require_json=True, step_limi
                      "provider.transport", "provider.internal", "provider.invalid-output", "provider.timeout",
                      "permission.rejected", "tool.execution")
             raise ValueError(f"OpenCode response [upstream_error]: {label if label in known else 'unknown'}")
-        if kind == "tool_use" and not allow_tools:
-            raise ValueError("OpenCode response [unexpected_tool]: tools were disabled")
+        if kind == "tool_use":
+            if not allow_tools:
+                raise ValueError("OpenCode response [unexpected_tool]: tools were disabled")
+            if not require_json:
+                # Report activity without logging tool arguments, results, or errors.
+                name = name if name in (*READ_TOOLS, "edit", "write", "apply_patch") else "other"
+                status = status if status in ("completed", "error") else "unknown"
+                tools[f"{name}:{status}"] += 1
         if kind == "step_start":
             chunks = []
             finished = False
-        if kind == "text" and require_json:
+        if kind == "text":
             chunks.append(value)
         if kind == "step_finish":
             steps += 1
             finished = value == "stop"
+    if not require_json:
+        print(f"OpenCode activity: {steps} completed steps; tools={json.dumps(tools, sort_keys=True)}")
     check(finished, "OpenCode response [not_final]: OpenCode did not finish its final answer")
     # OpenCode can finish with "stop" on the last, tool-disabled step at its configured limit.
     check(step_limit is None or steps < step_limit, "OpenCode response [step_limit]: agent step limit reached")
-    if not require_json:
-        return
     final = "".join(chunks)
+    if not require_json:
+        return final
     check(final.strip(), "OpenCode response [empty_final]: the completed step returned no text")
     try:
         answer = json.loads(final)

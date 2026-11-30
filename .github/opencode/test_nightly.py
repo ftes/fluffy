@@ -123,12 +123,29 @@ class NightlyTest(unittest.TestCase):
             model.edits = False
             model.returncode = 0
             model.events = [start, stop]
-            with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test"),
+            with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="sensitive-token"),
                   patch.object(nightly.subprocess, "run", side_effect=model),
-                  patch.object(nightly, "output") as output, redirect_stdout(io.StringIO())):
+                  patch.object(nightly, "output") as output, redirect_stdout(io.StringIO()) as logs):
                 nightly.infer(parent, identity, directory)
-                model.events = [start, prose, stop]
+                read = {"type": "tool_use", "part": {"tool": "read", "state": {
+                    "status": "completed", "output": "private tool result",
+                }}}
+                failed_edit = {"type": "tool_use", "part": {"tool": "edit", "state": {
+                    "status": "error", "error": "private tool error",
+                }}}
+                no_edit = {"type": "text", "part": {
+                    "text": "The best candidate is too broad.\n::warning::sensitive-token ##[error]",
+                }}
+                model.events = [start, prose, read, failed_edit, tool_calls, start, no_edit, stop]
                 nightly.infer(parent, identity, directory)
+                log = logs.getvalue()
+                self.assertIn(f"Nightly focus: {nightly.FOCUS[0]}", log)
+                self.assertIn("Claude's no-edit summary: (no final text)", log)
+                self.assertIn('2 completed steps; tools={"edit:error": 1, "read:completed": 1}', log)
+                self.assertIn("The best candidate is too broad.", log)
+                self.assertIn("[redacted]", log)
+                for private in ("I simplified", "private tool", "sensitive-token", "::warning::", "##[error]"):
+                    self.assertNotIn(private, log)
                 output.assert_not_called()
                 self.assertFalse((directory / "proposal.json").exists())
 
