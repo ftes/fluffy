@@ -21,7 +21,7 @@ jobs:
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name == 'schedule' || github.actor == github.triggering_actor)
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     permissions:
       contents: read
       pull-requests: read
@@ -43,7 +43,7 @@ jobs:
         run: | # zizmor: ignore[adhoc-packages] (exact CLI versions, before model authentication)
           npm install --prefix "$RUNNER_TEMP/nightly-tools" --no-audit --no-fund \
             @opencode/cli@2.4.2 @anthropic-ai/claude-code@2.1.332
-      - name: Propose one change with Claude Code Sonnet
+      - name: Propose one change with Claude Code Opus
         if: steps.select.outputs.eligible == 'true'
         id: infer
         env:

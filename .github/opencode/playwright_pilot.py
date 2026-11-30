@@ -150,7 +150,7 @@ def model_settings():
     }
 
 
-def claude_session(prompt, *, workspace=None, settings=None, require_json=True, step_limit=None):
+def claude_session(prompt, *, workspace=None, settings=None, model=MODEL, require_json=True, step_limit=None):
     update.check_verifier()
     token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
     run.check(token, "CLAUDE_CODE_OAUTH_TOKEN is required")
@@ -171,7 +171,7 @@ def claude_session(prompt, *, workspace=None, settings=None, require_json=True, 
                        cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         result = subprocess.run(
-            [*opencode, "run", "--archived", "--format", "json", "--agent", "ci", "--model", MODEL],
+            [*opencode, "run", "--archived", "--format", "json", "--agent", "ci", "--model", model],
             cwd=workspace or cwd, env=env, input=prompt.encode(),
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )

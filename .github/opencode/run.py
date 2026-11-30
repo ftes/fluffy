@@ -187,7 +187,7 @@ def result_from_events(events, *, allow_tools=True, require_json=True, step_limi
                 name = part.get("tool") if isinstance(part, dict) else None
                 state = part.get("state") if isinstance(part, dict) else None
                 status = state.get("status") if isinstance(state, dict) else None
-                name = name if name in (*READ_TOOLS, "edit", "write", "apply_patch") else "other"
+                name = name if name in (*READ_TOOLS, "edit", "write", "apply_patch", "subagent") else "other"
                 status = status if status in ("completed", "error") else "unknown"
                 tools[f"{name}:{status}"] += 1
         if kind == "step_start":

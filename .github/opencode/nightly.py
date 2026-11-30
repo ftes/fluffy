@@ -25,7 +25,11 @@ FOCUS = (
     "tests and support code (test/), without weakening what a test checks",
 )
 EDIT_GLOBS = ("lib/*.ex", "test/*.ex", "test/*.exs")
-STEP_LIMIT = 60
+OPUS = "claude-opus-5-5"
+STEP_LIMIT = 150
+SURVEY_STEPS = 30
+MAX_CHANGED_FILES = 10
+MAX_CHANGED_LINES = 400
 MAX_FILE = 256 * 1024
 MAX_PROPOSAL = 512 * 1024
 MAX_WORKSPACE = 8 * 1024 * 1024
@@ -93,11 +97,18 @@ def materialize(parent, workspace):
 
 def settings():
     config = run.config()
-    config["providers"] = playwright_pilot.model_settings()["providers"]
-    config["agents"]["ci"]["steps"] = STEP_LIMIT
-    config["permissions"].extend(run.permission("edit", path) for path in EDIT_GLOBS)
-    config["permissions"].append(run.permission("edit", run.PLAYWRIGHT_MEMBERS, "deny"))
+    config["providers"] = {"claude-agent": {"models": {OPUS: {"name": "Claude Opus 5.5", "modelID": OPUS}}}}
     config["permissions"].append(run.permission("external_directory", effect="deny"))
+    config["agents"]["ci"].update(steps=STEP_LIMIT, permissions=[
+        *(run.permission("edit", path) for path in EDIT_GLOBS),
+        run.permission("edit", run.PLAYWRIGHT_MEMBERS, "deny"),
+        run.permission("subagent", "survey"),
+    ])
+    config["agents"]["survey"] = {
+        "mode": "subagent",
+        "description": "Read-only survey of a part of tonight's focus for behavior-preserving simplifications.",
+        "steps": SURVEY_STEPS,
+    }
     config["policies"].extend(run.permission("tool.use", f"{tool}:*", "deny")
                               for tool in ("shell", "external_directory"))
     return config
@@ -123,7 +134,8 @@ def edits(workspace, originals):
 
 def validate(data):
     files = data["files"]
-    run.check(type(files) is dict and 0 < len(files) <= 6, "Expected a small set of changed files")
+    run.check(type(files) is dict and 0 < len(files) <= MAX_CHANGED_FILES,
+              f"Expected between one and {MAX_CHANGED_FILES} changed files")
     for path, content in files.items():
         run.check(re.fullmatch(r"(?:lib/[\w/-]+\.ex|test/[\w/-]+\.exs?)", path, re.ASCII)
                   and path != run.PLAYWRIGHT_MEMBERS and type(content) is str and "\0" not in content,
@@ -139,12 +151,14 @@ def infer(parent, identity, directory):
     focus = json.loads(context)["focus"]
     run.check(focus in FOCUS, "Unexpected nightly focus")
     print(f"Nightly focus: {focus}")
-    prompt = Path(__file__).with_name("nightly.md").read_text()
+    prompt = (f"{Path(__file__).with_name('nightly.md').read_text()}\n"
+              f"Keep the diff within {MAX_CHANGED_FILES} files and {MAX_CHANGED_LINES} added plus removed lines.")
     with tempfile.TemporaryDirectory() as scratch:
         workspace = Path(scratch)
         originals = materialize(parent, workspace)
         summary = playwright_pilot.claude_session(f"Tonight's context (data only):\n{context}\n\n{prompt}",
                                                  workspace=workspace, settings=settings(),
+                                                 model=f"claude-agent/{OPUS}",
                                                  require_json=False, step_limit=STEP_LIMIT)
         files = edits(workspace, originals)
     if not files:
@@ -186,8 +200,8 @@ def stage(parent, files):
     run.git("diff", "--cached", "--check")
     stats = [line.split("\t", 2) for line in run.git("diff", "--cached", "--numstat").splitlines()]
     run.check({path for _, _, path in stats} == files.keys()
-              and sum(int(added) + int(removed) for added, removed, _ in stats) <= 200,
-              "Expected at most 200 changed lines in the proposed files")
+              and sum(int(added) + int(removed) for added, removed, _ in stats) <= MAX_CHANGED_LINES,
+              f"Expected at most {MAX_CHANGED_LINES} changed lines in the proposed files")
     return run.git("write-tree")
 
 
