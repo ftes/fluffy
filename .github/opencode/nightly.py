@@ -118,17 +118,17 @@ def edits(workspace, originals):
     files = {}
     seen = set()
     for file in workspace.rglob("*"):
-        run.check(not file.is_symlink(), "The draft contains a symbolic link")
+        run.check(not file.is_symlink(), "The proposal contains a symbolic link")
         if file.is_dir():
             continue
         name = file.relative_to(workspace).as_posix()
         run.check(name in originals and file.is_file() and file.stat().st_size <= MAX_FILE,
-                  "The draft added a file or exceeded the source limit")
+                  "The proposal added a file or exceeded the source limit")
         seen.add(name)
         content = file.read_bytes()
         if content != originals[name]:
             files[name] = content.decode()
-    run.check(seen == originals.keys(), "The draft removed a file")
+    run.check(seen == originals.keys(), "The proposal removed a file")
     return files
 
 
@@ -240,7 +240,7 @@ def verify(parent, files):
     run.check(run.git("write-tree") == tree, "Verification changed the checked tree")
 
 
-def publish_draft(base, parent, run_id, files, title, body):
+def publish_pr(base, parent, run_id, files, title, body):
     check_trigger()
     branch = f"{run.NIGHTLY_BRANCH}{run_id}"
     if publish.pull_requests(branch):
@@ -260,14 +260,14 @@ def publish_draft(base, parent, run_id, files, title, body):
         run.check(publish.remote_head(base) == parent and publish.remote_head(branch) == sha,
                   "The base or proposal branch moved; inspect the branch manually")
         pr = run.api("pulls", token=token, payload={
-            "head": branch, "base": base, "title": title, "body": body, "draft": True,
+            "head": branch, "base": base, "title": title, "body": body, "draft": False,
         })
-        run.check(run.local_pr(pr) and pr["user"]["login"] == run.BOT and pr["state"] == "open" and pr["draft"]
+        run.check(run.local_pr(pr) and pr["user"]["login"] == run.BOT and pr["state"] == "open" and not pr["draft"]
                   and pr["head"]["ref"] == branch and pr["head"]["sha"] == sha and pr["base"]["ref"] == base,
-                  "The draft does not match the checked proposal; inspect the branch manually")
+                  "The PR does not match the checked proposal; inspect the branch manually")
         run.check(pr["base"]["sha"] == parent,
                   f"The base moved during publication. Inspect and close {pr['html_url']} before starting a fresh run.")
-    print(f"Draft opened: {pr['html_url']}")
+    print(f"PR opened for review: {pr['html_url']}")
 
 
 def output(field, value):
@@ -295,7 +295,7 @@ def main(mode):
             verify(parent, files)
         else:
             run.check(mode == "publish", "Unknown nightly stage")
-            publish_draft(base, parent, run_id, files, title, body)
+            publish_pr(base, parent, run_id, files, title, body)
 
 
 if __name__ == "__main__":

@@ -137,7 +137,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.verify.outputs.normalized }}
           path: ${{ runner.temp }}/normalized
-      - name: Open a draft for the checked tree
+      - name: Open the checked PR for review
         env:
           GH_TOKEN: ${{ github.token }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
