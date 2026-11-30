@@ -150,8 +150,8 @@ def infer(parent, identity, directory):
     if not files:
         print("No improvement proposed.")
         sanitized = summary.replace(os.environ["CLAUDE_CODE_OAUTH_TOKEN"], "[redacted]").strip()
-        # Keep model output on one line and escape GitHub Actions command markers.
-        excerpt = json.dumps(sanitized[:800]).replace("#", r"\u0023").replace(":", r"\u003a")
+        # JSON keeps this on one prefixed line. GitHub's legacy ##[ parser also scans mid-line.
+        excerpt = json.dumps(sanitized[:800]).replace("##[", r"\u0023#[")
         print(f"Claude's no-edit summary: {excerpt if sanitized else '(no final text)'}")
         return
     scope = focus.split(" (", 1)[0]

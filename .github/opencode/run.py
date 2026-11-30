@@ -168,10 +168,6 @@ def result_from_events(events, *, allow_tools=True, require_json=True, step_limi
                 value = event["part"]["text" if kind == "text" else "reason"]
                 if not isinstance(value, str):
                     raise TypeError
-            if kind == "tool_use" and allow_tools and not require_json:
-                part = event["part"]
-                name = part["tool"]
-                status = part["state"]["status"]
         except (ValueError, KeyError, TypeError, RecursionError):
             raise ValueError(f"OpenCode response [invalid_event_stream]: invalid record {number}") from None
 
@@ -187,6 +183,10 @@ def result_from_events(events, *, allow_tools=True, require_json=True, step_limi
                 raise ValueError("OpenCode response [unexpected_tool]: tools were disabled")
             if not require_json:
                 # Report activity without logging tool arguments, results, or errors.
+                part = event.get("part")
+                name = part.get("tool") if isinstance(part, dict) else None
+                state = part.get("state") if isinstance(part, dict) else None
+                status = state.get("status") if isinstance(state, dict) else None
                 name = name if name in (*READ_TOOLS, "edit", "write", "apply_patch") else "other"
                 status = status if status in ("completed", "error") else "unknown"
                 tools[f"{name}:{status}"] += 1

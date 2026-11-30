@@ -134,17 +134,18 @@ class NightlyTest(unittest.TestCase):
                     "status": "error", "error": "private tool error",
                 }}}
                 no_edit = {"type": "text", "part": {
-                    "text": "The best candidate is too broad.\n::warning::sensitive-token ##[error]",
+                    "text": "Skipped: the best candidate is too broad.\n::warning::sensitive-token ##[error]",
                 }}
-                model.events = [start, prose, read, failed_edit, tool_calls, start, no_edit, stop]
+                model.events = [start, prose, read, failed_edit, {"type": "tool_use"},
+                                tool_calls, start, no_edit, stop]
                 nightly.infer(parent, identity, directory)
                 log = logs.getvalue()
                 self.assertIn(f"Nightly focus: {nightly.FOCUS[0]}", log)
                 self.assertIn("Claude's no-edit summary: (no final text)", log)
-                self.assertIn('2 completed steps; tools={"edit:error": 1, "read:completed": 1}', log)
-                self.assertIn("The best candidate is too broad.", log)
+                self.assertIn('2 completed steps; tools={"edit:error": 1, "other:unknown": 1, "read:completed": 1}', log)
+                self.assertIn(r'Skipped: the best candidate is too broad.\n::warning::', log)
                 self.assertIn("[redacted]", log)
-                for private in ("I simplified", "private tool", "sensitive-token", "::warning::", "##[error]"):
+                for private in ("I simplified", "private tool", "sensitive-token", "##[error]"):
                     self.assertNotIn(private, log)
                 output.assert_not_called()
                 self.assertFalse((directory / "proposal.json").exists())
