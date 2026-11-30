@@ -189,8 +189,13 @@ def verify(parent, files):
 def publish_draft(base, parent, run_id, files, title, body):
     check_trigger()
     branch = f"{run.NIGHTLY_BRANCH}{run_id}"
-    if publish.remote_head(branch) or publish.pull_requests(branch) or has_nightly(list_prs("open", paginate=True)):
-        print("An improvement branch or PR already exists.")
+    if publish.pull_requests(branch):
+        print("This run already has an improvement PR.")
+        return
+    run.check(publish.remote_head(branch) is None,
+              f"Publication incomplete: {branch} exists without a PR. Inspect the branch before retrying.")
+    if has_nightly(list_prs("open", paginate=True)):
+        print("An improvement PR is already open.")
         return
     run.check(stage(parent, files) == os.environ["CHECKED_TREE"], "The proposal does not match the checked tree")
     sha = publish.commit(title, run.NIGHTLY_COMMIT_BODY, parent)
@@ -204,9 +209,10 @@ def publish_draft(base, parent, run_id, files, title, body):
             "head": branch, "base": base, "title": title, "body": body, "draft": True,
         })
         run.check(run.local_pr(pr) and pr["user"]["login"] == run.BOT and pr["state"] == "open" and pr["draft"]
-                  and pr["head"]["ref"] == branch and pr["head"]["sha"] == sha
-                  and pr["base"]["ref"] == base and pr["base"]["sha"] == parent,
-                  "The draft does not match the checked head and base")
+                  and pr["head"]["ref"] == branch and pr["head"]["sha"] == sha and pr["base"]["ref"] == base,
+                  "The draft does not match the checked proposal; inspect the branch manually")
+        run.check(pr["base"]["sha"] == parent,
+                  f"The base moved during publication. Inspect and close {pr['html_url']} before starting a fresh run.")
     print(f"Draft opened: {pr['html_url']}")
 
 

@@ -31,10 +31,12 @@ class NightlyTest(unittest.TestCase):
               patch.object(nightly, "list_prs", return_value=[]),
               patch.object(nightly, "output") as output):
             for event in ("schedule", "workflow_dispatch"):
+                actor.reset_mock()
+                output.reset_mock()
                 with patch.dict(os.environ, GITHUB_EVENT_NAME=event, GITHUB_RUN_ATTEMPT="1"):
                     nightly.select("main", "base", Path(directory))
                 self.assertEqual(actor.call_count, int(event == "workflow_dispatch"))
-                output.assert_called_with("eligible", "true")
+                output.assert_called_once_with("eligible", "true")
 
     def test_scheduled_rerun_checks_the_actual_triggerer_before_inference_or_publication(self):
         with (tempfile.TemporaryDirectory() as directory,
@@ -42,6 +44,7 @@ class NightlyTest(unittest.TestCase):
                          GITHUB_ACTOR="original-owner", TRIGGERING_ACTOR="rerun-user"),
               patch.object(run, "api", return_value={"role_name": "write"}) as api,
               patch.object(nightly.publish, "remote_head", return_value="base") as remote,
+              patch.object(nightly.publish, "pull_requests", return_value=[{}]) as prs,
               patch.object(nightly, "list_prs", return_value=[]),
               patch.object(nightly, "output") as output,
               patch.object(run, "app_token") as app, redirect_stdout(io.StringIO())):
@@ -52,6 +55,7 @@ class NightlyTest(unittest.TestCase):
             self.assertEqual([call.args for call in api.call_args_list],
                              [("collaborators/rerun-user/permission",)] * 2)
             remote.assert_not_called()
+            prs.assert_not_called()
             app.assert_not_called()
             api.return_value = {"role_name": "maintain"}
             nightly.select("main", "base", Path(directory))
@@ -59,7 +63,16 @@ class NightlyTest(unittest.TestCase):
             self.assertEqual([call.args for call in api.call_args_list],
                              [("collaborators/rerun-user/permission",)] * 4)
             output.assert_called_once_with("eligible", "true")
-            remote.assert_called_with("opencode/nightly-99")
+            prs.assert_called_once_with("opencode/nightly-99")
+
+    def test_existing_publication_branch_without_a_pr_is_an_error(self):
+        with (patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="1"),
+              patch.object(nightly.publish, "pull_requests", return_value=[]),
+              patch.object(nightly.publish, "remote_head", return_value="orphan"),
+              patch.object(run, "app_token") as token):
+            with self.assertRaisesRegex(ValueError, "Publication incomplete.*exists without a PR"):
+                nightly.publish_draft("main", "base", "99", {SOURCE: AFTER}, TITLE, BODY)
+        token.assert_not_called()
 
     def test_ignores_forks_and_legacy_ready_prs_but_waits_for_an_open_nightly(self):
         with patch.object(run, "REPO", REPO):
@@ -131,16 +144,22 @@ class NightlyTest(unittest.TestCase):
             draft["head"]["sha"] = "published"
             with (patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="1", CHECKED_TREE=tree),
                   patch.object(run, "REPO", REPO), patch.object(nightly, "list_prs", return_value=[]),
-                  patch.object(nightly.publish, "remote_head", side_effect=[None, parent, parent, parent, "published"]),
+                  patch.object(nightly.publish, "remote_head",
+                               side_effect=[None, parent, parent, parent, "published"] * 2),
                   patch.object(nightly.publish, "pull_requests", return_value=[]),
                   patch.object(nightly.publish, "commit", return_value="published"),
                   patch.object(nightly.publish, "push") as push, patch.object(run, "api", return_value=draft) as api,
                   patch.object(run, "app_token", return_value=nullcontext("app")), redirect_stdout(io.StringIO())):
                 nightly.publish_draft("main", parent, "99", files, title, body)
-            push.assert_called_once_with(branch, "app", "")
-            api.assert_called_once_with("pulls", token="app", payload={
-                "head": branch, "base": "main", "title": TITLE, "body": BODY, "draft": True,
-            })
+                push.assert_called_once_with(branch, "app", "")
+                payload = {"head": branch, "base": "main", "title": TITLE, "body": BODY, "draft": True}
+                api.assert_called_once_with("pulls", token="app", payload=payload)
+
+                api.reset_mock()
+                api.return_value = draft | {"base": {"sha": "moved", "ref": "main"}}
+                with self.assertRaisesRegex(ValueError, "base moved during publication.*close https://example.test/pr"):
+                    nightly.publish_draft("main", parent, "99", files, title, body)
+                api.assert_called_once_with("pulls", token="app", payload=payload)
 
     def test_rejects_control_files_and_refuses_to_publish_a_different_tree(self):
         for filename in ("mix.exs", ".github/workflows/ci.yml", run.PLAYWRIGHT_MEMBERS, "lib/../outside.ex"):
