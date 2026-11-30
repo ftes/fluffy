@@ -17,7 +17,7 @@ BEFORE = "defmodule Example do\n  def value, do: 1 + 1\nend\n"
 AFTER = BEFORE.replace("1 + 1", "2")
 UNFORMATTED = AFTER.replace("do: 2", "do:\n    2")
 TITLE = f"Simplify {SOURCE}"
-BODY = "Nightly refactor focused on Static and LiveView drivers and form state. Review the diff before merging."
+BODY = "Share the conversion path to keep cookie fields consistent."
 
 
 def pr(branch, *, repo=REPO, draft=True):
@@ -179,6 +179,7 @@ class NightlyTest(unittest.TestCase):
                 output.assert_not_called()
 
                 model.returncode = 0
+                model.events = [start, {"type": "text", "part": {"text": BODY}}, stop]
                 nightly.infer(parent, identity, directory)
                 output.assert_called_once_with("proposed", "true")
             proposal = directory / "proposal"
@@ -235,7 +236,8 @@ class NightlyTest(unittest.TestCase):
                   patch.object(run, "app_token", return_value=nullcontext("app")), redirect_stdout(io.StringIO())):
                 nightly.publish_pr("main", parent, "99", files, title, body)
                 push.assert_called_once_with(branch, "app", "")
-                payload = {"head": branch, "base": "main", "title": TITLE, "body": BODY, "draft": False}
+                payload = {"head": branch, "base": "main", "title": TITLE, "draft": False,
+                           "body": f"## Summary\n\n{BODY}\n\n## Verification\n\n`mix check` passed."}
                 api.assert_called_once_with("pulls", token="app", payload=payload)
 
                 api.reset_mock()

@@ -33,6 +33,7 @@ MAX_CHANGED_LINES = 400
 MAX_FILE = 256 * 1024
 MAX_PROPOSAL = 512 * 1024
 MAX_WORKSPACE = 8 * 1024 * 1024
+SUMMARY_LIMIT = 1200
 LEGACY = "claude/nightly-"
 
 
@@ -146,6 +147,14 @@ def validate(data):
     return files, title, run.text(data["body"], 2000)
 
 
+def proposal_summary(text):
+    text = text.strip()
+    if (len(text) > SUMMARY_LIMIT or any(not char.isprintable() and char != "\n" for char in text)
+            or re.search(r"<|```|~~~|[@#][\w-]+|https?://|/agent\b|!\[|\]\(", text, re.IGNORECASE)):
+        return ""
+    return text
+
+
 def infer(parent, identity, directory):
     context = (directory / "context.json").read_text()
     focus = json.loads(context)["focus"]
@@ -161,19 +170,18 @@ def infer(parent, identity, directory):
                                                  model=f"claude-agent/{OPUS}",
                                                  require_json=False, step_limit=STEP_LIMIT)
         files = edits(workspace, originals)
+    summary = summary.replace(os.environ["CLAUDE_CODE_OAUTH_TOKEN"], "[redacted]").strip()
     if not files:
         print("No improvement proposed.")
-        sanitized = summary.replace(os.environ["CLAUDE_CODE_OAUTH_TOKEN"], "[redacted]").strip()
         # JSON keeps this on one prefixed line. GitHub's legacy ##[ parser also scans mid-line.
-        excerpt = json.dumps(sanitized[:800]).replace("##[", r"\u0023#[")
-        print(f"Claude's no-edit summary: {excerpt if sanitized else '(no final text)'}")
+        excerpt = json.dumps(summary[:800]).replace("##[", r"\u0023#[")
+        print(f"Claude's no-edit summary: {excerpt if summary else '(no final text)'}")
         return
-    scope = focus.split(" (", 1)[0]
     title = f"Simplify {', '.join(sorted(files))}"
     if len(title) > 120:
         title = title[:117] + "..."
-    proposal = identity | {"files": files, "title": title,
-                           "body": f"Nightly refactor focused on {scope}. Review the diff before merging."}
+    body = proposal_summary(summary) or "Changed: " + ", ".join(f"`{path}`" for path in sorted(files)) + "."
+    proposal = identity | {"files": files, "title": title, "body": body}
     write_proposal(directory / "proposal.json", proposal)
     output("proposed", "true")
 
@@ -260,7 +268,8 @@ def publish_pr(base, parent, run_id, files, title, body):
         run.check(publish.remote_head(base) == parent and publish.remote_head(branch) == sha,
                   "The base or proposal branch moved; inspect the branch manually")
         pr = run.api("pulls", token=token, payload={
-            "head": branch, "base": base, "title": title, "body": body, "draft": False,
+            "head": branch, "base": base, "title": title, "draft": False,
+            "body": f"## Summary\n\n{body}\n\n## Verification\n\n`mix check` passed.",
         })
         run.check(run.local_pr(pr) and pr["user"]["login"] == run.BOT and pr["state"] == "open" and not pr["draft"]
                   and pr["head"]["ref"] == branch and pr["head"]["sha"] == sha and pr["base"]["ref"] == base,
