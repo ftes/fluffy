@@ -23,12 +23,15 @@ class PlaywrightPilotTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(run, "REPO", "ftes/fluffy"))
 
-    def test_already_locked_and_older_targets_skip_before_api_access(self):
+    def test_non_newer_targets_fail_only_when_explicitly_requested(self):
         with (tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory),
               patch.object(publish, "remote_head") as lookup, patch("builtins.print")):
             Path("mix.lock").write_text(f'  "playwright": {{:hex, :playwright_ex, "{PREVIOUS}", ...}}\n')
-            self.assertIsNone(pilot.select_release(PREVIOUS, "main", BASE))
-            self.assertIsNone(pilot.select_release("1.65.0-rc.5", "main", BASE))
+            for release in (PREVIOUS, "1.65.0-rc.5"):
+                with self.subTest(release=release):
+                    self.assertIsNone(pilot.select_release(release, "main", BASE, requested=False))
+                    with self.assertRaisesRegex(ValueError, f"{release} was requested; select a release newer than the locked {PREVIOUS}"):
+                        pilot.select_release(release, "main", BASE, requested=True)
         lookup.assert_not_called()
 
     def test_schedule_selects_latest_hex_release_and_passes_it_to_later_jobs(self):

@@ -66,13 +66,14 @@ def may_publish(release, *, publishing=False):
     return True
 
 
-def select_release(release, base, parent):
+def select_release(release, base, parent, *, requested):
     entries = re.findall(update.HEX_LOCK, Path("mix.lock").read_text(), re.M)
     run.check(len(entries) == 1, "Expected one PlaywrightEx Hex entry in mix.lock")
     previous = entries[0]
     target = version_key(release)
     locked = version_key(previous)
     if target <= locked:
+        run.check(not requested, f"PlaywrightEx {release} was requested; select a release newer than the locked {previous}.")
         print(f"PlaywrightEx {release} does not update the locked {previous}.")
         return None
     run.check(publish.remote_head(base) == parent, "The default branch moved; dispatch again")
@@ -252,7 +253,7 @@ def main(mode):
         authorize()
         requested = os.environ.get("PLAYWRIGHT_TO")
         release = update.version(requested or public_json("https://hex.pm/api/packages/playwright_ex")["latest_version"])
-        previous = select_release(release, base, parent)
+        previous = select_release(release, base, parent, requested=bool(requested))
         if previous:
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                 print(f"release={release}", file=output)
