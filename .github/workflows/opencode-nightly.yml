@@ -53,18 +53,18 @@ jobs:
           )
           echo "area=${areas[$(((10#$(date -u +%j) - 1) % ${#areas[@]}))]}" >> "$GITHUB_OUTPUT"
       - id: select
-        uses: ftes/ci/opencode-nightly@793a6f01a90d9d2dfe27bc4bd9810e999c31ae68 # v1.0.24
+        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
         with:
           phase: select
           focus: ${{ steps.focus.outputs.area }}
       - name: Set up the trusted Mix formatter
         if: steps.select.outputs.eligible == 'true'
-        uses: ftes/ci/setup@793a6f01a90d9d2dfe27bc4bd9810e999c31ae68 # v1.0.24
+        uses: ftes/ci/setup@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
         with:
           cache: "false"
       - id: infer
         if: steps.select.outputs.eligible == 'true'
-        uses: ftes/ci/opencode-nightly@793a6f01a90d9d2dfe27bc4bd9810e999c31ae68 # v1.0.24
+        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
         with:
           phase: infer
           prompt: .github/opencode/nightly.md
@@ -110,10 +110,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ftes/ci/setup@793a6f01a90d9d2dfe27bc4bd9810e999c31ae68 # v1.0.24
+      - uses: ftes/ci/setup@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
         with:
           cache: "false"
-      - uses: ftes/ci/playwright-browser@793a6f01a90d9d2dfe27bc4bd9810e999c31ae68 # v1.0.24
+      - uses: ftes/ci/playwright-browser@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
         with:
           cache: "false"
       - name: Prepare the test assets and pinned Playwright source
@@ -126,7 +126,7 @@ jobs:
           path: ${{ runner.temp }}/proposal
       - name: Format with the trusted checkout
         id: normalize
-        uses: ftes/ci/opencode-nightly@793a6f01a90d9d2dfe27bc4bd9810e999c31ae68 # v1.0.24
+        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
         with:
           phase: normalize
           exclude: ${{ env.NIGHTLY_EXCLUSIONS }}
@@ -141,7 +141,7 @@ jobs:
           retention-days: 1
       - name: Check the proposed tree
         if: steps.seal.outputs.artifact-id != ''
-        uses: ftes/ci/opencode-nightly@793a6f01a90d9d2dfe27bc4bd9810e999c31ae68 # v1.0.24
+        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
         with:
           phase: verify
           sealed-tree: ${{ steps.normalize.outputs.tree }}
@@ -169,7 +169,7 @@ jobs:
           artifact-ids: ${{ needs.verify.outputs.normalized }}
           path: ${{ runner.temp }}/normalized
       - name: Open the checked PR for review
-        uses: ftes/ci/opencode-nightly@793a6f01a90d9d2dfe27bc4bd9810e999c31ae68 # v1.0.24
+        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
         env:
           GIT_CONFIG_NOSYSTEM: '1'
           GIT_CONFIG_GLOBAL: /dev/null
