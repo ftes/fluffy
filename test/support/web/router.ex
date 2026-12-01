@@ -62,6 +62,7 @@ defmodule Fluffy.Support.Web.Router do
       live("/mounted-patch", MountedPatchLive)
       live("/session", SessionLive)
       live("/database", DatabaseLive)
+      live("/howler", HowlerLive)
       live("/potions", FormLive)
       live("/trigger-on-connect", TriggerOnConnectLive)
       live("/trigger-on-connect/patched", TriggerOnConnectLive)
@@ -159,5 +160,6 @@ defmodule Fluffy.Support.Web.Router do
     get("/unrouted-live", PageController, :unrouted_live)
     get("/database", PageController, :database)
     get("/databases", PageController, :databases)
+    get("/burnt-howler", PageController, :burnt_howler)
   end
 end

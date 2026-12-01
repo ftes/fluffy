@@ -91,6 +91,9 @@ guides are at hexdocs.pm/playwright_ex.
   `@tag trace: :on` sets nothing, silently. Worker options (`browser_name`, launch and connect
   options, a device) go in the module's `use`, a project or the config, not a `@describetag` or
   `@tag`: see `Playwright.Test`'s table of where each option can be set.
+- `@tag Test.fail()` is `test.fail()`, `@tag Test.annotate(type: "issue", description: url)` an
+  annotation (also as `@describetag` or `@moduletag`): tags known before the test runs, not calls
+  in its body.
 - Use `Playwright.device("iPhone 13")` (raises for an unknown name), not
   `Playwright.devices()["iPhone 13"]` (`nil` falls back silently).
 - Don't add a `timeout:` per call: in a test, only ExUnit's test timeout bounds actions and
@@ -106,14 +109,20 @@ guides are at hexdocs.pm/playwright_ex.
   `ExUnit.Callbacks.on_exit/2` called qualified: that failure counts as passed, and its trace is
   dropped. Don't `import ExUnit.Callbacks` after the `use`: a bare `on_exit` call is then
   ambiguous and fails to compile.
-- Tracing slows every test it records, most in its DOM snapshots. On CI use
-  `trace: :on_first_retry` (records nothing on the first run, only the `mix test --failed`
-  rerun: see Retries in the "Artifacts, retries and workers" guide) or `:retain_on_failure`
-  (still takes the DOM snapshots in every test; on a pass skips only the merge and the save of
-  contexts still open at its end), not `:on`. `trace: [mode: ..., snapshots: false]` drops the
-  snapshots' cost, but the kept traces then have no DOM snapshots to inspect.
+- Tracing slows every test it records, most in its DOM snapshots. Use
+  `trace: :retain_on_failure`, not `:on`; `:on_first_retry` costs less on CI: it traces only the
+  `mix test --failed` rerun (Retries in the "Artifacts, retries and workers" guide).
+  `trace: [mode: ..., snapshots: false]` drops the snapshots' cost, but the kept traces then have
+  no DOM snapshots to inspect.
+- `mix playwright.codegen -o test/x_test.exs URL` records a test while a human clicks in the
+  browser, so don't run it unattended.
 - A failed test writes `test-results/<test>/error-context.md` (errors, source, an aria snapshot):
-  read it first. Open traces with `mix playwright.cli show-trace <path>`.
+  read it first. A failed test that kept a trace prints the command to open it below ExUnit's
+  summary: `mix playwright.cli show-trace <path>`.
+- `error-context.md` may end with the app's log lines under `# Server log`
+  (`Playwright.Test.ServerTrace`): an error there is often the failure's cause.
+- Read `error-context.md` and the JSON report; the HTML report (`Playwright.Test.HTMLFormatter`)
+  is for people.
 - To map tests to their trace, screenshots and videos, read the `attachments` of
   `Playwright.Test.JSONFormatter`'s report (or `Playwright.Test.info(test_pid)` in `on_exit`);
   don't rebuild the paths from test names.

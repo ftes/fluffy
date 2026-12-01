@@ -12,6 +12,7 @@ defmodule Fluffy.Sandbox do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias Fluffy.Deadline
+  alias Phoenix.LiveView.Socket
 
   @default_header "x-fluffy-sandbox"
   @default_sandbox Sandbox
@@ -154,6 +155,22 @@ defmodule Fluffy.Sandbox do
       {:cont, socket}
     end
 
+    @doc false
+    # The test (the sandbox owner) whose metadata a request's header or a connected LiveView's
+    # connect info carries (`Fluffy.ServerTrace`), or nil.
+    @spec owner(Plug.Conn.t() | Socket.t()) :: pid() | nil
+    def owner(%Plug.Conn{} = conn), do: conn |> Plug.Conn.get_req_header(header()) |> List.first() |> decode_owner()
+    def owner(%Socket{} = socket), do: socket |> sandbox_metadata() |> decode_owner()
+
+    defp decode_owner(encoded) when is_binary(encoded) do
+      case PhoenixSandbox.decode_metadata(encoded) do
+        %{owner: owner} when is_pid(owner) -> owner
+        _metadata -> nil
+      end
+    end
+
+    defp decode_owner(_encoded), do: nil
+
     defp sandbox_metadata(socket) do
       case connect_info() do
         :user_agent ->
@@ -179,6 +196,9 @@ defmodule Fluffy.Sandbox do
     def on_mount(:default, _params, _session, _socket) do
       raise "Fluffy.Sandbox requires the optional :ecto_sql and :phoenix_ecto dependencies"
     end
+
+    @doc false
+    def owner(_conn_or_socket), do: nil
   end
 
   defp validate_header!(header) when is_binary(header) do

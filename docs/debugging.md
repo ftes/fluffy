@@ -65,6 +65,29 @@ drivers; a Phoenix-only trace contains steps but no browser pages. To keep
 traces only for failures, configure `trace: :retain_on_failure`
 ([CI](installation.md#ci)).
 
+### The server in the trace
+
+A Playwright session's trace also shows what the app did for the test. Its requests, router
+dispatches, LiveView mounts, `handle_params`, events and live component events, and the queries
+of `config :fluffy, ecto_repos:`, are steps under the browser action that caused them: the
+Howler's `handle_event "open"` under the click on "Open the Howler", its queries under that. A
+step that raised or answered with a 5xx is marked failed. The log lines of those request and
+LiveView processes, and of the processes they start (`assign_async`, `Task`s), are on the
+Console tab, and under `# Server log` in a failed test's `error-context.md`.
+
+It needs the [Ecto sandbox](installation.md#ecto-sandbox) setup and nothing more: Fluffy finds
+each request's and LiveView's test from the sandbox metadata the browser sends. The log lines are
+those your `Logger` level lets through, `:warning` in Phoenix's `config/test.exs`. To see more
+in traces without more console output:
+
+```elixir
+# config/test.exs
+config :logger, level: :info
+config :logger, :default_handler, level: :warning
+```
+
+Phoenix sessions' requests and LiveViews run in the test's process and are not part of it.
+
 ### Inspect the current page
 
 For a layout problem, capture the rendered browser page. `screenshot/2` returns

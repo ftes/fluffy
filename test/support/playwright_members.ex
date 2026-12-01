@@ -103,6 +103,7 @@ defmodule Fluffy.Support.PlaywrightMembers do
           {[:to_have_title], {:renamed, {Fluffy.Expect, :page_to_have_title, 2}}},
           {[:to_have_url], {:renamed, {Fluffy.Expect, :page_to_have_url, 2}}},
           {[:to_be_ok], {:na, "APIResponse assertion"}},
+          {[:to_match_snapshot], {:na, "value assertion: call it on the value"}},
           {[:soft], {:unwrap, "gap: soft matchers on the native locator of Fluffy.Playwright.unwrap/3"}},
           {[:message], {:unwrap, "gap: custom expect messages on the native locator of Fluffy.Playwright.unwrap/3"}},
           {[:to_pass], :wrapped},
