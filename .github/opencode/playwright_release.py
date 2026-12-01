@@ -14,7 +14,6 @@ import zipfile
 
 import run
 
-MODEL = "claude-agent/ci-sonnet"
 BODY = "Bumps the PlaywrightEx requirement and lockfiles, syncs usage rules, and checks the Fluffy member inventory."
 CLASSIFICATIONS = run.PLAYWRIGHT_CLASSIFICATIONS
 PROMPT = """Classify new or removed PlaywrightEx members and events for the selected Hex release.
@@ -236,7 +235,6 @@ def load_input(kind, run_id, parent, release, *fields):
 
 def model_settings():
     return {
-        "providers": {"claude-agent": {"models": {"ci-sonnet": {"name": "CI Sonnet", "modelID": "sonnet"}}}},
         "formatter": False,
         "lsp": False,
         "snapshots": False,
@@ -248,27 +246,14 @@ def model_settings():
 
 
 def classification_session(prompt):
-    check_verifier()
-    token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
-    run.check(token, "CLAUDE_CODE_OAUTH_TOKEN is required")
+    # The job may hold OIDC for opencode-go models; session_env forwards none of it to the model.
+    name = run.model()
     with tempfile.TemporaryDirectory() as profile:
         cwd = Path(profile) / "work"
         cwd.mkdir()
-        env = {name: os.environ[name] for name in ("PATH", "LANG", "LC_ALL") if name in os.environ}
-        env.update(
-            HOME=f"{profile}/home", CLAUDE_CONFIG_DIR=f"{profile}/claude",
-            XDG_CONFIG_HOME=f"{profile}/config", XDG_DATA_HOME=f"{profile}/data",
-            XDG_CACHE_HOME=f"{profile}/cache", XDG_STATE_HOME=f"{profile}/state",
-            CLAUDE_CODE_OAUTH_TOKEN=token, OPENCODE_CONFIG_CONTENT=json.dumps(model_settings()),
-            OPENCODE_DISABLE_PROJECT_CONFIG="1", OPENCODE_CONFIG_PROJECT_DISABLE="1",
-        )
-        Path(env["HOME"]).mkdir()
-        opencode = ["opencode", "--standalone"]
-        subprocess.run([*opencode, "auth", "login", "claude-agent", "--method", "claude-login"],
-                       cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        env = run.session_env(profile, model_settings(), name, base=("PATH", "LANG", "LC_ALL"))
         result = subprocess.run(
-            [*opencode, "run", "--archived", "--format", "json", "--agent", "ci", "--model", MODEL],
+            ["opencode", "--standalone", "run", "--archived", "--format", "json", "--agent", "ci", "--model", name],
             cwd=cwd, env=env, input=prompt.encode(),
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )

@@ -60,6 +60,8 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
+      # OIDC only for opencode-go models; opencode-auth skips Claude models.
+      id-token: write
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
@@ -78,9 +80,17 @@ jobs:
         run: | # zizmor: ignore[adhoc-packages] (exact CLI versions)
           npm install --prefix "$RUNNER_TEMP/review-tools" --no-audit --no-fund \
             @opencode/cli@2.4.2 @anthropic-ai/claude-code@2.1.332
-      - name: Review with Claude Code Sonnet
+      - id: auth
+        if: steps.prepare.outputs.ready == 'true'
+        uses: ftes/ci/opencode-auth@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
+        with:
+          client-id: ${{ vars.OPENCODE_CLIENT_ID }}
+          model: ${{ vars.OPENCODE_MODEL }}
+      - name: Review with the repository model
         if: steps.prepare.outputs.ready == 'true'
         env:
+          OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
+          OPENCODE_API_KEY: ${{ steps.auth.outputs.token }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: PATH="$RUNNER_TEMP/review-tools/node_modules/.bin:$PATH" python3 -B .github/opencode/review.py infer
       - id: upload

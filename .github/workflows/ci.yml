@@ -81,7 +81,7 @@ jobs:
         run: python3 -B -m unittest discover -s .github/opencode
       - name: Set up toolchain and deps
         id: setup
-        uses: ftes/ci/setup@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/setup@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           lane: ${{ matrix.lane }}
       # After the deps and _build restore, so a fresher PLT wins. Keyed on the OTP build too: Dialyzer
@@ -192,11 +192,11 @@ jobs:
           persist-credentials: false
       - name: Set up toolchain and deps
         id: setup
-        uses: ftes/ci/setup@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/setup@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           lane: ${{ matrix.lane }}
       - name: Install Playwright browser
-        uses: ftes/ci/playwright-browser@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/playwright-browser@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           browser: ${{ matrix.browser }}
           # One job per browser saves (the action does on main only).
@@ -268,9 +268,9 @@ jobs:
           persist-credentials: false
       - name: Set up toolchain and deps
         id: setup
-        uses: ftes/ci/setup@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/setup@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
       - name: Install Playwright browser
-        uses: ftes/ci/playwright-browser@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/playwright-browser@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
       # Per commit, as the main deps and _build: the fixture compiles Fluffy as a path dep.
       - name: Restore consumer deps and _build
         id: consumer-cache

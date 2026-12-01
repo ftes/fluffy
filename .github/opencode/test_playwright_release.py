@@ -117,7 +117,9 @@ class PlaywrightReleaseTest(unittest.TestCase):
         ]
         result = subprocess.CompletedProcess([], 0, stdout="\n".join(map(json.dumps, events)).encode())
         with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test", GH_TOKEN="unavailable",
-                         OPENCODE_API_KEY="unavailable", ANTHROPIC_API_KEY="unavailable", PWD="/checkout"),
+                         OPENCODE_API_KEY="unavailable", ANTHROPIC_API_KEY="unavailable", PWD="/checkout",
+                         OPENCODE_MODEL="", ACTIONS_ID_TOKEN_REQUEST_TOKEN="unavailable",
+                         ACTIONS_ID_TOKEN_REQUEST_URL="https://example.invalid"),
               patch.object(subprocess, "run", return_value=result) as cli):
             self.assertEqual(release.classify({"inventory": "reference"}), {})
         auth, request = cli.call_args_list
@@ -125,13 +127,14 @@ class PlaywrightReleaseTest(unittest.TestCase):
                                         "claude-login"])
         self.assertEqual(auth.kwargs["stdin"], subprocess.DEVNULL)
         env = request.kwargs["env"]
-        self.assertFalse(env.keys() & {"GH_TOKEN", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "PWD"})
+        self.assertFalse(env.keys() & {"GH_TOKEN", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "PWD",
+                                       "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL"})
         self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "test")
         self.assertEqual(Path(env["HOME"]).parent, request.kwargs["cwd"].parent)
-        self.assertEqual(request.args[0][-2:], ["--model", release.MODEL])
+        self.assertEqual(request.args[0][-2:], ["--model", run.DEFAULT_MODEL])
         self.assertIn(b'"inventory": "reference"', request.kwargs["input"])
         config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
-        self.assertEqual(config["providers"]["claude-agent"]["models"]["ci-sonnet"]["modelID"], "sonnet")
+        self.assertEqual(config["providers"]["claude-agent"]["models"]["claude-opus-5-5"]["modelID"], "claude-opus-5-5")
         self.assertEqual(config["permissions"], [run.permission("*", effect="deny")])
         self.assertIn(run.permission("tool.use", effect="deny"), config["policies"])
 

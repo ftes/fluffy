@@ -104,13 +104,14 @@ class ReviewWorkflowTest(unittest.TestCase):
         separator = "\n"
 
         def cli(args, **kwargs):
-            self.assertEqual(list(kwargs["cwd"].iterdir()), [])
+            if args[2:4] != ["auth", "login"]:
+                self.assertEqual(list(kwargs["cwd"].iterdir()), [])
             return subprocess.CompletedProcess(
                 args, 0, stdout="".join(json.dumps(event, ensure_ascii=False) + separator for event in events).encode(),
             )
 
         with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test", GH_TOKEN="hidden",
-                         ACTIONS_ID_TOKEN_REQUEST_TOKEN="hidden", OPENCODE_API_KEY="hidden"),
+                         ACTIONS_ID_TOKEN_REQUEST_TOKEN="hidden", OPENCODE_API_KEY="hidden", OPENCODE_MODEL=""),
               patch.object(subprocess, "run", side_effect=cli) as command):
             self.assertEqual(review.infer({"diff": "reference"}), result)
             login, request = command.call_args_list
@@ -119,12 +120,12 @@ class ReviewWorkflowTest(unittest.TestCase):
                 review.infer({"diff": "reference"})
         self.assertEqual(login.args[0], ["opencode", "--standalone", "auth", "login", "claude-agent",
                                          "--method", "claude-login"])
-        self.assertEqual(request.args[0][-2:], ["--model", review.MODEL])
+        self.assertEqual(request.args[0][-2:], ["--model", run.DEFAULT_MODEL])
         env = request.kwargs["env"]
         self.assertFalse(env.keys() & {"GH_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "OPENCODE_API_KEY"})
         self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "test")
         self.assertIn(b'"diff": "reference"', request.kwargs["input"])
         settings = json.loads(env["OPENCODE_CONFIG_CONTENT"])
-        self.assertEqual(settings["providers"]["claude-agent"]["models"]["ci-sonnet"]["modelID"], "sonnet")
+        self.assertEqual(settings["providers"]["claude-agent"]["models"]["claude-opus-5-5"]["modelID"], "claude-opus-5-5")
         self.assertEqual(settings["permissions"], [run.permission("*", effect="deny")])
         self.assertIn(run.permission("tool.use", effect="deny"), settings["policies"])

@@ -89,6 +89,7 @@ jobs:
         uses: ./.github/actions/opencode
         with:
           client-id: ${{ vars.OPENCODE_CLIENT_ID }}
+          model: ${{ vars.OPENCODE_MODEL }}
       - name: Switch to the authorized worktree
         env:
           IS_PR: ${{ needs.gate.outputs.pr }}
@@ -104,13 +105,15 @@ jobs:
           fi
       - name: Set up toolchain and deps
         continue-on-error: true
-        uses: ftes/ci/setup@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/setup@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
       - name: Fetch Playwright source
         continue-on-error: true
         run: mix fluffy.playwright_source
       - name: Run command and publish
         env:
           GH_TOKEN: ${{ github.token }}
+          OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
           OPENCODE_API_KEY: ${{ steps.auth.outputs.token }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           BRANCH: ${{ needs.gate.outputs.branch }}
         run: python3 "$RUNNER_TEMP/fluffy-opencode/command.py" command
