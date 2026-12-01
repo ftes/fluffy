@@ -35,7 +35,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ftes/ci/trusted-publication@20775c2efa4cc2279b0e222029fb0c4a53d41c2b # ftes/ci#30 (pending release)
+      - uses: ftes/ci/trusted-publication@1e9e77e2fba23989bc71e869e8e22f9a28eed3be # v1.0.22
       - name: Check maintainer, release and branch
         id: select
         env:
@@ -166,7 +166,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ftes/ci/trusted-publication@20775c2efa4cc2279b0e222029fb0c4a53d41c2b # ftes/ci#30 (pending release)
+      - uses: ftes/ci/trusted-publication@1e9e77e2fba23989bc71e869e8e22f9a28eed3be # v1.0.22
       - name: Publish the verified files as a draft PR
         env:
           GH_TOKEN: ${{ github.token }}
