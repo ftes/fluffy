@@ -76,7 +76,7 @@ human and agent reviews alike.
 The nightly rotates through Fluffy's code and can open one refactor PR after `mix check`, or
 skip. It opens the PR ready for automated review and normal CI. Maintainers decide whether
 to merge or close it; the nightly waits while its previous PR is open.
-Maintainers can also run `gh workflow run claude-nightly.yml --ref main`.
+Maintainers can also run `gh workflow run opencode-nightly.yml --ref main`.
 
 ## Asking the agent
 
