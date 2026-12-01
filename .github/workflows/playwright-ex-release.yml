@@ -29,30 +29,30 @@ jobs:
       pull-requests: read
     outputs:
       release: ${{ steps.select.outputs.release }}
-      previous: ${{ steps.select.outputs.previous }}
       context: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: ftes/ci/trusted-publication@1e9e77e2fba23989bc71e869e8e22f9a28eed3be # v1.0.22
       - name: Check maintainer, release and branch
         id: select
         env:
           PLAYWRIGHT_TO: ${{ inputs.release }}
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B .github/opencode/playwright_pilot.py select
+        run: python3 -B .github/opencode/playwright_release.py select
       - name: Prepare bounded upstream and inventory context
         if: steps.select.outputs.previous != ''
         env:
           PLAYWRIGHT_TO: ${{ steps.select.outputs.release }}
           PLAYWRIGHT_FROM: ${{ steps.select.outputs.previous }}
-        run: python3 -B .github/opencode/playwright_pilot.py context
+        run: python3 -B .github/opencode/playwright_release.py context
       - id: upload
         if: steps.select.outputs.previous != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-pilot-context-${{ github.run_attempt }}
+          name: playwright-release-context-${{ github.run_attempt }}
           path: ${{ runner.temp }}/context.json
           if-no-files-found: error
 
@@ -76,25 +76,25 @@ jobs:
       - name: Check release workflow actor
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B .github/opencode/playwright_pilot.py authorize
+        run: python3 -B .github/opencode/playwright_release.py authorize
       - uses: ftes/ci/opencode-install@c9e8b875904ddb3dc42614d04bc17fca83bbc87d # v1.0.21
       - name: Install pinned Claude Code
         run: | # zizmor: ignore[adhoc-packages] (exact CLI and native binary versions)
-          npm install --prefix "$RUNNER_TEMP/pilot-tools" --no-audit --no-fund \
+          npm install --prefix "$RUNNER_TEMP/release-tools" --no-audit --no-fund \
             @anthropic-ai/claude-code@2.1.332
-          echo "$RUNNER_TEMP/pilot-tools/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/release-tools/node_modules/.bin" >> "$GITHUB_PATH"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.context }}
-          path: ${{ runner.temp }}/pilot-input
+          path: ${{ runner.temp }}/release-input
       - name: Classify the inventory with Claude Code Sonnet
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: python3 -B .github/opencode/playwright_pilot.py classify
+        run: python3 -B .github/opencode/playwright_release.py classify
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-pilot-proposal-${{ github.run_attempt }}
+          name: playwright-release-proposal-${{ github.run_attempt }}
           path: ${{ runner.temp }}/proposal.json
           if-no-files-found: error
 
@@ -122,6 +122,7 @@ jobs:
       MIX_ENV: test
     outputs:
       verified: ${{ steps.upload.outputs.artifact-id }}
+      tree: ${{ steps.check.outputs.tree }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,11 +135,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.classify.outputs.proposal }}
-          path: ${{ runner.temp }}/pilot-input
+          path: ${{ runner.temp }}/release-input
       - name: Prepare and check the proposed update
-        env:
-          PLAYWRIGHT_FROM: ${{ needs.prepare.outputs.previous }}
-        run: python3 -B .github/opencode/playwright_pilot.py verify
+        id: check
+        run: python3 -B .github/opencode/playwright_release.py verify
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -166,8 +166,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: ftes/ci/trusted-publication@1e9e77e2fba23989bc71e869e8e22f9a28eed3be # v1.0.22
       - name: Publish the verified files as a draft PR
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ needs.verify.outputs.verified }}
-        run: python3 -B .github/opencode/playwright_pilot.py publish
+          CHECKED_TREE: ${{ needs.verify.outputs.tree }}
+        run: python3 -B .github/opencode/playwright_release.py publish

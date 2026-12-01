@@ -5,8 +5,9 @@ defmodule Fluffy.Dev.PlaywrightRelease do
   @lock "mix.lock"
   @oldest_lock "mix.lock.oldest"
   @consumer_lock "integration/consumer/mix.lock"
+  @guides ["docs/installation.md", "usage-rules.md"]
   @lock_entry ~r/^  "playwright": \{:hex, :playwright_ex, "([^"]+)"[^\n]*/m
-  @requirement ~r/^([ \t]*\{:playwright, ")~> [^"]+(", hex: :playwright_ex\},)$/m
+  @requirement ~r/^([ \t]*\{:playwright, ")~> ([^"]+)(", hex: :playwright_ex\},)$/m
 
   def main(["prepare", release]) do
     File.cd!(Path.expand("..", __DIR__), fn -> prepare(version!(release)) end)
@@ -22,13 +23,17 @@ defmodule Fluffy.Dev.PlaywrightRelease do
   end
 
   defp prepare(release) do
-    originals = Map.new([@project, @lock, @oldest_lock, @consumer_lock], &{&1, File.read!(&1)})
+    paths = [@project, @lock, @oldest_lock, @consumer_lock, "CHANGELOG.md" | @guides]
+    originals = Map.new(paths, &{&1, File.read!(&1)})
     config = originals[@project]
 
-    if length(Regex.scan(@requirement, config)) != 1 do
-      raise "Expected one PlaywrightEx requirement in #{@project}"
-    end
+    previous_floor =
+      case Regex.scan(@requirement, config) do
+        [[_, _, version, _]] -> version
+        _ -> raise "Expected one PlaywrightEx requirement in #{@project}"
+      end
 
+    lock_entry!(originals[@lock], @lock)
     lock_entry!(originals[@oldest_lock], @oldest_lock)
 
     try do
@@ -46,14 +51,31 @@ defmodule Fluffy.Dev.PlaywrightRelease do
       verify_floor(floor)
       File.write!(@oldest_lock, floor)
       File.write!(@lock, newest)
+      mix(["setup"])
+      mix(["usage_rules.sync", "--yes"])
+      if previous_floor != release, do: update_notes(previous_floor, release)
     rescue
       error ->
         Enum.each(originals, fn {path, content} -> File.write!(path, content) end)
         reraise error, __STACKTRACE__
     end
+  end
 
-    mix(["setup"])
-    mix(["usage_rules.sync", "--yes"])
+  defp update_notes(previous, release) do
+    heading = ~r/^## Unreleased$/m
+    changelog = File.read!("CHANGELOG.md")
+    if !Regex.match?(heading, changelog), do: raise("CHANGELOG.md needs an Unreleased section")
+
+    for path <- @guides do
+      original = File.read!(path)
+      updated = String.replace(original, ~s({:playwright, "~> #{previous}"), ~s({:playwright, "~> #{release}"))
+      if updated != original, do: File.write!(path, updated)
+    end
+
+    File.write!(
+      "CHANGELOG.md",
+      Regex.replace(heading, changelog, "## Unreleased\n\n- Requires PlaywrightEx #{release}.", global: false)
+    )
   end
 
   defp version!(value) do
@@ -65,7 +87,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
 
   defp set_requirement(config, requirement) do
     updated =
-      Regex.replace(@requirement, config, fn _, before, after_requirement ->
+      Regex.replace(@requirement, config, fn _, before, _version, after_requirement ->
         before <> requirement <> after_requirement
       end)
 

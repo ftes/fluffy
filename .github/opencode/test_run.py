@@ -29,16 +29,17 @@ class PrivilegedSetupTest(unittest.TestCase):
                 return run.git("rev-parse", "HEAD")
 
             base = commit("base")
-            self.assertFalse(run.privileged_setup_allowed(base, base, f"{run.PLAYWRIGHT_PILOT_BRANCH}1.65.0"))
+            self.assertFalse(run.privileged_setup_allowed(base, base, f"{run.PLAYWRIGHT_RELEASE_BRANCH}1.65.0"))
+            self.assertFalse(run.privileged_setup_allowed(base, base, f"{run.LEGACY_PLAYWRIGHT_BRANCH}1.65.0"))
             Path("mix.exs").write_text("  @version \"0.9.1\"\n" + pin)
             ordinary = commit("unrelated version change")
             self.assertTrue(run.privileged_setup_allowed(base, ordinary, "feature"))
 
             Path("mix.lock").write_text(lock.replace("-rc.6", ""))
-            pilot = commit("updated package")
+            release = commit("updated package")
             Path("README.md").write_text("feature\n")
             stacked = commit("stacked feature")
-            self.assertFalse(run.privileged_setup_allowed(base, pilot, "copied-update"))
+            self.assertFalse(run.privileged_setup_allowed(base, release, "copied-update"))
             self.assertFalse(run.privileged_setup_allowed(base, stacked, "stacked-feature"))
 
             run.git("switch", "--detach", base)
@@ -208,7 +209,7 @@ class PublishTest(unittest.TestCase):
             self.assertEqual(self.review(before=changed), [])
 
     def test_review_stops_if_the_head_branch_is_renamed_before_publishing(self):
-        self.assertEqual(self.review(before=self.pr(branch=f"{run.PLAYWRIGHT_PILOT_BRANCH}1.65.0")), [])
+        self.assertEqual(self.review(before=self.pr(branch=f"{run.PLAYWRIGHT_RELEASE_BRANCH}1.65.0")), [])
 
     def test_stale_approval_is_dismissed_without_reviewing_the_new_head(self):
         writes = self.review(after=self.pr(head="d" * 40))
@@ -227,7 +228,7 @@ class PublishTest(unittest.TestCase):
             self.assertEqual(len(self.review(prior=[prior])), 1)
 
     def test_guard_excludes_exact_candidate_from_inference_and_publication(self):
-        pr = self.pr(branch=f"{run.PLAYWRIGHT_PILOT_BRANCH}1.65.0")
+        pr = self.pr(branch=f"{run.PLAYWRIGHT_RELEASE_BRANCH}1.65.0")
         expected = run.snapshot(pr)
         marker = run.snapshot_marker(expected, "b" * 40)
         trusted = "e" * 40
@@ -245,7 +246,7 @@ class PublishTest(unittest.TestCase):
         token.assert_not_called()
 
     def test_reconciliation_dismisses_superseded_app_verdicts_even_on_an_excluded_branch(self):
-        pr = self.pr(branch=f"{run.PLAYWRIGHT_PILOT_BRANCH}1.65.0")
+        pr = self.pr(branch=f"{run.PLAYWRIGHT_RELEASE_BRANCH}1.65.0")
         app = {"login": run.BOT}
         reviews = [
             {"id": 1, "body": self.marker(self.pr(head="e" * 40)), "state": "APPROVED", "user": app},
