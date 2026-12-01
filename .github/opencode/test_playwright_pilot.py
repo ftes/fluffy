@@ -23,14 +23,43 @@ class PlaywrightPilotTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(run, "REPO", "ftes/fluffy"))
 
-    def test_already_locked_and_older_targets_skip_before_api_access(self):
+    def test_non_newer_targets_fail_only_when_explicitly_requested(self):
         with (tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory),
               patch.object(publish, "remote_head") as lookup, patch("builtins.print")):
             Path("mix.lock").write_text(f'  "playwright": {{:hex, :playwright_ex, "{PREVIOUS}", ...}}\n')
-            self.assertIsNone(pilot.select_release(PREVIOUS, "main", BASE))
-            with self.assertRaisesRegex(ValueError, "older than"):
-                pilot.select_release("1.65.0-rc.5", "main", BASE)
+            for release in (PREVIOUS, "1.65.0-rc.5"):
+                with self.subTest(release=release):
+                    self.assertIsNone(pilot.select_release(release, "main", BASE, requested=False))
+                    with self.assertRaisesRegex(ValueError, f"{release} was requested; select a release newer than the locked {PREVIOUS}"):
+                        pilot.select_release(release, "main", BASE, requested=True)
         lookup.assert_not_called()
+
+    def test_schedule_selects_latest_hex_release_and_passes_it_to_later_jobs(self):
+        with (tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory),
+              patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="1", BASE_BRANCH="main",
+                         GITHUB_SHA=BASE, GITHUB_RUN_ID="9", PLAYWRIGHT_TO="", GITHUB_OUTPUT="outputs"),
+              patch.object(run, "git", return_value=BASE), patch.object(run, "api") as role,
+              patch.object(pilot, "public_json", return_value={"latest_version": RELEASE}) as hex_api,
+              patch.object(publish, "remote_head", side_effect=lambda branch: BASE if branch == "main" else None),
+              patch.object(publish, "pull_requests", return_value=[])):
+            Path("mix.lock").write_text(f'  "playwright": {{:hex, :playwright_ex, "{PREVIOUS}", ...}}\n')
+            pilot.main("select")
+            self.assertEqual(Path("outputs").read_text().splitlines(), [f"release={RELEASE}", f"previous={PREVIOUS}"])
+            hex_api.assert_called_once_with("https://hex.pm/api/packages/playwright_ex")
+            role.assert_not_called()
+
+    def test_scheduled_rerun_requires_original_actor_with_current_maintainer_access(self):
+        with (patch.dict(os.environ, GITHUB_EVENT_NAME="schedule", GITHUB_RUN_ATTEMPT="2",
+                         GITHUB_ACTOR="owner", GITHUB_TRIGGERING_ACTOR="other"), patch.object(run, "api") as api):
+            with self.assertRaisesRegex(ValueError, "original maintainer"):
+                pilot.authorize()
+            api.assert_not_called()
+            os.environ["GITHUB_TRIGGERING_ACTOR"] = "owner"
+            api.return_value = {"role_name": "write"}
+            with self.assertRaisesRegex(ValueError, "maintain or admin"):
+                pilot.authorize()
+            api.return_value = {"role_name": "maintain"}
+            pilot.authorize()
 
     def test_dispatch_role_and_rerun_actor_must_match(self):
         with (patch.dict(os.environ, GITHUB_ACTOR="owner", GITHUB_TRIGGERING_ACTOR="other"),
@@ -56,11 +85,12 @@ class PlaywrightPilotTest(unittest.TestCase):
         lookup.assert_not_called()
         app.assert_not_called()
 
-    def test_occupied_branch_fails_before_loading_artifact_or_minting_app_token(self):
+    def test_orphan_branch_skips_selection_but_fails_publication_before_loading_artifact_or_minting_token(self):
         with (patch.object(publish, "pull_requests", return_value=[]),
               patch.object(publish, "remote_head", return_value="b" * 40),
               patch.object(update, "read_artifact") as load, patch.object(run, "app_token") as app):
-            with self.assertRaisesRegex(ValueError, "branch already exists"):
+            self.assertFalse(pilot.may_publish(RELEASE))
+            with self.assertRaisesRegex(ValueError, f"{BRANCH} exists without a PR.*open the draft manually"):
                 pilot.publish_update(RELEASE, "main", BASE, "9", "10")
         load.assert_not_called()
         app.assert_not_called()
@@ -69,7 +99,7 @@ class PlaywrightPilotTest(unittest.TestCase):
         files = {name: f'  "playwright": {{:hex, :playwright_ex, "{RELEASE}", ...}}\n' for name in update.LOCKFILES}
         files |= {"mix.exs": f'{{:playwright, "~> {RELEASE}", hex: :playwright_ex}}', "CHANGELOG.md": "Updated.\n"}
         with (patch.object(publish, "pull_requests", return_value=[]),
-              patch.object(publish, "remote_head", side_effect=[None, BASE, BASE, BASE]),
+              patch.object(publish, "remote_head", side_effect=[None, None, None, BASE, BASE, BASE]),
               patch.object(update, "read_artifact", return_value={"files": files, "body": pilot.BODY}) as load,
               patch.object(update, "stage_replacements") as stage,
               patch.object(publish, "commit", return_value="b" * 40),
@@ -82,6 +112,13 @@ class PlaywrightPilotTest(unittest.TestCase):
         stage.assert_called_once_with(BASE, files)
         push.assert_called_once_with(BRANCH, "app", "")
         draft.assert_called_once_with(BRANCH, "main", RELEASE, "b" * 40, pilot.BODY + update.CHECKS, "app")
+
+    def test_verify_refuses_to_run_any_project_code_with_oidc(self):
+        with (patch.dict(os.environ, ACTIONS_ID_TOKEN_REQUEST_TOKEN="token"),
+              patch.object(pilot.subprocess, "run") as shell):
+            with self.assertRaisesRegex(ValueError, "must not have OIDC"):
+                pilot.verify(RELEASE, "1.64.0", BASE, "9")
+        shell.assert_not_called()
 
     def test_model_uses_private_profile_and_only_the_oauth_credential(self):
         events = [

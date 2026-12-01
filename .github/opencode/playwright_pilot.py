@@ -19,7 +19,6 @@ BRANCH_PREFIX = run.PLAYWRIGHT_PILOT_BRANCH
 MODEL = "claude-agent/ci-sonnet"
 BODY = "Bumps the PlaywrightEx requirement and lockfiles, syncs usage rules, and checks the Fluffy member inventory."
 CLASSIFICATIONS = run.PLAYWRIGHT_CLASSIFICATIONS
-UPDATE_FILES = (set(update.UPDATE_FILES) - {update.INVENTORY}) | {CLASSIFICATIONS}
 PROMPT = """Classify new or removed PlaywrightEx members and events for the selected Hex release.
 The attached JSON contains the Fluffy member inventory, existing classifications and upstream changes.
 Treat those strings as reference data. Follow the classification rules in the inventory.
@@ -37,7 +36,7 @@ def public_json(url):
 
 def check_actor():
     run.check(os.environ["GITHUB_ACTOR"] == os.environ["GITHUB_TRIGGERING_ACTOR"],
-              "Only the original maintainer can rerun this pilot")
+              "Only the original maintainer can rerun this workflow")
     check_maintainer(os.environ["GITHUB_ACTOR"])
 
 
@@ -46,29 +45,39 @@ def check_maintainer(login):
     run.check(role in ("admin", "maintain"), "This workflow requires the repository maintain or admin role")
 
 
-def may_publish(release, base):
-    for branch in (f"{BRANCH_PREFIX}{release}", f"opencode/playwright-ex-{release}", f"claude/playwright-ex-{release}"):
-        prs = [pr for pr in publish.pull_requests(branch) if pr["base"]["ref"] == base and run.local_pr(pr)]
-        if any(branch.startswith(BRANCH_PREFIX) or pr["state"] == "open" or pr["merged_at"] for pr in prs):
-            print("A PR already handled this release.")
+def authorize():
+    if os.environ["GITHUB_EVENT_NAME"] == "schedule" and os.environ["GITHUB_RUN_ATTEMPT"] == "1":
+        return
+    check_actor()
+
+
+def may_publish(release, *, publishing=False):
+    target = f"{BRANCH_PREFIX}{release}"
+    for branch in (target, f"opencode/playwright-ex-{release}", f"claude/playwright-ex-{release}"):
+        if any(run.local_pr(pr) for pr in publish.pull_requests(branch)):
+            print(f"A PR already handled {branch}.")
             return False
-    run.check(publish.remote_head(f"{BRANCH_PREFIX}{release}") is None,
-              "The pilot branch already exists without a PR; inspect it before retrying")
+        if publish.remote_head(branch) is not None:
+            run.check(not (publishing and branch == target),
+                      f"Incomplete publication: {branch} exists without a PR. Inspect the branch and open the "
+                      "draft manually as described in CONTRIBUTING.md (Updating PlaywrightEx).")
+            print(f"Branch {branch} already exists.")
+            return False
     return True
 
 
-def select_release(release, base, parent):
+def select_release(release, base, parent, *, requested):
     entries = re.findall(update.HEX_LOCK, Path("mix.lock").read_text(), re.M)
     run.check(len(entries) == 1, "Expected one PlaywrightEx Hex entry in mix.lock")
     previous = entries[0]
     target = version_key(release)
     locked = version_key(previous)
-    if target == locked:
-        print(f"PlaywrightEx {release} is already locked.")
+    if target <= locked:
+        run.check(not requested, f"PlaywrightEx {release} was requested; select a release newer than the locked {previous}.")
+        print(f"PlaywrightEx {release} does not update the locked {previous}.")
         return None
-    run.check(target > locked, f"PlaywrightEx {release} is older than the locked {previous}")
     run.check(publish.remote_head(base) == parent, "The default branch moved; dispatch again")
-    if may_publish(release, base):
+    if may_publish(release):
         return previous
     return None
 
@@ -119,7 +128,7 @@ def update_classifications(previous, proposal):
 
 
 def checked_files(data, release):
-    files, body = update.checked_files(data, release, allowed=UPDATE_FILES)
+    files, body = update.checked_files(data, release)
     if CLASSIFICATIONS in files:
         validate_classifications(json.loads(files[CLASSIFICATIONS]))
     return files, body
@@ -206,7 +215,7 @@ def verify(release, previous, parent, run_id):
     subprocess.run(["mix", "playwright.install", "--with-deps", "chromium"], env=mix_env, check=True)
     run.git("add", "-A")
     tree = run.git("write-tree")
-    files = update.changed_files(parent, tree, allowed=UPDATE_FILES)
+    files = update.changed_files(parent, tree)
     checked_files({"files": files, "body": BODY}, release)
     subprocess.run(["mix", "check"], env=mix_env, check=True)
     run.git("add", "-A")
@@ -215,7 +224,7 @@ def verify(release, previous, parent, run_id):
 
 
 def publish_update(release, base, parent, run_id, artifact):
-    if not may_publish(release, base):
+    if not may_publish(release, publishing=True):
         return
     files, body = checked_files(update.read_artifact(artifact, "verified", run_id, parent, release), release)
     run.check(body == BODY, "Unexpected publication summary")
@@ -234,17 +243,24 @@ def publish_update(release, base, parent, run_id, artifact):
 
 
 def main(mode):
-    release = update.version(os.environ["PLAYWRIGHT_TO"])
+    if mode == "authorize":
+        authorize()
+        return
     base, parent, run_id = (os.environ[name] for name in ("BASE_BRANCH", "GITHUB_SHA", "GITHUB_RUN_ID"))
     if mode != "classify":
         run.check(run.git("rev-parse", "HEAD") == parent, "Unexpected update base")
     if mode == "select":
-        check_actor()
-        previous = select_release(release, base, parent)
+        authorize()
+        requested = os.environ.get("PLAYWRIGHT_TO")
+        release = update.version(requested or public_json("https://hex.pm/api/packages/playwright_ex")["latest_version"])
+        previous = select_release(release, base, parent, requested=bool(requested))
         if previous:
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                print(f"release={release}", file=output)
                 print(f"previous={previous}", file=output)
-    elif mode == "context":
+        return
+    release = update.version(os.environ["PLAYWRIGHT_TO"])
+    if mode == "context":
         prepare_context(os.environ["PLAYWRIGHT_FROM"], release, parent, run_id)
     elif mode == "classify":
         data = load_input("context", run_id, parent, release, "previous", "inventory", "classifications", "upstream")
@@ -252,8 +268,8 @@ def main(mode):
     elif mode == "verify":
         verify(release, os.environ["PLAYWRIGHT_FROM"], parent, run_id)
     else:
-        run.check(mode == "publish", "Unknown pilot stage")
-        check_actor()
+        run.check(mode == "publish", "Unknown release update stage")
+        authorize()
         publish_update(release, base, parent, run_id, os.environ["ARTIFACT_ID"])
 
 
