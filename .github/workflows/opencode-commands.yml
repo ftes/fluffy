@@ -105,7 +105,7 @@ jobs:
           fi
       - name: Set up toolchain and deps
         continue-on-error: true
-        uses: ftes/ci/setup@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
+        uses: ftes/ci/setup@d9754ad0327bb688b89b82efa8d6d739a8103d10 # v1.0.28
       - name: Fetch Playwright source
         continue-on-error: true
         run: mix fluffy.playwright_source

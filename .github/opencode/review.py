@@ -1,4 +1,4 @@
-"""Send a data-only PR snapshot to Claude Code and publish via the existing review contract."""
+"""Send a data-only PR snapshot to the Claude model and publish via the existing review contract."""
 
 import io
 import json
@@ -75,7 +75,7 @@ def prepare(number, head, retargeted, directory):
 
 
 def infer(data):
-    name = run.model()
+    name = run.model(claude_only=True)  # The infer job holds no OIDC.
     settings = {
         "formatter": False, "lsp": False, "snapshots": False, "share": "disabled",
         "permissions": [run.permission("*", effect="deny")],
@@ -99,7 +99,7 @@ def infer(data):
         run.check(not any(json.loads(line)["type"] == "tool_use" for line in events), "Unexpected tool use")
         return run.result_from_events(events)
     except (KeyError, ValueError) as error:
-        raise ValueError("Claude Code did not return a complete JSON review") from error
+        raise ValueError("The model did not return a complete JSON review") from error
 
 
 def output(key, value):
