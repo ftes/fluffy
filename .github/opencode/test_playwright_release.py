@@ -109,6 +109,13 @@ class PlaywrightReleaseTest(unittest.TestCase):
                 release.verify(RELEASE, BASE, "9")
         shell.assert_not_called()
 
+    def test_classify_refuses_to_start_the_model_with_oidc(self):
+        with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test", ACTIONS_ID_TOKEN_REQUEST_TOKEN="token"),
+              patch.object(release.subprocess, "run") as shell):
+            with self.assertRaisesRegex(ValueError, "must not have OIDC"):
+                release.classify({"inventory": "reference"})
+        shell.assert_not_called()
+
     def test_model_uses_private_profile_and_only_the_oauth_credential(self):
         events = [
             {"type": "step_start"},
@@ -118,8 +125,7 @@ class PlaywrightReleaseTest(unittest.TestCase):
         result = subprocess.CompletedProcess([], 0, stdout="\n".join(map(json.dumps, events)).encode())
         with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test", GH_TOKEN="unavailable",
                          OPENCODE_API_KEY="unavailable", ANTHROPIC_API_KEY="unavailable", PWD="/checkout",
-                         OPENCODE_MODEL="", ACTIONS_ID_TOKEN_REQUEST_TOKEN="unavailable",
-                         ACTIONS_ID_TOKEN_REQUEST_URL="https://example.invalid"),
+                         OPENCODE_MODEL="opencode-go/kimi-k3.1-pro"),
               patch.object(subprocess, "run", return_value=result) as cli):
             self.assertEqual(release.classify({"inventory": "reference"}), {})
         auth, request = cli.call_args_list
@@ -127,8 +133,7 @@ class PlaywrightReleaseTest(unittest.TestCase):
                                         "claude-login"])
         self.assertEqual(auth.kwargs["stdin"], subprocess.DEVNULL)
         env = request.kwargs["env"]
-        self.assertFalse(env.keys() & {"GH_TOKEN", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "PWD",
-                                       "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL"})
+        self.assertFalse(env.keys() & {"GH_TOKEN", "OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "PWD"})
         self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "test")
         self.assertEqual(Path(env["HOME"]).parent, request.kwargs["cwd"].parent)
         self.assertEqual(request.args[0][-2:], ["--model", run.DEFAULT_MODEL])

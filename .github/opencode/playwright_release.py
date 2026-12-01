@@ -124,7 +124,7 @@ def stage_replacements(parent, files):
 
 def check_verifier():
     run.check(not any(name in os.environ for name in ("ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN")),
-              "The dependency verification job must not have OIDC")
+              "This job must not have OIDC: it runs project code or a model")
 
 
 def public_json(url):
@@ -246,8 +246,8 @@ def model_settings():
 
 
 def classification_session(prompt):
-    # The job may hold OIDC for opencode-go models; session_env forwards none of it to the model.
-    name = run.model()
+    check_verifier()
+    name = run.model(claude_only=True)  # The classify job holds no OIDC.
     with tempfile.TemporaryDirectory() as profile:
         cwd = Path(profile) / "work"
         cwd.mkdir()

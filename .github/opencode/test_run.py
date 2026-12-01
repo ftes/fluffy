@@ -87,6 +87,9 @@ class CliResultTest(unittest.TestCase):
             self.assertEqual(run.model(), "claude-agent/claude-opus-5-5")
         with patch.dict(os.environ, OPENCODE_MODEL="opencode-go/kimi-k3.1-pro"):
             self.assertEqual(run.model(), "opencode-go/kimi-k3.1-pro")
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                self.assertEqual(run.model(claude_only=True), "claude-agent/claude-opus-5-5")
+            self.assertIn("::warning::", log.getvalue())
         for name in ("openai/gpt", "claude-agent/", " claude-agent/opus", "opencode-go/../x"):
             with patch.dict(os.environ, OPENCODE_MODEL=name), self.assertRaisesRegex(ValueError, "OPENCODE_MODEL"):
                 run.model()

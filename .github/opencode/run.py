@@ -221,16 +221,23 @@ def final_object(text):
             if not closes(text, match.start()):
                 raise ValueError("OpenCode response [invalid_final_json]: expected one JSON object") from None
             continue
-        if not text[end:].strip() and isinstance(value, dict):
+        if not text[end:].strip():
+            check(isinstance(value, dict), "OpenCode response [invalid_final_json]: expected one JSON object")
             return value
     raise ValueError("OpenCode response [invalid_final_json]: expected one JSON object")
 
 
-def model():
-    """vars.OPENCODE_MODEL, limited to the Claude subscription and OpenCode Go (as in ftes/ci)."""
+def model(*, claude_only=False):
+    """vars.OPENCODE_MODEL, limited to the Claude subscription and OpenCode Go (as in ftes/ci).
+
+    A job without OIDC passes claude_only: a Go model can't authenticate there, so it warns and
+    uses the default."""
     name = os.environ.get("OPENCODE_MODEL", "") or DEFAULT_MODEL
     check(re.fullmatch(r"(?:claude-agent|opencode-go)/[A-Za-z0-9][A-Za-z0-9._-]*(?:#[A-Za-z0-9_-]+)?", name),
           "OPENCODE_MODEL must be claude-agent/<model>[#variant] or opencode-go/<model>[#variant]")
+    if claude_only and not name.startswith("claude-agent/"):
+        print(f"::warning::This job runs only Claude models; using {DEFAULT_MODEL} instead of {name}.")
+        return DEFAULT_MODEL
     return name
 
 

@@ -111,7 +111,8 @@ class ReviewWorkflowTest(unittest.TestCase):
             )
 
         with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test", GH_TOKEN="hidden",
-                         ACTIONS_ID_TOKEN_REQUEST_TOKEN="hidden", OPENCODE_API_KEY="hidden", OPENCODE_MODEL=""),
+                         ACTIONS_ID_TOKEN_REQUEST_TOKEN="hidden", OPENCODE_API_KEY="hidden",
+                         OPENCODE_MODEL="opencode-go/kimi-k3.1-pro"),
               patch.object(subprocess, "run", side_effect=cli) as command):
             self.assertEqual(review.infer({"diff": "reference"}), result)
             login, request = command.call_args_list
