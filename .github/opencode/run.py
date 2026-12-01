@@ -23,6 +23,7 @@ TEXT_DIFF_ARGS = ("diff", "--no-ext-diff", "--no-textconv")
 DIFF_ARGS = (*TEXT_DIFF_ARGS, "--binary")
 READ_TOOLS = ("read", "glob", "grep")
 SAFE_ENV = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR")
+DEFAULT_MODEL = "claude-agent/claude-opus-5-5"
 PLAYWRIGHT_RELEASE_BRANCH = "opencode/playwright-ex-release-"
 LEGACY_PLAYWRIGHT_BRANCH = "opencode/playwright-ex-pilot-"
 NIGHTLY_BRANCH = "opencode/nightly-"
@@ -188,25 +189,80 @@ def result_from_events(events, *, allow_tools=True):
     check(finished, "OpenCode response [not_final]: OpenCode did not finish its final answer")
     final = "".join(chunks)
     check(final.strip(), "OpenCode response [empty_final]: the completed step returned no text")
-    try:
-        answer = json.loads(final)
-    except (ValueError, RecursionError):
-        raise ValueError("OpenCode response [invalid_final_json]: expected one JSON object") from None
+    answer = final_object(final)
     check(isinstance(answer, dict), "OpenCode response [invalid_final_json]: expected one JSON object")
     return answer
 
 
+def closes(text, start):
+    """Whether the brace at start is balanced, so a failed candidate isn't a truncated answer."""
+    depth, quoted, escaped = 0, False, False
+    for char in text[start:]:
+        if quoted:
+            escaped, quoted = (False, quoted) if escaped else (char == "\\", char != '"')
+        elif char == '"':
+            quoted = True
+        elif char in "{}":
+            depth += 1 if char == "{" else -1
+            if depth == 0:
+                return True
+    return False
+
+
+def final_object(text):
+    """The JSON object that ends the answer; Claude models may put a sentence or a fence before it."""
+    text = re.sub(r"\s*```\s*$", "", text.strip())
+    decoder = json.JSONDecoder()
+    # The object must start the answer or a line, so a nested object can't stand in for a truncated one.
+    for match in re.finditer(r"(?:^|(?<=\n))\{", text):
+        try:
+            value, end = decoder.raw_decode(text, match.start())
+        except (ValueError, RecursionError):
+            if not closes(text, match.start()):
+                raise ValueError("OpenCode response [invalid_final_json]: expected one JSON object") from None
+            continue
+        if not text[end:].strip() and isinstance(value, dict):
+            return value
+    raise ValueError("OpenCode response [invalid_final_json]: expected one JSON object")
+
+
+def model():
+    """vars.OPENCODE_MODEL, limited to the Claude subscription and OpenCode Go (as in ftes/ci)."""
+    name = os.environ.get("OPENCODE_MODEL", "") or DEFAULT_MODEL
+    check(re.fullmatch(r"(?:claude-agent|opencode-go)/[A-Za-z0-9][A-Za-z0-9._-]*(?:#[A-Za-z0-9_-]+)?", name),
+          "OPENCODE_MODEL must be claude-agent/<model>[#variant] or opencode-go/<model>[#variant]")
+    return name
+
+
+def session_env(home, settings, name, *, base=SAFE_ENV):
+    """An isolated OpenCode environment holding only the selected provider's credential."""
+    env = {key: os.environ[key] for key in base if key in os.environ}
+    env.update(
+        XDG_CONFIG_HOME=f"{home}/config", XDG_DATA_HOME=f"{home}/data",
+        XDG_CACHE_HOME=f"{home}/cache", XDG_STATE_HOME=f"{home}/state",
+        OPENCODE_DISABLE_PROJECT_CONFIG="1", OPENCODE_CONFIG_PROJECT_DISABLE="1",
+    )
+    provider, model_id = name.partition("#")[0].split("/", 1)
+    if provider == "opencode-go":
+        check(os.environ.get("OPENCODE_API_KEY"), "OPENCODE_API_KEY is required for opencode-go models")
+        env.update(OPENCODE_API_KEY=os.environ["OPENCODE_API_KEY"], OPENCODE_CONFIG_CONTENT=json.dumps(settings))
+        return env
+    check(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"), "CLAUDE_CODE_OAUTH_TOKEN is required for claude-agent models")
+    settings = dict(settings, providers={"claude-agent": {"models": {model_id: {"name": model_id, "modelID": model_id}}}})
+    env.update(HOME=f"{home}/home", CLAUDE_CONFIG_DIR=f"{home}/claude",
+               CLAUDE_CODE_OAUTH_TOKEN=os.environ["CLAUDE_CODE_OAUTH_TOKEN"],
+               OPENCODE_CONFIG_CONTENT=json.dumps(settings))
+    Path(env["HOME"]).mkdir(exist_ok=True)
+    subprocess.run(["opencode", "--standalone", "auth", "login", "claude-agent", "--method", "claude-login"],
+                   cwd=home, env=env, stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    return env
+
+
 def agent(prompt, shape, *, settings=None, tool_env=()):
+    name = model()
     with tempfile.TemporaryDirectory() as tmp:
-        env = {key: os.environ[key] for key in (*SAFE_ENV, *tool_env) if key in os.environ}
-        env.update(
-            XDG_CONFIG_HOME=f"{tmp}/config", XDG_DATA_HOME=f"{tmp}/data",
-            XDG_CACHE_HOME=f"{tmp}/cache", XDG_STATE_HOME=f"{tmp}/state",
-            OPENCODE_API_KEY=os.environ["OPENCODE_API_KEY"],
-            OPENCODE_CONFIG_CONTENT=json.dumps(settings if settings is not None else config()),
-            OPENCODE_DISABLE_PROJECT_CONFIG="1",
-            OPENCODE_CONFIG_PROJECT_DISABLE="1",
-        )
+        env = session_env(tmp, settings if settings is not None else config(), name, base=(*SAFE_ENV, *tool_env))
         message = (
             f"{prompt}\n\n"
             "Do not publish anything. "
@@ -217,7 +273,7 @@ def agent(prompt, shape, *, settings=None, tool_env=()):
         with events_path.open("w") as events:
             run = subprocess.run(
                 ["opencode", "--standalone", "run", "--archived", "--format", "json",
-                 "--agent", "ci", "--model", "opencode-go/kimi-k3.1-pro", message],
+                 "--agent", "ci", "--model", name, message],
                 env=env, stdout=events, check=False,
             )
         with events_path.open() as events:

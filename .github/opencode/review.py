@@ -12,7 +12,6 @@ import tempfile
 import run
 
 
-MODEL = "claude-agent/ci-sonnet"
 MAX_CONTEXT = 256 * 1024
 MAX_SOURCE_FILE = 32 * 1024
 MAX_RESULT = 512 * 1024
@@ -76,10 +75,8 @@ def prepare(number, head, retargeted, directory):
 
 
 def infer(data):
-    token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
-    run.check(token, "CLAUDE_CODE_OAUTH_TOKEN is required")
+    name = run.model()
     settings = {
-        "providers": {"claude-agent": {"models": {"ci-sonnet": {"name": "CI Sonnet", "modelID": "sonnet"}}}},
         "formatter": False, "lsp": False, "snapshots": False, "share": "disabled",
         "permissions": [run.permission("*", effect="deny")],
         "policies": [run.permission(action, effect="deny")
@@ -92,21 +89,9 @@ def infer(data):
     with tempfile.TemporaryDirectory() as profile:
         cwd = Path(profile) / "work"
         cwd.mkdir()
-        env = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL") if key in os.environ}
-        env.update(
-            HOME=f"{profile}/home", CLAUDE_CONFIG_DIR=f"{profile}/claude",
-            XDG_CONFIG_HOME=f"{profile}/config", XDG_DATA_HOME=f"{profile}/data",
-            XDG_CACHE_HOME=f"{profile}/cache", XDG_STATE_HOME=f"{profile}/state",
-            CLAUDE_CODE_OAUTH_TOKEN=token, OPENCODE_CONFIG_CONTENT=json.dumps(settings),
-            OPENCODE_DISABLE_PROJECT_CONFIG="1", OPENCODE_CONFIG_PROJECT_DISABLE="1",
-        )
-        Path(env["HOME"]).mkdir()
-        opencode = ["opencode", "--standalone"]
-        subprocess.run([*opencode, "auth", "login", "claude-agent", "--method", "claude-login"],
-                       cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        env = run.session_env(profile, settings, name, base=("PATH", "LANG", "LC_ALL"))
         response = subprocess.run(
-            [*opencode, "run", "--archived", "--format", "json", "--agent", "ci", "--model", MODEL],
+            ["opencode", "--standalone", "run", "--archived", "--format", "json", "--agent", "ci", "--model", name],
             cwd=cwd, env=env, input=prompt.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
         )
     try:

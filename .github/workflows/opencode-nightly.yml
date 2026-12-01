@@ -56,13 +56,13 @@ jobs:
           )
           echo "area=${areas[$(((10#$(date -u +%j) - 1) % ${#areas[@]}))]}" >> "$GITHUB_OUTPUT"
       - id: select
-        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/opencode-nightly@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           phase: select
           focus: ${{ env.ORIGINAL_FOCUS || steps.focus.outputs.area }}
       - name: Set up the trusted Mix formatter
         if: steps.select.outputs.eligible == 'true'
-        uses: ftes/ci/setup@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/setup@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           cache: "false"
       # Only the repair job receives a sealed proposal from a rejected check.
@@ -74,13 +74,14 @@ jobs:
           path: ${{ runner.temp }}/failed
       - id: infer
         if: steps.select.outputs.eligible == 'true'
-        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/opencode-nightly@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           phase: ${{ env.EDITOR_PHASE }}
           repair-diagnostic: ${{ env.CHECK_DIAGNOSTIC }}
           prompt: .github/opencode/nightly.md
           exclude: ${{ env.NIGHTLY_EXCLUSIONS }}
           editor-tools: mise
+          model: ${{ vars.OPENCODE_MODEL }}
           claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       - id: upload
         if: steps.infer.outputs.proposed == 'true'
@@ -125,10 +126,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ftes/ci/setup@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+      - uses: ftes/ci/setup@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           cache: "false"
-      - uses: ftes/ci/playwright-browser@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+      - uses: ftes/ci/playwright-browser@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           cache: "false"
       - name: Prepare the test assets and pinned Playwright source
@@ -141,7 +142,7 @@ jobs:
           path: ${{ runner.temp }}/proposal
       - name: Format with the trusted checkout
         id: normalize
-        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/opencode-nightly@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           phase: normalize
           exclude: ${{ env.NIGHTLY_EXCLUSIONS }}
@@ -158,7 +159,7 @@ jobs:
         id: check
         continue-on-error: ${{ env.CAPTURE_DIAGNOSTIC == 'true' }}
         if: steps.seal.outputs.artifact-id != ''
-        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/opencode-nightly@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         with:
           phase: verify
           capture-diagnostic: ${{ env.CAPTURE_DIAGNOSTIC == 'true' }}
@@ -226,7 +227,7 @@ jobs:
           artifact-ids: ${{ needs.recheck.outputs.artifact || needs.verify.outputs.artifact }}
           path: ${{ runner.temp }}/normalized
       - name: Open the checked PR for review
-        uses: ftes/ci/opencode-nightly@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+        uses: ftes/ci/opencode-nightly@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
         env:
           GIT_CONFIG_NOSYSTEM: '1'
           GIT_CONFIG_GLOBAL: /dev/null

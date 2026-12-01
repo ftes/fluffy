@@ -74,6 +74,39 @@ class CliResultTest(unittest.TestCase):
                 "type": "error", "error": {"type": "provider.rate-limit"},
             }]))
 
+    def test_final_object_may_follow_a_preamble_or_sit_in_a_fence(self):
+        start = json.dumps({"type": "step_start"})
+        finish = json.dumps({"type": "step_finish", "part": {"reason": "stop"}})
+        for final in ('I read it.\n\n{"answer": true}', '```json\n{"answer": true}\n```'):
+            with self.subTest(final=final):
+                records = [start, json.dumps({"type": "text", "part": {"text": final}}), finish]
+                self.assertEqual(run.result_from_events(records), {"answer": True})
+
+    def test_model_defaults_to_claude_and_only_allows_known_providers(self):
+        with patch.dict(os.environ, OPENCODE_MODEL=""):
+            self.assertEqual(run.model(), "claude-agent/claude-opus-5-5")
+        with patch.dict(os.environ, OPENCODE_MODEL="opencode-go/kimi-k3.1-pro"):
+            self.assertEqual(run.model(), "opencode-go/kimi-k3.1-pro")
+        for name in ("openai/gpt", "claude-agent/", " claude-agent/opus", "opencode-go/../x"):
+            with patch.dict(os.environ, OPENCODE_MODEL=name), self.assertRaisesRegex(ValueError, "OPENCODE_MODEL"):
+                run.model()
+
+    def test_session_passes_only_the_selected_providers_credential(self):
+        secrets = {"CLAUDE_CODE_OAUTH_TOKEN": "claude", "OPENCODE_API_KEY": "go", "GH_TOKEN": "hidden",
+                   "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "hidden"}
+        with (patch.dict(os.environ, secrets), patch.object(run.subprocess, "run") as login,
+              tempfile.TemporaryDirectory() as home):
+            env = run.session_env(home, run.config(), "opencode-go/kimi-k3.1-pro")
+            login.assert_not_called()
+            self.assertEqual(env["OPENCODE_API_KEY"], "go")
+            self.assertFalse(env.keys() & {"CLAUDE_CODE_OAUTH_TOKEN", "GH_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN"})
+            self.assertNotIn("providers", json.loads(env["OPENCODE_CONFIG_CONTENT"]))
+            env = run.session_env(home, run.config(), "claude-agent/claude-opus-5-5")
+            self.assertEqual(login.call_args.args[0][2:5], ["auth", "login", "claude-agent"])
+            self.assertFalse(env.keys() & {"OPENCODE_API_KEY", "GH_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN"})
+        with patch.dict(os.environ, OPENCODE_API_KEY=""), self.assertRaisesRegex(ValueError, "OPENCODE_API_KEY"):
+            run.session_env("unused", run.config(), "opencode-go/kimi-k3.1-pro")
+
     def test_response_diagnostics_reject_incomplete_or_invalid_output_without_logging_it(self):
         start = json.dumps({"type": "step_start"})
         finish = json.dumps({"type": "step_finish", "part": {"reason": "stop"}})
@@ -85,8 +118,10 @@ class CliResultTest(unittest.TestCase):
             ([start, text(None)], r"\[invalid_event_stream\]: invalid record 2$"),
             ([start, text("{}")], r"\[not_final\]"),
             ([start, text(" "), finish], r"\[empty_final\]"),
-            ([start, text('private commentary before {"answer":true}'), finish], r"\[invalid_final_json\]"),
-            ([start, text("```json\n{}\n```"), finish], r"\[invalid_final_json\]"),
+            ([start, text('{"answer":true} private commentary after'), finish], r"\[invalid_final_json\]"),
+            ([start, text('{"members":{"Page":{"new":["x"]}},"events":{}'), finish], r"\[invalid_final_json\]"),
+            ([start, text('private commentary {"answer":true}'), finish], r"\[invalid_final_json\]"),
+            ([start, text('{\n"members":\n{"Page": {"new": ["x"]}}'), finish], r"\[invalid_final_json\]"),
             ([start, text("[]"), finish], r"\[invalid_final_json\]"),
             ([json.dumps({"type": "error", "error": {"type": "provider.private-data",
                                                      "message": "private data"}})],

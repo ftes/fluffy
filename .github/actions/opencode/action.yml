@@ -1,17 +1,21 @@
 name: Set up OpenCode
-description: Install the pinned OpenCode V2 CLI and exchange GitHub OIDC for model access.
+description: Install the pinned OpenCode V2 and Claude Code CLIs and, for opencode-go models, exchange GitHub OIDC for model access.
 inputs:
   client-id:
-    description: Public OpenCode GitHub OIDC client ID
+    description: Public OpenCode GitHub OIDC client ID, for opencode-go models
     required: true
+  model:
+    description: vars.OPENCODE_MODEL; empty or claude-agent/ models use the Claude Code subscription
+    default: ""
 outputs:
   token:
-    description: Short-lived OpenCode model token
+    description: Short-lived OpenCode model token; empty for Claude models
     value: ${{ steps.auth.outputs.token }}
 runs:
   using: composite
   steps:
     - name: Check the OIDC client selector
+      if: inputs.model != '' && !startsWith(inputs.model, 'claude-agent/')
       shell: bash
       env:
         CLIENT_ID: ${{ inputs.client-id }}
@@ -20,9 +24,9 @@ runs:
           echo "::error::Set the OPENCODE_CLIENT_ID repository Actions variable."
           exit 1
         fi
-    - shell: bash
-      run: npm install --global @opencode/cli@2.4.2
+    - uses: ftes/ci/opencode-install@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
     - id: auth
-      uses: ftes/ci/opencode-auth@99664b52d50377eb84bf6dad01f7dd381dafac1f # v1.0.25
+      uses: ftes/ci/opencode-auth@f08c12b8524b3d47190a07cefb48a39f98b40338 # v1.0.27
       with:
         client-id: ${{ inputs.client-id }}
+        model: ${{ inputs.model }}
