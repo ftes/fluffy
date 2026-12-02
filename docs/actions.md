@@ -46,18 +46,26 @@ option's text. For a multiple select, pass the complete list of choices and asse
 `values` instead of `value`. A bare string matches either value or label; see
 `Fluffy.select_option/4` for explicit value, label, and index requests.
 
-**Recurring checks:** give them a name in your test case template. A function that
-returns an assertion works with `assert`, `refute` and their options:
+**Recurring checks:** give them a name in a module of your own, and add
+`import MyAppWeb.Assertions` to the `quote` of your [shared test case](usage.md#shared-test-case).
+A function that returns an assertion works with `assert`, `refute` and their options:
 
 ```elixir
-def selected(select, label), do: select |> by_role(:option, selected: true) |> text(label)
-def offered(select, label), do: select |> by_role(:option, label, exact: true) |> attached()
+defmodule MyAppWeb.Assertions do
+  use Fluffy.Assert
+
+  import Fluffy.Locator
+
+  # For a single select; use `values` for a multiple one.
+  def selected(select, label), do: select |> by_role(:option, selected: true) |> text(label)
+  def has_option(select, label), do: select |> by_role(:option, label, exact: true) |> attached()
+end
 ```
 
 ```elixir
 session
 |> assert(selected(house, "Ravenclaw"))
-|> refute(offered(house, "Beauxbatons"))
+|> refute(has_option(house, "Beauxbatons"))
 ```
 
 A `<datalist>` and its options are never rendered: fill its input with an option's value,
