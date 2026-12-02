@@ -26,7 +26,8 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
     :form_control_disabled_ids
   ]
 
-  @type path :: [{String.t(), pos_integer()}]
+  # An element's position among its parent's elements, from the root down.
+  @type path :: [pos_integer()]
 
   @type entry :: %{
           attributes: [{String.t(), String.t()}],
@@ -38,7 +39,7 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
           last_id: non_neg_integer(),
           parent_id: non_neg_integer() | nil,
           path: path(),
-          selector_path: path(),
+          selector_path: [{String.t(), pos_integer()}],
           tag: String.t()
         }
 
@@ -85,12 +86,14 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
 
   defp ids(entries, fun), do: for(entry <- entries, fun.(entry), into: MapSet.new(), do: entry.id)
 
-  @spec path(LazyHTML.t()) :: path()
-  def path(%LazyHTML{} = element), do: path(element, [])
-
-  @spec fetch_by_element(t(), LazyHTML.t()) :: {:ok, entry()} | :error
-  def fetch_by_element(%__MODULE__{} = index, %LazyHTML{} = element) do
-    Map.fetch(index.nodes_by_path, path(element))
+  # Pairs each element of a query's result with its entry. `LazyHTML.css_path/1` is a dirty
+  # NIF, slow to call under concurrency, so pass the whole result rather than its elements.
+  @spec with_entries(t(), LazyHTML.t()) :: [{entry(), LazyHTML.t()}]
+  def with_entries(%__MODULE__{} = index, %LazyHTML{} = elements) do
+    elements
+    |> LazyHTML.css_path()
+    |> Enum.map(&Map.fetch!(index.nodes_by_path, path(&1)))
+    |> Enum.zip(elements)
   end
 
   @spec fetch_by_id(t(), non_neg_integer()) :: {:ok, entry()} | :error
@@ -131,10 +134,6 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
     |> Enum.map(&light_target(index, &1))
   end
 
-  @spec id!(t(), LazyHTML.t() | Target.t()) :: non_neg_integer()
-  def id!(%__MODULE__{}, %Target{id: id}), do: id
-  def id!(%__MODULE__{} = index, %LazyHTML{} = element), do: Map.fetch!(index.nodes_by_path, path(element)).id
-
   @spec selector_for_id!(t(), non_neg_integer()) :: String.t()
   def selector_for_id!(%__MODULE__{} = index, id) do
     index.nodes_by_id |> Map.fetch!(id) |> Map.fetch!(:selector_path) |> selector()
@@ -158,29 +157,37 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
     case Map.fetch(index.nodes_by_id, id) do
       {:ok, entry} ->
         element = index.document |> LazyHTML.query(selector(entry.selector_path)) |> Enum.at(0)
-        if element, do: target_from_entry(index, entry, element)
+        if element, do: target(index, entry, element)
 
       :error ->
         nil
     end
   end
 
-  @spec target!(t(), LazyHTML.t()) :: Target.t()
-  def target!(%__MODULE__{} = index, %LazyHTML{} = element) do
-    entry = Map.fetch!(index.nodes_by_path, path(element))
-    target_from_entry(index, entry, element)
+  @spec target(t(), entry(), LazyHTML.t()) :: Target.t()
+  def target(%__MODULE__{} = index, entry, %LazyHTML{} = element) do
+    %Target{
+      ancestors: ancestor_targets(index, entry),
+      attributes: entry.attributes,
+      children: entry.children,
+      disabled?: Aria.natively_disabled?(index, entry),
+      element: element,
+      form_control_disabled?: Aria.form_control_disabled?(index, entry),
+      id: entry.id,
+      selector: selector(entry.selector_path),
+      tag: entry.tag
+    }
   end
 
-  defp path(element, path) do
-    [tag] = LazyHTML.tag(element)
-    [position] = LazyHTML.nth_child(element)
-    parent = LazyHTML.parent_node(element)
-    path = [{tag, position} | path]
+  # A CSS path is `tag:nth-child(1) > tag:nth-child(2)`, with `:` and `(` escaped in the tags.
+  # The positions alone identify an element, so the tags need no unescaping.
+  defp path(css_path) do
+    [_tag | positions] = String.split(css_path, ":nth-child(")
 
-    case LazyHTML.tag(parent) do
-      [] -> path
-      [_parent_tag] -> path(parent, path)
-    end
+    Enum.map(positions, fn position ->
+      {position, _rest} = Integer.parse(position)
+      position
+    end)
   end
 
   defp index_nodes(nodes, parent_id, implicit_form_id, inert?, parent_path, parent_selector_path, next_id) do
@@ -190,7 +197,7 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
         when is_binary(tag) ->
           tag_position = Map.get(tag_counts, tag, 0) + 1
           element_position = element_position + 1
-          path = parent_path ++ [{tag, element_position}]
+          path = parent_path ++ [element_position]
           selector_path = parent_selector_path ++ [{tag, tag_position}]
           child_form_id = if tag == "form", do: id, else: implicit_form_id
           # A browser parses noscript's content as text.
@@ -237,20 +244,6 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
 
   defp selector(path) do
     Enum.map_join(path, " > ", fn {tag, position} -> "#{tag}:nth-of-type(#{position})" end)
-  end
-
-  defp target_from_entry(index, entry, element) do
-    %Target{
-      ancestors: ancestor_targets(index, entry),
-      attributes: entry.attributes,
-      children: entry.children,
-      disabled?: Aria.natively_disabled?(index, entry),
-      element: element,
-      form_control_disabled?: Aria.form_control_disabled?(index, entry),
-      id: entry.id,
-      selector: selector(entry.selector_path),
-      tag: entry.tag
-    }
   end
 
   defp light_target(index, entry) do

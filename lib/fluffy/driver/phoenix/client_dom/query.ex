@@ -1,6 +1,7 @@
 defmodule Fluffy.Driver.Phoenix.ClientDOM.Query do
   @moduledoc false
 
+  alias Fluffy.Driver.Phoenix.HTML.Aria
   alias Fluffy.Driver.Phoenix.HTML.DocumentIndex
   alias Fluffy.Driver.Phoenix.Locator, as: PhoenixLocator
   alias Fluffy.Locator
@@ -21,12 +22,16 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Query do
       # observe the private marker or a replacement document.
       checked_ids = checked_ids.()
       {tree, _next_id} = document |> LazyHTML.to_tree() |> mark(checked_ids, marker, 0)
-      original_nodes = Map.new(LazyHTML.query(document, "*"), &{DocumentIndex.path(&1), &1})
+      index = Aria.for_document(document).index
+      originals = Map.new(DocumentIndex.with_entries(index, LazyHTML.query(document, "*")), &{elem(&1, 0).id, &1})
 
       tree
+      # With a comment before <html>, LazyHTML takes a tree for a fragment and leaves <html>
+      # out of its CSS paths.
+      |> Enum.drop_while(&match?({:comment, _content}, &1))
       |> LazyHTML.from_tree()
       |> PhoenixLocator.resolve_uncached(rewritten, fn -> checked_ids end)
-      |> Enum.map(&Map.fetch!(original_nodes, DocumentIndex.path(&1)))
+      |> Enum.map(fn {node, _element} -> Map.fetch!(originals, node.id) end)
     end
   end
 

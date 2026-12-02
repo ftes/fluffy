@@ -6,6 +6,8 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
   import Fluffy.Locator
   import Fluffy.Playwright
 
+  alias Fluffy.Support.HTTPFixtures
+
   for driver <- Drivers.html() do
     @tag driver: driver
     test "checked selectors follow user input without changing default attributes with #{driver}", %{driver: driver} do
@@ -69,6 +71,17 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
   end
 
   for driver <- Drivers.backends() do
+    @tag driver: driver
+    test "checked selectors match on a page that starts with a comment with #{driver}", %{driver: driver} do
+      html = ~s(<!-- Owlery --><!doctype html><html><body><p>Owls</p><input type="checkbox" checked></body></html>)
+
+      driver
+      |> start_session()
+      |> visit(HTTPFixtures.path(HTTPFixtures.register(%{body: html})))
+      |> uncheck(by_css("body > :checked"))
+      |> expect("input:not(:checked)" |> by_css() |> to_have_count(1))
+    end
+
     @tag driver: driver
     test "state-dependent check locators dispatch changes to the original control after click patches with #{driver}", %{
       driver: driver

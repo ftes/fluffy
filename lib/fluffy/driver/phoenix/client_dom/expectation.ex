@@ -4,7 +4,6 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
   alias Fluffy.Driver.Phoenix.ClientDOM
   alias Fluffy.Driver.Phoenix.HTML.Aria
   alias Fluffy.Driver.Phoenix.HTML.Semantics
-  alias Fluffy.Driver.Phoenix.Locator, as: PhoenixLocator
   alias Fluffy.Expect
   # StringUtils is internal to Playwright, which is pinned.
   alias Playwright.Isomorphic.StringUtils
@@ -25,8 +24,8 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
       [] ->
         {kind == :hidden, missing(client_dom, locator)}
 
-      [element] ->
-        visible? = PhoenixLocator.structurally_visible?(Aria.for_document(client_dom.document), element)
+      [{node, element}] ->
+        visible? = Aria.visible?(Aria.for_document(client_dom.document), node)
         state = if visible?, do: "visible", else: "hidden"
 
         {visible? == (kind == :visible),
@@ -37,7 +36,7 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
   def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :attached}) do
     case strict_candidates!(client_dom, locator) do
       [] -> {false, missing(client_dom, locator)}
-      [element] -> {true, {:diagnostic, fn -> "Matched an element: #{Fluffy.Expectation.snippet(element)}" end}}
+      [{_node, element}] -> {true, {:diagnostic, fn -> "Matched an element: #{Fluffy.Expectation.snippet(element)}" end}}
     end
   end
 
@@ -180,7 +179,7 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
   defp with_node(client_dom, locator, expectation, fun) do
     with_element(client_dom, locator, expectation, fn target ->
       aria = Aria.for_document(client_dom.document)
-      fun.(aria, Aria.node_for(aria, target.element))
+      fun.(aria, Map.fetch!(aria.index.nodes_by_id, target.id))
     end)
   end
 
@@ -190,9 +189,9 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
     do: {:diagnostic, fn -> ClientDOM.Diagnostics.missing_assertion(client_dom, locator) end}
 
   defp strict_candidates!(client_dom, locator) do
-    candidates = ClientDOM.resolve(client_dom, locator)
-    if length(candidates) > 1, do: strictness_error!(locator, candidates)
-    candidates
+    matches = ClientDOM.resolve_with_nodes(client_dom, locator)
+    if length(matches) > 1, do: strictness_error!(locator, Enum.map(matches, &elem(&1, 1)))
+    matches
   end
 
   defp strictness_error!(locator, candidates) do

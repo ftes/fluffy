@@ -11,7 +11,6 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM do
   alias Fluffy.Driver.Phoenix.HTML.Semantics
   alias Fluffy.Driver.Phoenix.HTML.Serializer
   alias Fluffy.Driver.Phoenix.HTML.Target
-  alias Fluffy.Driver.Phoenix.Locator, as: PhoenixLocator
   alias Fluffy.Locator
 
   # `doctype` is the document's doctype as a browser serializes it, which LazyHTML drops,
@@ -505,12 +504,12 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM do
   # Playwright's locator.waitFor: strict, it waits for the one match to reach `state`,
   # or, for `:detached` and `:hidden`, for none.
   def wait_for(%__MODULE__{} = client_dom, %Locator{} = locator, state) do
-    case resolve(client_dom, locator) do
+    case resolve_with_nodes(client_dom, locator) do
       [] when state in [:detached, :hidden] ->
         :ok
 
-      [element] ->
-        visible? = PhoenixLocator.structurally_visible?(aria(client_dom), element)
+      [{node, _element}] ->
+        visible? = Aria.visible?(aria(client_dom), node)
 
         case {state, visible?} do
           {:attached, _visible?} ->
@@ -532,8 +531,8 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM do
             raise Fluffy.ActionabilityError, action: :wait_for, reason: :visible, locator: locator
         end
 
-      candidates ->
-        raise Fluffy.StrictnessError, locator: locator, candidates: candidates
+      matches ->
+        raise Fluffy.StrictnessError, locator: locator, candidates: Enum.map(matches, &elem(&1, 1))
     end
   end
 
@@ -608,6 +607,11 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM do
 
   @doc false
   def resolve(%__MODULE__{} = client_dom, %Locator{} = locator) do
+    client_dom |> resolve_with_nodes(locator) |> Enum.map(fn {_node, element} -> element end)
+  end
+
+  @doc false
+  def resolve_with_nodes(%__MODULE__{} = client_dom, %Locator{} = locator) do
     Query.resolve(client_dom.document, locator, fn -> checked_ids(client_dom) end)
   end
 
@@ -629,22 +633,16 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM do
 
   @doc false
   def target!(%__MODULE__{} = client_dom, locator) do
-    elements = resolve(client_dom, locator)
-
-    case elements do
-      [_element] -> client_dom |> targets(locator, elements) |> List.first()
-      candidates -> raise Fluffy.StrictnessError, locator: locator, candidates: candidates
+    case resolve_with_nodes(client_dom, locator) do
+      [{node, element}] -> DocumentIndex.target(index(client_dom), node, element)
+      matches -> raise Fluffy.StrictnessError, locator: locator, candidates: Enum.map(matches, &elem(&1, 1))
     end
   end
 
   @doc false
   def targets(%__MODULE__{} = client_dom, %Locator{} = locator) do
-    elements = resolve(client_dom, locator)
-    targets(client_dom, locator, elements)
-  end
-
-  defp targets(client_dom, _locator, elements) do
-    Enum.map(elements, &DocumentIndex.target!(index(client_dom), &1))
+    index = index(client_dom)
+    for {node, element} <- resolve_with_nodes(client_dom, locator), do: DocumentIndex.target(index, node, element)
   end
 
   @doc false

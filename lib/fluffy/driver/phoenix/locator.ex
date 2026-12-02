@@ -2,6 +2,7 @@ defmodule Fluffy.Driver.Phoenix.Locator do
   @moduledoc false
 
   alias Fluffy.Driver.Phoenix.HTML.Aria
+  alias Fluffy.Driver.Phoenix.HTML.DocumentIndex
   alias Fluffy.Driver.Phoenix.HTML.Semantics
   alias Fluffy.Expect.Internal
   alias Fluffy.Locator
@@ -9,35 +10,32 @@ defmodule Fluffy.Driver.Phoenix.Locator do
   alias Playwright.Isomorphic.LocatorUtils
   alias Playwright.Isomorphic.StringUtils
 
-  # Operations that search inside each candidate. As in Playwright's chains, they
-  # find descendants only, except that its text engine also matches the scope itself.
-  @descendant_queries [:css, :attribute, :test_id]
-
   # `checked_ids` returns the ids of the checked inputs and selected options, as the
   # controls' current state has them (`Fluffy.Driver.Phoenix.ClientDOM`); it is called
-  # only for a role locator's `checked:` or `selected:`.
+  # only for a role locator's `checked:` or `selected:`. Each match is its index node and its
+  # element, so that nothing looks it up again.
   def resolve(document, %Locator{} = locator, checked_ids),
-    do: resolve(Aria.for_document(document), document, locator, control_state(locator, checked_ids))
+    do: resolve(Aria.for_document(document), {nil, document}, locator, control_state(locator, checked_ids))
 
   # For a document built for one query, which must not evict the real document's model.
   def resolve_uncached(document, %Locator{} = locator, checked_ids),
-    do: resolve(Aria.new(document), document, locator, control_state(locator, checked_ids))
+    do: resolve(Aria.new(document), {nil, document}, locator, control_state(locator, checked_ids))
 
   defp control_state(locator, checked_ids) do
     if Locator.Internal.role_option?(locator, [:checked, :selected]), do: checked_ids.(), else: MapSet.new()
   end
 
-  # `root` is what the locator starts from; `aria` models the whole page, which
-  # role, name and label computation looks across regardless of it.
+  # `root` is what the locator starts from, the document (which has no node) or a match;
+  # `aria` models the whole page, which role, name and label computation looks across
+  # regardless of it.
   defp resolve(aria, root, %Locator{} = locator, checked) do
     Enum.reduce(locator.operations, [root], fn
       {:and, right}, candidates ->
-        matches = aria |> resolve(root, right, checked) |> MapSet.new(&LazyHTML.css_path/1)
-        Enum.filter(candidates, &MapSet.member?(matches, LazyHTML.css_path(&1)))
+        matches = aria |> resolve(root, right, checked) |> MapSet.new(&id/1)
+        Enum.filter(candidates, &MapSet.member?(matches, id(&1)))
 
       {:or, right}, candidates ->
-        matches = MapSet.new(candidates ++ resolve(aria, root, right, checked), &LazyHTML.css_path/1)
-        root |> LazyHTML.query("*") |> Enum.filter(&MapSet.member?(matches, LazyHTML.css_path(&1)))
+        in_document_order(candidates ++ resolve(aria, root, right, checked))
 
       {:role, role, options}, candidates ->
         role_matches(candidates, aria, role, options, checked)
@@ -56,38 +54,28 @@ defmodule Fluffy.Driver.Phoenix.Locator do
         candidates
         |> Enum.flat_map(&resolve(aria, &1, parent, checked))
         |> Enum.flat_map(&resolve(aria, &1, child, checked))
-        |> Enum.uniq_by(&LazyHTML.css_path/1)
-
-      operation, candidates when elem(operation, 0) in @descendant_queries ->
-        candidates
-        |> Enum.flat_map(&(operation |> apply_operation([&1]) |> without_scope(&1, aria.index.document)))
-        |> Enum.uniq_by(&LazyHTML.css_path/1)
+        |> Enum.uniq_by(&id/1)
 
       operation, candidates ->
-        apply_operation(operation, candidates)
+        apply_operation(operation, aria, candidates)
     end)
   end
 
-  # Only the document, at the top of a query, can match itself.
-  defp without_scope(matches, document, document), do: matches
+  defp id({node, _element}), do: node.id
 
-  defp without_scope(matches, scope, _document) do
-    path = LazyHTML.css_path(scope)
-    Enum.reject(matches, &(LazyHTML.css_path(&1) == path))
+  # Ids are preorder.
+  defp in_document_order(matches), do: matches |> Enum.uniq_by(&id/1) |> Enum.sort_by(&id/1)
+
+  defp apply_operation({:css, selector}, aria, scopes) do
+    query_scopes(scopes, aria, selector)
   end
 
-  def structurally_visible?(%Aria{} = aria, element), do: Aria.visible?(aria, Aria.node_for(aria, element))
-
-  defp apply_operation({:css, selector}, scopes) do
-    query_scopes(scopes, selector)
-  end
-
-  defp apply_operation({:attribute, attribute_name, text, options}, scopes) do
+  defp apply_operation({:attribute, attribute_name, text, options}, aria, scopes) do
     exact? = Keyword.get(options, :exact, false)
 
     scopes
-    |> query_scopes("[#{attribute_name}]")
-    |> Enum.filter(fn element ->
+    |> query_scopes(aria, "[#{attribute_name}]")
+    |> Enum.filter(fn {_node, element} ->
       element
       |> element_attribute(attribute_name)
       |> attribute_matches?(text, exact?)
@@ -96,18 +84,20 @@ defmodule Fluffy.Driver.Phoenix.Locator do
 
   # Playwright's test id engine: any of the comma-separated names of the resolved
   # `test_id_attribute`, Playwright Test's (`Fluffy.Options.config!/1`), as the Playwright driver's.
-  defp apply_operation({:test_id, test_id}, scopes) do
+  defp apply_operation({:test_id, test_id}, aria, scopes) do
     names = test_id_attribute_names()
 
     scopes
-    |> query_scopes(Enum.map_join(names, ",", &"[#{escape_identifier(&1)}]"))
-    |> Enum.filter(fn element -> Enum.any?(names, &attribute_matches?(element_attribute(element, &1), test_id, true)) end)
+    |> query_scopes(aria, Enum.map_join(names, ",", &"[#{escape_identifier(&1)}]"))
+    |> Enum.filter(fn {_node, element} ->
+      Enum.any?(names, &attribute_matches?(element_attribute(element, &1), test_id, true))
+    end)
   end
 
-  defp apply_operation({:nth, index}, scopes) do
+  defp apply_operation({:nth, index}, _aria, scopes) do
     case Enum.at(scopes, index) do
       nil -> []
-      element -> [element]
+      match -> [match]
     end
   end
 
@@ -118,11 +108,11 @@ defmodule Fluffy.Driver.Phoenix.Locator do
         option -> option
       end)
 
-    Enum.filter(candidates, fn candidate ->
+    Enum.filter(candidates, fn {node, _element} = candidate ->
       Enum.all?(options, fn
-        {:has_text, text} -> contains_text?(text(aria, candidate), text)
-        {:has_not_text, text} -> not contains_text?(text(aria, candidate), text)
-        {:visible, visible?} -> structurally_visible?(aria, candidate) == visible?
+        {:has_text, text} -> contains_text?(Semantics.text(node), text)
+        {:has_not_text, text} -> not contains_text?(Semantics.text(node), text)
+        {:visible, visible?} -> Aria.visible?(aria, node) == visible?
         {:has, %Locator{} = child} -> resolve(aria, candidate, child, checked) != []
         {:has_not, %Locator{} = child} -> resolve(aria, candidate, child, checked) == []
       end)
@@ -147,7 +137,6 @@ defmodule Fluffy.Driver.Phoenix.Locator do
         accessible_text_matches?(fn -> Aria.name(aria, node, include_hidden?) end, expected_name, exact?) and
         accessible_text_matches?(fn -> Aria.description(aria, node, include_hidden?) end, expected_description, exact?)
     end)
-    |> Enum.map(fn {_node, element} -> element end)
   end
 
   # Playwright's role engine rejects a state option for a role without that state, as it
@@ -184,15 +173,14 @@ defmodule Fluffy.Driver.Phoenix.Locator do
   defp text_matches(scopes, aria, text, exact?) do
     scopes
     |> Enum.flat_map(&self_and_scoped_nodes(aria, &1))
-    |> Enum.uniq_by(fn {node, _element} -> node.id end)
-    |> Enum.sort_by(fn {node, _element} -> node.id end)
+    |> in_document_order()
     |> matching_text_elements(Internal.compile(text), exact?)
   end
 
   # Only a matching direct child suppresses the parent. An anchored regex can
   # match a grandchild without matching the child around it.
   defp matching_text_elements(nodes, %Regex{} = text, _exact?) do
-    for {node, element} <- nodes, regex_text_matches?(node, text), do: element
+    Enum.filter(nodes, fn {node, _element} -> regex_text_matches?(node, text) end)
   end
 
   # With strings, keep the deepest matches. Ids are preorder, so a match's
@@ -203,15 +191,15 @@ defmodule Fluffy.Driver.Phoenix.Locator do
     |> Enum.chunk_every(2, 1)
     |> Enum.flat_map(fn
       [{%{last_id: last_id}, _element}, {%{id: next_id}, _next}] when next_id <= last_id -> []
-      [{_node, element} | _next] -> [element]
+      [match | _next] -> [match]
     end)
   end
 
-  defp regex_text_matches?(%{path: [{"html", _}, {"head", _} | _]}, _expected), do: false
+  defp regex_text_matches?(%{selector_path: [{"html", _}, {"head", _} | _]}, _expected), do: false
 
   # Playwright excludes document.head from text matching. It contributes empty
   # text to the root and can suppress the root if the regex matches empty text.
-  defp regex_text_matches?(%{path: [{"html", _}], children: children} = node, expected) do
+  defp regex_text_matches?(%{selector_path: [{"html", _}], children: children} = node, expected) do
     children =
       Enum.map(children, fn
         {"head", attributes, _children} -> {"head", attributes, []}
@@ -231,8 +219,8 @@ defmodule Fluffy.Driver.Phoenix.Locator do
 
   defp child_text_matches?(_text_or_comment, _expected), do: false
 
-  defp self_and_scoped_nodes(%Aria{index: %{document: document}} = aria, document), do: Aria.scoped_nodes(aria, document)
-  defp self_and_scoped_nodes(aria, scope), do: [{Aria.node_for(aria, scope), scope} | Aria.scoped_nodes(aria, scope)]
+  defp self_and_scoped_nodes(aria, {nil, _document} = root), do: Aria.scoped_nodes(aria, root)
+  defp self_and_scoped_nodes(aria, scope), do: [scope | Aria.scoped_nodes(aria, scope)]
 
   # Playwright's label engine: the elements in scope with a matching label, by
   # getElementLabels. A label or reference may be anywhere in the document.
@@ -245,15 +233,13 @@ defmodule Fluffy.Driver.Phoenix.Locator do
     |> Enum.filter(fn {node, _element} ->
       aria |> Aria.element_labels(node) |> Enum.any?(&text_matches?(&1, text, exact?))
     end)
-    |> Enum.map(fn {_node, element} -> element end)
   end
 
   @doc false
   def scoped_nodes(scopes, aria) do
     scopes
     |> Enum.flat_map(&Aria.scoped_nodes(aria, &1))
-    |> Enum.uniq_by(fn {node, _element} -> node.id end)
-    |> Enum.sort_by(fn {node, _element} -> node.id end)
+    |> in_document_order()
   end
 
   # The accessible name or description, computed only when expected.
@@ -265,16 +251,19 @@ defmodule Fluffy.Driver.Phoenix.Locator do
 
   defp accessible_text_matches?(text, expected, exact?), do: text_matches?(text.(), expected, exact?)
 
-  defp query_scopes(scopes, selector) do
+  # As in Playwright's chains, a query finds a scope's descendants only, except that its
+  # text engine also matches the scope itself.
+  defp query_scopes(scopes, aria, selector) do
     scopes
-    |> Enum.flat_map(fn scope -> scope |> LazyHTML.query(selector) |> Enum.to_list() end)
-    |> Enum.uniq()
+    |> Enum.flat_map(fn {scope_node, scope} ->
+      matches = DocumentIndex.with_entries(aria.index, LazyHTML.query(scope, selector))
+      if scope_node, do: Enum.reject(matches, &(id(&1) == scope_node.id)), else: matches
+    end)
+    |> Enum.uniq_by(&id/1)
   end
 
   defp node_text_matches?(%{tag: tag}, _expected, _exact?) when tag in ~w(script style noscript), do: false
   defp node_text_matches?(node, expected, exact?), do: text_matches?(Semantics.text(node), expected, exact?)
-
-  defp text(aria, element), do: Semantics.text(Aria.node_for(aria, element))
 
   defp test_id_attribute_names,
     do: :test_id_attribute |> Fluffy.Options.config!() |> LocatorUtils.split_test_id_attribute_names()
