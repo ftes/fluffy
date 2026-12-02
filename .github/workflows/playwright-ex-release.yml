@@ -35,7 +35,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ftes/ci/trusted-publication@d9754ad0327bb688b89b82efa8d6d739a8103d10 # v1.0.28
+      - uses: ftes/ci/trusted-publication@07b1a482d7b8fb1a8985a017112be74e7388bf05 # v1.0.29
       - name: Check maintainer, release and branch
         id: select
         env:
@@ -77,7 +77,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B .github/opencode/playwright_release.py authorize
-      - uses: ftes/ci/opencode-install@d9754ad0327bb688b89b82efa8d6d739a8103d10 # v1.0.28
+      - uses: ftes/ci/opencode-install@07b1a482d7b8fb1a8985a017112be74e7388bf05 # v1.0.29
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.context }}
@@ -126,7 +126,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Elixir and Erlang
-        uses: ftes/ci/setup@d9754ad0327bb688b89b82efa8d6d739a8103d10 # v1.0.28
+        uses: ftes/ci/setup@07b1a482d7b8fb1a8985a017112be74e7388bf05 # v1.0.29
         with:
           cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -163,7 +163,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: ftes/ci/trusted-publication@d9754ad0327bb688b89b82efa8d6d739a8103d10 # v1.0.28
+      - uses: ftes/ci/trusted-publication@07b1a482d7b8fb1a8985a017112be74e7388bf05 # v1.0.29
       - name: Publish the verified files as a draft PR
         env:
           GH_TOKEN: ${{ github.token }}
