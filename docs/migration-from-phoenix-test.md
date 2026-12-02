@@ -45,6 +45,7 @@ need `import Fluffy.Locator.Roles`):
 | `click_link("Potions")` | `click(link("Potions"))` |
 | `refute_has("#notice")` | `refute_has(by_css("#notice"))` |
 | `assert_has("#notice", count: 0)` | `assert(count(by_css("#notice") \|> filter(visible: true), 0))` |
+| `assert_has("#house", selected: "Ravenclaw")` | `assert(text(by_role(by_css("#house"), :option, selected: true), "Ravenclaw"))`, or [name the check](actions.md#selects-and-options) |
 | `assert_path("/potions")` | `assert(page_path("/potions"))` |
 | `assert_path("/potions", query_params: params)` | `assert(page_path("/potions", params: params))` for a flat parameter subset |
 | `assert_has("title", text: "Potions", exact: true)` | `assert(page_title("Potions"))` |

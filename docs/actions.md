@@ -46,6 +46,20 @@ option's text. For a multiple select, pass the complete list of choices and asse
 `values` instead of `value`. A bare string matches either value or label; see
 `Fluffy.select_option/4` for explicit value, label, and index requests.
 
+**Recurring checks:** give them a name in your test case template. A function that
+returns an assertion works with `assert`, `refute` and their options:
+
+```elixir
+def selected(select, label), do: select |> by_role(:option, selected: true) |> text(label)
+def offered(select, label), do: select |> by_role(:option, label, exact: true) |> attached()
+```
+
+```elixir
+session
+|> assert(selected(house, "Ravenclaw"))
+|> refute(offered(house, "Beauxbatons"))
+```
+
 A `<datalist>` and its options are never rendered: fill its input with an option's value,
 and find the options with `count/2` or `by_role(:option, include_hidden: true)`, whose
 `selected:` follows their `selected` attribute.
