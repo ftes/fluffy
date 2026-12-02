@@ -179,15 +179,14 @@ defmodule Fluffy.Driver.Phoenix.HTML.Aria do
   end
 
   # The node and element of everything a locator's scope can match, in document
-  # order. A scope is never one of its own matches.
-  def scoped_nodes(%__MODULE__{} = aria, scope) do
+  # order. A scope is such a pair too, with a nil node for the document, and is never one
+  # of its own matches.
+  def scoped_nodes(%__MODULE__{} = aria, {node, scope}) do
     elements = scope |> LazyHTML.query(@entry_elements) |> Enum.to_list()
 
-    if scope == aria.index.document do
-      Enum.zip(all_nodes(aria), elements)
-    else
-      aria |> descendants(node_for(aria, scope)) |> Enum.zip(Enum.drop(elements, 1))
-    end
+    if node,
+      do: aria |> descendants(node) |> Enum.zip(Enum.drop(elements, 1)),
+      else: Enum.zip(all_nodes(aria), elements)
   end
 
   # What markup alone says about rendering, shared by role matching and visibility
@@ -208,8 +207,6 @@ defmodule Fluffy.Driver.Phoenix.HTML.Aria do
     not rendered?(aria, node) or
       closest(aria, node, &(String.downcase(text_attribute(&1, "aria-hidden")) == "true")) != nil
   end
-
-  def node_for(%__MODULE__{} = aria, %LazyHTML{} = element), do: fetch(aria, DocumentIndex.id!(aria.index, element))
 
   def role(%__MODULE__{} = aria, node) do
     explicit = explicit_role(node)

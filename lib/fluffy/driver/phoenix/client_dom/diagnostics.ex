@@ -66,10 +66,9 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Diagnostics do
 
       names =
         client_dom
-        |> ClientDOM.resolve(other)
+        |> ClientDOM.resolve_with_nodes(other)
         |> Enum.take(5)
-        |> Enum.map_join(", ", fn element ->
-          node = Aria.node_for(aria, element)
+        |> Enum.map_join(", ", fn {node, _element} ->
           inspect(Aria.name(aria, node, options[:include_hidden] || false), printable_limit: 180)
         end)
 
@@ -84,7 +83,7 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Diagnostics do
 
     nodes =
       client_dom
-      |> ClientDOM.resolve(scope)
+      |> ClientDOM.resolve_with_nodes(scope)
       |> PhoenixLocator.scoped_nodes(aria)
       |> Enum.map(&elem(&1, 0))
 

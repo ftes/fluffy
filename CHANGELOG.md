@@ -141,6 +141,7 @@ Changes since 0.8.0.
 - No unused-function warning when Fluffy is compiled without Ecto.
 - On LiveView, an error LiveViewTest's client raises, such as on a duplicate id, is the `Fluffy.LiveViewError`'s message, instead of the view's `{:shutdown, :closed}` exit.
 - A Phoenix session sends its `conn:`'s `accept` and `authorization` headers with every request, as `Phoenix.ConnTest.recycle/2` keeps them, not only with the first, so an app behind basic auth no longer rejects later requests.
+- On Phoenix, a `:checked` selector works on a page with a comment before `<html>` and when it matches a mixed-case SVG tag such as `foreignObject`, instead of raising `KeyError`.
 
 ## 0.8.0 — 2026-11-04
 

@@ -12,10 +12,7 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndexTest do
 
     index = DocumentIndex.new(document)
 
-    targets =
-      document
-      |> LazyHTML.query("span")
-      |> Enum.map(&DocumentIndex.target!(index, &1))
+    targets = targets(index, LazyHTML.query(document, "span"))
 
     assert Enum.map(targets, & &1.id) == [1, 2, 4]
 
@@ -35,11 +32,24 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndexTest do
       """)
 
     index = DocumentIndex.new(document)
-    [circle] = document |> LazyHTML.query("circle:nth-child(2)") |> Enum.to_list()
-    target = DocumentIndex.target!(index, circle)
+    [target] = targets(index, LazyHTML.query(document, "circle:nth-child(2)"))
 
     assert Enum.map(target.ancestors, & &1.tag) == ["div", "svg", "g"]
     assert target.selector =~ "circle:nth-of-type(2)"
+  end
+
+  test "maps elements whose tag names a CSS path escapes" do
+    document =
+      LazyHTML.from_fragment("""
+      <owl:post><owl-é></owl-é><x.y></x.y></owl:post>
+      <x:nth-child(3)><svg><foreignObject></foreignObject></svg></x:nth-child(3)>
+      """)
+
+    index = DocumentIndex.new(document)
+    targets = targets(index, LazyHTML.query(document, "*"))
+
+    assert Enum.map(targets, &{&1.id, &1.tag}) ==
+             Enum.with_index(~w[owl:post owl-é x.y x:nth-child(3) svg foreignObject], &{&2, &1})
   end
 
   test "maps every selector-visible template boundary without entering inert content" do
@@ -48,10 +58,7 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndexTest do
 
     index = DocumentIndex.new(document)
 
-    targets =
-      document
-      |> LazyHTML.query("*")
-      |> Enum.map(&DocumentIndex.target!(index, &1))
+    targets = targets(index, LazyHTML.query(document, "*"))
 
     assert Enum.map(targets, & &1.tag) == ["template", "span"]
     assert Enum.map(targets, & &1.id) == [0, 2]
@@ -89,5 +96,9 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndexTest do
 
     refute targets[{"id", "legend-button"}].disabled?
     assert targets[{"id", "disabled-button"}].disabled?
+  end
+
+  defp targets(index, elements) do
+    for {entry, element} <- DocumentIndex.with_entries(index, elements), do: DocumentIndex.target(index, entry, element)
   end
 end
