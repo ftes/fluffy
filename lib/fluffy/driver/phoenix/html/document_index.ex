@@ -88,6 +88,8 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
 
   # Pairs each element of a query's result with its entry. `LazyHTML.css_path/1` is a dirty
   # NIF, slow to call under concurrency, so pass the whole result rather than its elements.
+  # A document from `LazyHTML.from_tree/1` with `<html>` must start with it: otherwise its CSS
+  # paths leave `<html>` out, and positions would match the wrong entries.
   @spec with_entries(t(), LazyHTML.t()) :: [{entry(), LazyHTML.t()}]
   def with_entries(%__MODULE__{} = index, %LazyHTML{} = elements) do
     elements

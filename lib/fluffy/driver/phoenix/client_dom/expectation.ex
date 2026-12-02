@@ -3,6 +3,7 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
 
   alias Fluffy.Driver.Phoenix.ClientDOM
   alias Fluffy.Driver.Phoenix.HTML.Aria
+  alias Fluffy.Driver.Phoenix.HTML.DocumentIndex
   alias Fluffy.Driver.Phoenix.HTML.Semantics
   alias Fluffy.Expect
   # StringUtils is internal to Playwright, which is pinned.
@@ -179,7 +180,8 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
   defp with_node(client_dom, locator, expectation, fun) do
     with_element(client_dom, locator, expectation, fn target ->
       aria = Aria.for_document(client_dom.document)
-      fun.(aria, Map.fetch!(aria.index.nodes_by_id, target.id))
+      {:ok, node} = DocumentIndex.fetch_by_id(aria.index, target.id)
+      fun.(aria, node)
     end)
   end
 
