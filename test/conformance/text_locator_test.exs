@@ -6,6 +6,8 @@ defmodule Fluffy.Conformance.TextLocatorTest do
 
   cases = [
     {"normalizes whitespace", "<p>Save\n   changes</p>", "Save changes", [], 1},
+    {"normalizes the expected text", "<p>Lumos Maxima</p>", " LUMOS\n  maxima ", [], 1},
+    {"normalizes the exact expected text", "<p>Lumos Maxima</p>", " Lumos\n  Maxima ", [exact: true], 1},
     {"matches substrings case-insensitively by default", "<p>Welcome back to Hogwarts</p>", "back to hog", [], 1},
     {"matches exact normalized text", "<p>Lumos</p><p>Lumos Maxima</p>", "Lumos", [exact: true], 1},
     {"keeps exact matching case-sensitive", "<p>Lumos</p>", "lumos", [exact: true], 0},

@@ -104,7 +104,7 @@ defmodule Fluffy.Driver.Phoenix.Locator do
   defp filter_candidates(candidates, aria, options, checked) do
     options =
       Enum.map(options, fn
-        {key, text} when key in [:has_text, :has_not_text] -> {key, Internal.compile(text)}
+        {key, text} when key in [:has_text, :has_not_text] -> {key, expected_text(text, false)}
         option -> option
       end)
 
@@ -126,8 +126,8 @@ defmodule Fluffy.Driver.Phoenix.Locator do
     role = role |> to_string() |> String.downcase()
     include_hidden? = Keyword.get(options, :include_hidden, false)
     exact? = Keyword.get(options, :exact, false)
-    expected_name = options |> Keyword.get(:name) |> Internal.compile()
-    expected_description = options |> Keyword.get(:description) |> Internal.compile()
+    expected_name = options |> Keyword.get(:name) |> expected_text(exact?)
+    expected_description = options |> Keyword.get(:description) |> expected_text(exact?)
 
     scopes
     |> scoped_nodes(aria)
@@ -174,7 +174,7 @@ defmodule Fluffy.Driver.Phoenix.Locator do
     scopes
     |> Enum.flat_map(&self_and_scoped_nodes(aria, &1))
     |> in_document_order()
-    |> matching_text_elements(Internal.compile(text), exact?)
+    |> matching_text_elements(expected_text(text, exact?), exact?)
   end
 
   # Only a matching direct child suppresses the parent. An anchored regex can
@@ -226,7 +226,7 @@ defmodule Fluffy.Driver.Phoenix.Locator do
   # getElementLabels. A label or reference may be anywhere in the document.
   defp label_matches(scopes, aria, text, options) do
     exact? = Keyword.get(options, :exact, false)
-    text = Internal.compile(text)
+    text = expected_text(text, exact?)
 
     scopes
     |> scoped_nodes(aria)
@@ -286,20 +286,36 @@ defmodule Fluffy.Driver.Phoenix.Locator do
   # `filter/2`'s `has_text:` is a case-insensitive substring or a regex, as in Playwright.
   defp contains_text?(actual, expected), do: text_matches?(actual, expected, false)
 
+  # What `text_matches?/3` expects, prepared once per process like `Internal.compile/1`'s
+  # regular expressions, as a nested locator resolves again in each candidate.
+  @doc false
+  def expected_text(text, exact?) when is_binary(text) do
+    key = {__MODULE__, :expected_text, text, exact?}
+
+    with nil <- Process.get(key) do
+      expected = StringUtils.normalize_white_space(text)
+      expected = if exact?, do: expected, else: String.downcase(expected)
+      Process.put(key, expected)
+      expected
+    end
+  end
+
+  def expected_text(text, _exact?), do: Internal.compile(text)
+
+  # `expected` comes from `expected_text/2`, with the same `exact?`.
   @doc false
   def text_matches?(nil, _expected, _exact?), do: false
 
   # As upstream, a regular expression ignores `exact?` and sees the text as is.
   def text_matches?(actual, %Regex{} = expected, _exact?), do: Regex.match?(expected, actual)
 
-  def text_matches?(actual, expected, true),
-    do: StringUtils.normalize_white_space(actual) == StringUtils.normalize_white_space(expected)
+  def text_matches?(actual, expected, true), do: StringUtils.normalize_white_space(actual) == expected
 
   def text_matches?(actual, expected, false) do
     actual
     |> StringUtils.normalize_white_space()
     |> String.downcase()
-    |> String.contains?(expected |> StringUtils.normalize_white_space() |> String.downcase())
+    |> String.contains?(expected)
   end
 
   defp attribute_matches?(nil, _expected, _exact?), do: false

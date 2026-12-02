@@ -5,7 +5,6 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Diagnostics do
   alias Fluffy.Driver.Phoenix.HTML.Aria
   alias Fluffy.Driver.Phoenix.HTML.Semantics
   alias Fluffy.Driver.Phoenix.Locator, as: PhoenixLocator
-  alias Fluffy.Expect.Internal
   alias Fluffy.StrictnessError
   alias Playwright.Isomorphic.StringUtils
 
@@ -87,8 +86,8 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Diagnostics do
       |> PhoenixLocator.scoped_nodes(aria)
       |> Enum.map(&elem(&1, 0))
 
-    expected = Internal.compile(text)
     exact? = Keyword.get(options, :exact, false)
+    expected = PhoenixLocator.expected_text(text, exact?)
 
     orphan =
       Enum.find(nodes, fn node ->
