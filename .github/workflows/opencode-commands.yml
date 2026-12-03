@@ -110,7 +110,7 @@ jobs:
         continue-on-error: true
         run: mix fluffy.playwright_source
       - id: opencode-output
-        uses: ftes/ci/opencode-output@04bf963e65c48e7dee7c572bc50a7583451ed80e # ftes/ci#42
+        uses: ftes/ci/opencode-output@7568763eb9336a3ca2ea5f1bc4f93c85dbb79d0c # ftes/ci#42
       - name: Run command and publish
         env:
           PYTHONPATH: ${{ steps.opencode-output.outputs.python-path }}

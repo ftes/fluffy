@@ -79,7 +79,7 @@ jobs:
         run: python3 -B .github/opencode/playwright_release.py authorize
       - uses: ftes/ci/opencode-install@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
       - id: opencode-output
-        uses: ftes/ci/opencode-output@04bf963e65c48e7dee7c572bc50a7583451ed80e # ftes/ci#42
+        uses: ftes/ci/opencode-output@7568763eb9336a3ca2ea5f1bc4f93c85dbb79d0c # ftes/ci#42
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.context }}
