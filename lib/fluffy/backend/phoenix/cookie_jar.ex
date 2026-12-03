@@ -112,7 +112,7 @@ defmodule Fluffy.Backend.Phoenix.CookieJar do
     cookies =
       Map.reject(jar.cookies, fn {_key, cookie} ->
         Enum.all?(filters, fn {field, expected} ->
-          Fluffy.Assertion.Internal.matches?(expected, Map.fetch!(cookie, field))
+          Fluffy.Expect.Internal.matches?(expected, Map.fetch!(cookie, field))
         end)
       end)
 

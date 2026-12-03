@@ -29,8 +29,8 @@ becomes `page_opener`). In release-candidate suites, `to_contain_text` and
 `to_contain_class` become `contain_text` and `contain_class`, screenshot and ARIA
 snapshot constructors are `match_screenshot` and `match_aria_snapshot` (with a
 `page_` prefix for page snapshots), and `to_pass` becomes `pass`. `poll` keeps its
-name in `Fluffy.Assert`. Use `Fluffy.Assertion.t()` in a typespec that named
-`Fluffy.Expect.t()`. Option types live in `Fluffy.Assert`: use `Fluffy.Assert.option()`
+name in `Fluffy.Assert`. Constructors still return `Fluffy.Expect.t()`. Option types
+live in `Fluffy.Assert`: use `Fluffy.Assert.option()`
 for assertion options and the constructor's name for its option type, for example
 `Fluffy.Assert.checked_option()`. The text matcher type is `Fluffy.Assert.text_expectation()`.
 

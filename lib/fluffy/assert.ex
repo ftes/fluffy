@@ -20,7 +20,7 @@ defmodule Fluffy.Assert do
 
   Locator constructors take a locator. Page constructors target the active page.
   `pass/2` and `poll/3` retry a block or a value. All constructors return
-  `Fluffy.Assertion` values, not booleans.
+  `Fluffy.Expect` values, not booleans.
 
   Ordinary ExUnit assertions, including custom messages and pattern matching,
   retain ExUnit semantics, and are steps of the test as with `use Playwright.Test` alone
@@ -38,8 +38,8 @@ defmodule Fluffy.Assert do
 
   import Fluffy.Options, only: [is_text: 1]
 
-  alias Fluffy.Assertion
-  alias Fluffy.Assertion.Internal
+  alias Fluffy.Expect
+  alias Fluffy.Expect.Internal
   alias Fluffy.Locator
   alias Fluffy.Options
   alias Fluffy.Session
@@ -115,9 +115,9 @@ defmodule Fluffy.Assert do
   With `use Fluffy.Assert`, the imported `assert/2` is a macro that also records an assertion with
   a message as a step of the test, with its expression and line, as `use Playwright.Test` does.
   """
-  @spec assert(Session.t(), Assertion.t()) :: Session.t()
+  @spec assert(Session.t(), Expect.t()) :: Session.t()
   @spec assert(term(), String.t() | keyword()) :: true
-  def assert(session, %Assertion{} = expectation), do: assert(session, expectation, [])
+  def assert(session, %Expect{} = expectation), do: assert(session, expectation, [])
   def assert(expression, message), do: ExUnit.Assertions.assert(expression, message)
 
   @doc group: "Running expectations"
@@ -126,9 +126,9 @@ defmodule Fluffy.Assert do
 
   With `use Fluffy.Assert`, it records a step as `assert/2` does.
   """
-  @spec refute(Session.t(), Assertion.t()) :: Session.t()
+  @spec refute(Session.t(), Expect.t()) :: Session.t()
   @spec refute(term(), String.t() | keyword()) :: false
-  def refute(session, %Assertion{} = expectation), do: refute(session, expectation, [])
+  def refute(session, %Expect{} = expectation), do: refute(session, expectation, [])
   def refute(expression, message), do: ExUnit.Assertions.refute(expression, message)
 
   @doc group: "Running expectations"
@@ -137,8 +137,8 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema())}
   """
-  @spec assert(Session.t(), Assertion.t(), [option()]) :: Session.t()
-  def assert(session, %Assertion{} = expectation, options), do: run(session, expectation, options)
+  @spec assert(Session.t(), Expect.t(), [option()]) :: Session.t()
+  def assert(session, %Expect{} = expectation, options), do: run(session, expectation, options)
 
   @doc group: "Running expectations"
   @doc """
@@ -146,8 +146,8 @@ defmodule Fluffy.Assert do
 
   To refute a polled value, refute inside the assertion callback of `poll/3`.
   """
-  @spec refute(Session.t(), Assertion.t(), [option()]) :: Session.t()
-  def refute(session, %Assertion{} = expectation, options), do: run(session, negate!(expectation), options)
+  @spec refute(Session.t(), Expect.t(), [option()]) :: Session.t()
+  def refute(session, %Expect{} = expectation, options), do: run(session, negate!(expectation), options)
 
   @doc group: "Running expectations"
   @doc """
@@ -177,7 +177,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_count))}
   """
-  @spec count(Locator.t(), non_neg_integer(), [count_option()]) :: Assertion.t()
+  @spec count(Locator.t(), non_neg_integer(), [count_option()]) :: Expect.t()
   def count(%Locator{} = locator, expected, options \\ []) when is_integer(expected) and expected >= 0 do
     native_expectation(:to_have_count, {:locator, locator}, :count, expected, options)
   end
@@ -190,7 +190,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_visible))}
   """
-  @spec visible(Locator.t(), [visible_option()]) :: Assertion.t()
+  @spec visible(Locator.t(), [visible_option()]) :: Expect.t()
   def visible(%Locator{} = locator, options \\ []) do
     state_expectation(:to_be_visible, locator, :visible, options)
   end
@@ -203,7 +203,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_disabled))}
   """
-  @spec disabled(Locator.t(), [disabled_option()]) :: Assertion.t()
+  @spec disabled(Locator.t(), [disabled_option()]) :: Expect.t()
   def disabled(%Locator{} = locator, options \\ []) do
     native_expectation(:to_be_disabled, {:locator, locator}, :disabled, true, options)
   end
@@ -216,7 +216,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_editable))}
   """
-  @spec editable(Locator.t(), [editable_option()]) :: Assertion.t()
+  @spec editable(Locator.t(), [editable_option()]) :: Expect.t()
   def editable(%Locator{} = locator, options \\ []) do
     state_expectation(:to_be_editable, locator, :editable, options)
   end
@@ -229,7 +229,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_enabled))}
   """
-  @spec enabled(Locator.t(), [enabled_option()]) :: Assertion.t()
+  @spec enabled(Locator.t(), [enabled_option()]) :: Expect.t()
   def enabled(%Locator{} = locator, options \\ []) do
     state_expectation(:to_be_enabled, locator, :enabled, options)
   end
@@ -243,7 +243,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_focused))}
   """
-  @spec focused(Locator.t(), [focused_option()]) :: Assertion.t()
+  @spec focused(Locator.t(), [focused_option()]) :: Expect.t()
   def focused(%Locator{} = locator, options \\ []) do
     native_expectation(:to_be_focused, {:locator, locator}, :focused, true, options)
   end
@@ -257,7 +257,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_in_viewport))}
   """
-  @spec in_viewport(Locator.t(), [in_viewport_option()]) :: Assertion.t()
+  @spec in_viewport(Locator.t(), [in_viewport_option()]) :: Expect.t()
   def in_viewport(%Locator{} = locator, options \\ []) do
     {timeout, matching} = Options.split_expectation!(:to_be_in_viewport, options)
     Internal.new({:locator, locator}, :in_viewport, matching, timeout)
@@ -273,7 +273,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_css))}
   """
-  @spec css(Locator.t(), String.t(), text_expectation(), [css_option()]) :: Assertion.t()
+  @spec css(Locator.t(), String.t(), text_expectation(), [css_option()]) :: Expect.t()
   def css(%Locator{} = locator, name, value, options \\ []) when is_binary(name) and is_text(value) do
     {timeout, matching} = Options.split_expectation!(:to_have_css, options)
     Internal.new({:locator, locator}, :css, {name, text_values!(:css, value), matching}, timeout)
@@ -289,7 +289,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_js_property))}
   """
-  @spec js_property(Locator.t(), String.t(), term(), [js_property_option()]) :: Assertion.t()
+  @spec js_property(Locator.t(), String.t(), term(), [js_property_option()]) :: Expect.t()
   def js_property(%Locator{} = locator, name, value, options \\ []) when is_binary(name) do
     native_expectation(:to_have_js_property, {:locator, locator}, :js_property, {name, value}, options)
   end
@@ -318,7 +318,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.action_schema(:to_have_screenshot))}
   """
-  @spec match_screenshot(Locator.t(), [match_screenshot_option()]) :: Assertion.t()
+  @spec match_screenshot(Locator.t(), [match_screenshot_option()]) :: Expect.t()
   def match_screenshot(%Locator{} = locator, options \\ []), do: screenshot_expectation({:locator, locator}, options)
 
   defp screenshot_expectation(target, options) do
@@ -335,7 +335,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_role))}
   """
-  @spec role(Locator.t(), atom(), [role_option()]) :: Assertion.t()
+  @spec role(Locator.t(), atom(), [role_option()]) :: Expect.t()
   def role(%Locator{} = locator, role, options \\ []) when is_atom(role) do
     native_expectation(:to_have_role, {:locator, locator}, :role, role, options)
   end
@@ -349,7 +349,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_accessible_name))}
   """
-  @spec accessible_name(Locator.t(), text_expectation(), [accessible_name_option()]) :: Assertion.t()
+  @spec accessible_name(Locator.t(), text_expectation(), [accessible_name_option()]) :: Expect.t()
   def accessible_name(%Locator{} = locator, expected, options \\ []) when is_text(expected) do
     text_expectation(:to_have_accessible_name, locator, :accessible_name, expected, options)
   end
@@ -363,7 +363,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_accessible_description))}
   """
-  @spec accessible_description(Locator.t(), text_expectation(), [accessible_description_option()]) :: Assertion.t()
+  @spec accessible_description(Locator.t(), text_expectation(), [accessible_description_option()]) :: Expect.t()
   def accessible_description(%Locator{} = locator, expected, options \\ []) when is_text(expected) do
     text_expectation(:to_have_accessible_description, locator, :accessible_description, expected, options)
   end
@@ -379,7 +379,7 @@ defmodule Fluffy.Assert do
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_accessible_error_message))}
   """
   @spec accessible_error_message(Locator.t(), text_expectation(), [accessible_error_message_option()]) ::
-          Assertion.t()
+          Expect.t()
   def accessible_error_message(%Locator{} = locator, expected, options \\ []) when is_text(expected) do
     text_expectation(:to_have_accessible_error_message, locator, :accessible_error_message, expected, options)
   end
@@ -406,7 +406,7 @@ defmodule Fluffy.Assert do
   """
   @spec match_aria_snapshot(Locator.t(), String.t() | [match_aria_snapshot_option()], [
           match_aria_snapshot_option()
-        ]) :: Assertion.t()
+        ]) :: Expect.t()
   def match_aria_snapshot(%Locator{} = locator, expected_or_options, options \\ [])
       when is_binary(expected_or_options) or is_list(expected_or_options) do
     aria_snapshot_expectation({:locator, locator}, expected_or_options, options)
@@ -434,7 +434,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_checked))}
   """
-  @spec checked(Locator.t(), [checked_option()]) :: Assertion.t()
+  @spec checked(Locator.t(), [checked_option()]) :: Expect.t()
   def checked(%Locator{} = locator, options \\ []) do
     {timeout, state} = Options.split_expectation!(:to_be_checked, options)
     checked = Keyword.get(state, :checked, :unset)
@@ -463,7 +463,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_value))}
   """
-  @spec value(Locator.t(), text_expectation(), [value_option()]) :: Assertion.t()
+  @spec value(Locator.t(), text_expectation(), [value_option()]) :: Expect.t()
   def value(%Locator{} = locator, expected, options \\ []) when is_text(expected) do
     native_expectation(:to_have_value, {:locator, locator}, :value, Internal.reg_exp(expected), options)
   end
@@ -481,7 +481,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_values))}
   """
-  @spec values(Locator.t(), [text_expectation()], [values_option()]) :: Assertion.t()
+  @spec values(Locator.t(), [text_expectation()], [values_option()]) :: Expect.t()
   def values(%Locator{} = locator, expected, options \\ []) when is_list(expected) do
     native_expectation(:to_have_values, {:locator, locator}, :values, text_values!(:values, expected), options)
   end
@@ -506,7 +506,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_text))}
   """
-  @spec text(Locator.t(), text_expectation() | [text_expectation()], [text_option()]) :: Assertion.t()
+  @spec text(Locator.t(), text_expectation() | [text_expectation()], [text_option()]) :: Expect.t()
   def text(%Locator{} = locator, expected, options \\ []) when is_text(expected) or is_list(expected) do
     text_expectation(:to_have_text, locator, :text, expected, options)
   end
@@ -523,7 +523,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_contain_text))}
   """
-  @spec contain_text(Locator.t(), text_expectation() | [text_expectation()], [contain_text_option()]) :: Assertion.t()
+  @spec contain_text(Locator.t(), text_expectation() | [text_expectation()], [contain_text_option()]) :: Expect.t()
   def contain_text(%Locator{} = locator, expected, options \\ []) when is_text(expected) or is_list(expected) do
     text_expectation(:to_contain_text, locator, :contain_text, expected, options)
   end
@@ -540,9 +540,9 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_attribute))}
   """
-  @spec attribute(Locator.t(), String.t()) :: Assertion.t()
-  @spec attribute(Locator.t(), String.t(), text_expectation() | nil | [attribute_option()]) :: Assertion.t()
-  @spec attribute(Locator.t(), String.t(), text_expectation() | nil, [attribute_option()]) :: Assertion.t()
+  @spec attribute(Locator.t(), String.t()) :: Expect.t()
+  @spec attribute(Locator.t(), String.t(), text_expectation() | nil | [attribute_option()]) :: Expect.t()
+  @spec attribute(Locator.t(), String.t(), text_expectation() | nil, [attribute_option()]) :: Expect.t()
   def attribute(locator, name, value \\ nil, options \\ [])
 
   def attribute(%Locator{} = locator, name, options, []) when is_binary(name) and is_list(options),
@@ -566,7 +566,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_class))}
   """
-  @spec class(Locator.t(), text_expectation() | [text_expectation()], [class_option()]) :: Assertion.t()
+  @spec class(Locator.t(), text_expectation() | [text_expectation()], [class_option()]) :: Expect.t()
   def class(%Locator{} = locator, expected, options \\ []) when is_text(expected) or is_list(expected) do
     native_expectation(:to_have_class, {:locator, locator}, :class, text_values!(:class, expected), options)
   end
@@ -584,7 +584,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_contain_class))}
   """
-  @spec contain_class(Locator.t(), String.t() | [String.t()], [contain_class_option()]) :: Assertion.t()
+  @spec contain_class(Locator.t(), String.t() | [String.t()], [contain_class_option()]) :: Expect.t()
   def contain_class(%Locator{} = locator, expected, options \\ []) when is_binary(expected) or is_list(expected) do
     if is_list(expected) and not Enum.all?(expected, &is_binary/1) do
       raise ArgumentError,
@@ -603,7 +603,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_have_id))}
   """
-  @spec id(Locator.t(), text_expectation(), [id_option()]) :: Assertion.t()
+  @spec id(Locator.t(), text_expectation(), [id_option()]) :: Expect.t()
   def id(%Locator{} = locator, expected, options \\ []) when is_text(expected) do
     native_expectation(:to_have_id, {:locator, locator}, :id, text_values!(:id, expected), options)
   end
@@ -618,7 +618,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_attached))}
   """
-  @spec attached(Locator.t(), [attached_option()]) :: Assertion.t()
+  @spec attached(Locator.t(), [attached_option()]) :: Expect.t()
   def attached(%Locator{} = locator, options \\ []) do
     state_expectation(:to_be_attached, locator, :attached, options)
   end
@@ -635,7 +635,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_hidden))}
   """
-  @spec hidden(Locator.t(), [hidden_option()]) :: Assertion.t()
+  @spec hidden(Locator.t(), [hidden_option()]) :: Expect.t()
   def hidden(%Locator{} = locator, options \\ []) do
     native_expectation(:to_be_hidden, {:locator, locator}, :hidden, true, options)
   end
@@ -651,7 +651,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_be_empty))}
   """
-  @spec empty(Locator.t(), [empty_option()]) :: Assertion.t()
+  @spec empty(Locator.t(), [empty_option()]) :: Expect.t()
   def empty(%Locator{} = locator, options \\ []) do
     native_expectation(:to_be_empty, {:locator, locator}, :empty, true, options)
   end
@@ -695,8 +695,8 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:page_to_have_title))}
   """
-  @spec page_title(Fluffy.Page.title_expectation()) :: Assertion.t()
-  @spec page_title(Fluffy.Page.title_expectation(), [page_title_option()]) :: Assertion.t()
+  @spec page_title(Fluffy.Page.title_expectation()) :: Expect.t()
+  @spec page_title(Fluffy.Page.title_expectation(), [page_title_option()]) :: Expect.t()
   def page_title(expected, options \\ []) when is_text(expected) and is_list(options) do
     native_expectation(:page_to_have_title, :page, :title, text_values!(:page_title, expected), options)
   end
@@ -716,8 +716,8 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:page_to_have_url))}
   """
-  @spec page_url(Fluffy.Page.url_expectation()) :: Assertion.t()
-  @spec page_url(Fluffy.Page.url_expectation(), [page_url_option()]) :: Assertion.t()
+  @spec page_url(Fluffy.Page.url_expectation()) :: Expect.t()
+  @spec page_url(Fluffy.Page.url_expectation(), [page_url_option()]) :: Expect.t()
   def page_url(expected, options \\ [])
 
   def page_url(expected, options) when (is_text(expected) or is_function(expected, 1)) and is_list(options) do
@@ -746,7 +746,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.page_path_schema())}
   """
-  @spec page_path(String.t(), [page_path_option()]) :: Assertion.t()
+  @spec page_path(String.t(), [page_path_option()]) :: Expect.t()
   def page_path(expected, options \\ []) when is_binary(expected) and is_list(options) do
     {params, options} = options |> NimbleOptions.validate!(Options.page_path_schema()) |> Keyword.pop(:params)
     description = "active page to have path #{inspect(expected)}"
@@ -771,7 +771,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.action_schema(:to_have_screenshot))}
   """
-  @spec page_match_screenshot([match_screenshot_option()]) :: Assertion.t()
+  @spec page_match_screenshot([match_screenshot_option()]) :: Expect.t()
   def page_match_screenshot(options \\ []) when is_list(options), do: screenshot_expectation(:page, options)
 
   @doc group: "Page assertions"
@@ -786,7 +786,7 @@ defmodule Fluffy.Assert do
   """
   @spec page_match_aria_snapshot(String.t() | [match_aria_snapshot_option()], [
           match_aria_snapshot_option()
-        ]) :: Assertion.t()
+        ]) :: Expect.t()
   def page_match_aria_snapshot(expected_or_options, options \\ [])
       when (is_binary(expected_or_options) or is_list(expected_or_options)) and is_list(options) do
     aria_snapshot_expectation(:page, expected_or_options, options)
@@ -794,7 +794,7 @@ defmodule Fluffy.Assert do
 
   @doc group: "Page assertions"
   @doc "Expects the active page to have the given opener handle, or no opener with `nil`."
-  @spec page_opener(Fluffy.Page.t() | nil, [option()]) :: Assertion.t()
+  @spec page_opener(Fluffy.Page.t() | nil, [option()]) :: Expect.t()
   def page_opener(expected, options \\ [])
       when (is_struct(expected, Fluffy.Page) or is_nil(expected)) and is_list(options) do
     Internal.new(:page, :opener, expected, options)
@@ -817,7 +817,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:to_pass))}
   """
-  @spec pass((Session.t() -> term()), [pass_option()]) :: Assertion.t()
+  @spec pass((Session.t() -> term()), [pass_option()]) :: Expect.t()
   def pass(fun, options \\ []) when is_function(fun, 1) and is_list(options) do
     {timeout, native} = Options.split_expectation!(:to_pass, options)
     Internal.new(:page, :pass, {fun, native}, timeout)
@@ -835,7 +835,7 @@ defmodule Fluffy.Assert do
 
   #{NimbleOptions.docs(Options.expectation_schema(:poll))}
   """
-  @spec poll((Session.t() -> term()), (term() -> term()), [poll_option()]) :: Assertion.t()
+  @spec poll((Session.t() -> term()), (term() -> term()), [poll_option()]) :: Expect.t()
   def poll(fun, assertion, options \\ []) when is_function(fun, 1) and is_function(assertion, 1) and is_list(options) do
     {timeout, native} = Options.split_expectation!(:poll, options)
     Internal.new(:page, :poll, {fun, assertion, native}, timeout)
@@ -872,7 +872,7 @@ defmodule Fluffy.Assert do
   def assert_event(session, event, action, assertion, options) when is_function(assertion, 1) and is_list(options),
     do: Fluffy.Event.expect(session, event, action, assertion, options)
 
-  defp run(%Session{} = session, %Assertion{} = expectation, options) do
+  defp run(%Session{} = session, %Expect{} = expectation, options) do
     expectation = Internal.merge_options(expectation, options)
 
     case expectation.target do
@@ -884,16 +884,16 @@ defmodule Fluffy.Assert do
     end
   end
 
-  defp negate!(%Assertion{kind: :poll}) do
+  defp negate!(%Expect{kind: :poll}) do
     raise ArgumentError,
           "Fluffy.Assert.refute/3: poll/3 can't be negated, as it polls until the assertion passes; " <>
             "refute in the assertion instead"
   end
 
-  defp negate!(%Assertion{} = expectation), do: Internal.negate(expectation)
+  defp negate!(%Expect{} = expectation), do: Internal.negate(expectation)
 
   # Playwright's retry loop runs here, around Fluffy calls: no driver evaluates it.
-  defp expect_active_page(%Session{} = session, %Assertion{kind: :pass, expected: {fun, native}} = expectation) do
+  defp expect_active_page(%Session{} = session, %Expect{kind: :pass, expected: {fun, native}} = expectation) do
     call = if expectation.negated?, do: &Playwright.Expect.not_to_pass!/2, else: &Playwright.Expect.to_pass!/2
 
     case retry!(expectation, call, [fn -> fun.(session) end], native) do
@@ -902,23 +902,23 @@ defmodule Fluffy.Assert do
     end
   end
 
-  defp expect_active_page(%Session{} = session, %Assertion{kind: :poll, expected: {fun, assertion, native}} = expectation) do
+  defp expect_active_page(%Session{} = session, %Expect{kind: :poll, expected: {fun, assertion, native}} = expectation) do
     retry!(expectation, &Playwright.Expect.poll!/3, [fn -> fun.(session) end, assertion], native)
     session
   end
 
-  defp expect_active_page(%Session{} = session, %Assertion{kind: kind} = expectation)
+  defp expect_active_page(%Session{} = session, %Expect{kind: kind} = expectation)
        when kind in [:url, :title, :screenshot, :aria_snapshot] do
     Fluffy.Backend.driver(session, :expect, [expectation])
   end
 
-  defp expect_active_page(%Session{} = session, %Assertion{kind: :opener} = expectation) do
+  defp expect_active_page(%Session{} = session, %Expect{kind: :opener} = expectation) do
     actual = session |> Session.handle() |> Fluffy.Page.opener()
     Internal.assert!(expectation, actual == expectation.expected, actual)
     session
   end
 
-  defp expect_active_page(_session, %Assertion{} = expectation) do
+  defp expect_active_page(_session, %Expect{} = expectation) do
     raise ArgumentError, "Fluffy.Assert.assert/3: unsupported active page expectation: #{Internal.describe(expectation)}"
   end
 
@@ -926,7 +926,7 @@ defmodule Fluffy.Assert do
   # default. Its failure raises as every Fluffy expectation's does, with Playwright's message.
   # `:once` makes one attempt here: Playwright's loop checks its deadline before the first
   # attempt, so a 1ms timeout can make none.
-  defp retry!(%Assertion{} = expectation, call, arguments, native) do
+  defp retry!(%Expect{} = expectation, call, arguments, native) do
     case Keyword.fetch(expectation.options, :timeout) do
       {:ok, :once} -> attempt!(expectation, arguments, native[:message])
       {:ok, timeout} -> apply(call, arguments ++ [Keyword.put(native, :timeout, Fluffy.Deadline.playwright(timeout))])
@@ -937,7 +937,7 @@ defmodule Fluffy.Assert do
   end
 
   # As in `Playwright.Expect.poll!/3`, `fun` raising isn't the assertion failing.
-  defp attempt!(%Assertion{negated?: true} = expectation, [block], _message) do
+  defp attempt!(%Expect{negated?: true} = expectation, [block], _message) do
     block.()
   catch
     _kind, _reason -> :ok

@@ -128,7 +128,7 @@ defmodule Fluffy.MixProject do
           Fluffy.Playwright.Mouse
         ],
         "Sessions and results": [
-          Fluffy.Assertion,
+          Fluffy.Expect,
           Fluffy.Session,
           Fluffy.Download,
           Fluffy.FileChooser,

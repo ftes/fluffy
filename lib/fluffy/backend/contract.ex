@@ -31,7 +31,7 @@ defmodule Fluffy.Backend.Contract do
   @optional_callbacks navigate: 2
 
   # Metadata and document identity belong to the backend that owns the page.
-  @callback page_snapshot(term(), Page.State.t()) :: Page.State.t()
+  @callback page_url(Page.State.t()) :: String.t() | nil
   @callback commit_page(Page.State.t(), atom(), term(), String.t() | nil, keyword()) :: Page.State.t()
 
   # Normalize backend page identities and events before they enter the runtime.

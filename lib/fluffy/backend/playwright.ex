@@ -87,7 +87,7 @@ defmodule Fluffy.Backend.Playwright do
   end
 
   @impl true
-  def page_snapshot(_context, page), do: %{page | url: BrowserPage.url(page.state.page)}
+  def page_url(page), do: BrowserPage.url(page.state.page)
 
   @impl true
   def commit_page(page, driver, state, _url, _options), do: %{page | driver: driver, state: state}
@@ -188,7 +188,7 @@ defmodule Fluffy.Backend.Playwright do
   def history(session, direction, options) do
     state = Session.page_state(session)
     timeout = Document.bookkeeping_timeout(Timeouts.navigation(session))
-    previous_url = Session.current_page(session).url
+    previous_url = BrowserPage.url(state.page)
     native = navigation_options(session, direction, options)
 
     response = navigate!(direction, [state.page, native])

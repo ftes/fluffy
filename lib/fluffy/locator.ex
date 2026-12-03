@@ -36,7 +36,7 @@ defmodule Fluffy.Locator do
   """
   @moduledoc groups: ["Constructors", "Refinement", "Frames"]
 
-  import Fluffy.Assertion.Internal, only: [reg_exp: 1]
+  import Fluffy.Expect.Internal, only: [reg_exp: 1]
   import Fluffy.Options, only: [is_text: 1]
 
   alias Fluffy.FrameLocator

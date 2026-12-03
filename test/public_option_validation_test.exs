@@ -3,8 +3,8 @@ defmodule Fluffy.PublicOptionValidationTest do
   use Playwright.Test
 
   alias Fluffy.Assert
-  alias Fluffy.Assertion
   alias Fluffy.Event
+  alias Fluffy.Expect
   alias Fluffy.Locator
 
   setup do
@@ -85,8 +85,8 @@ defmodule Fluffy.PublicOptionValidationTest do
     assert %Event{type: :popup} = Event.popup()
     assert %Event{type: :close} = Event.close()
 
-    assert %Assertion{target: :page, kind: :url} = Assert.page_url("/houses")
-    assert %Assertion{target: :page, kind: :opener} = Assert.page_opener(nil)
+    assert %Expect{target: :page, kind: :url} = Assert.page_url("/houses")
+    assert %Expect{target: :page, kind: :opener} = Assert.page_opener(nil)
     refute function_exported?(Assert, :url, 1)
     refute function_exported?(Assert, :url, 2)
     refute function_exported?(Assert, :url, 3)

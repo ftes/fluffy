@@ -49,7 +49,7 @@ jobs:
             "Static and LiveView drivers and form state (lib/fluffy/driver/{static,live,phoenix}*)"
             "Playwright driver and backend (lib/fluffy/{driver,backend}/playwright*)"
             "HTML semantics, locators, and actionability (lib/fluffy/locator*, lib/fluffy/driver/phoenix/)"
-            "public API and options (lib/fluffy.ex, lib/fluffy/{page,assert,options}*)"
+            "public API and options (lib/fluffy.ex, lib/fluffy/{page,assert,expect,options}*)"
             "sessions, backends, and events (lib/fluffy/{session,backend,event}*)"
             "timeouts and test context (lib/fluffy/{timeouts,deadline,test_timeout,test_info}.ex)"
             "tests and support code (test/), without weakening what a test checks"

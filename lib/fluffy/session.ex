@@ -26,7 +26,7 @@ defmodule Fluffy.Session do
   @doc false
   def page_handle(session, page), do: Page.new(session.runtime, value!(SessionRuntime.resolve(session.runtime, page)))
   @doc false
-  def current_page(session), do: Page.snapshot(handle(session))
+  def current_page(session), do: Page.record(handle(session))
   @doc false
   def current_driver(session), do: Page.record(handle(session)).driver
   @doc false

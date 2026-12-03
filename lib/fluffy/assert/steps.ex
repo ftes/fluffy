@@ -18,7 +18,7 @@ defmodule Fluffy.Assert.Steps do
     do: assertion(:refute, subject, Macro.expand(expectation_or_message, __CALLER__))
 
   # A message is a string (also a module attribute's, expanded, or one with interpolation) or a
-  # list, never a `Fluffy.Assertion`; anything else, such as a message in a variable, is told apart
+  # list, never a `Fluffy.Expect`; anything else, such as a message in a variable, is told apart
   # when it runs, without the caller's line.
   defp assertion(kind, subject, message)
        when is_binary(message) or is_list(message) or (is_tuple(message) and elem(message, 0) == :<<>>) do
@@ -37,8 +37,8 @@ defmodule Fluffy.Assert.Steps do
 
   # Playwright's records a step when the running test has `assert_steps` on, else is ExUnit's.
   @doc false
-  def __assertion__(:assert, session, %Fluffy.Assertion{} = expectation), do: Fluffy.Assert.assert(session, expectation)
-  def __assertion__(:refute, session, %Fluffy.Assertion{} = expectation), do: Fluffy.Assert.refute(session, expectation)
+  def __assertion__(:assert, session, %Fluffy.Expect{} = expectation), do: Fluffy.Assert.assert(session, expectation)
+  def __assertion__(:refute, session, %Fluffy.Expect{} = expectation), do: Fluffy.Assert.refute(session, expectation)
   def __assertion__(:assert, value, message), do: Assertions.assert(value, message)
   def __assertion__(:refute, value, message), do: Assertions.refute(value, message)
 end

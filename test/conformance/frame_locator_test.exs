@@ -8,6 +8,7 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
   import Fluffy.Playwright
 
   alias Fluffy.FrameLocator
+  alias Fluffy.Page
   alias Fluffy.Support.HTTPFixtures
 
   test "frame conversions and nested queries remain serializable locator values" do
@@ -143,7 +144,8 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
   @tag driver: :playwright
   test "LiveView inside a frame uses normal element actions without changing the active page" do
     session = browser_html(~s(<iframe id="live" src="/live/three-heads"></iframe>))
-    page = Fluffy.Session.current_page(session)
+    page = current_page(session)
+    url = Page.url(page)
     frame = frame_locator("#live")
 
     session =
@@ -152,8 +154,8 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
       |> click(by_role(frame, :button, name: "Play the flute"))
       |> assert(visible(by_text(frame, "Sleeping heads: 1")))
 
-    assert Fluffy.Session.current_page(session).id == page.id
-    assert Fluffy.Session.current_page(session).url == page.url
+    assert current_page(session) == page
+    assert Page.url(page) == url
   end
 
   @tag driver: :playwright
@@ -177,11 +179,11 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
       |> assert(visible(by_role(frame, :heading, name: "Arrived")))
 
     session |> assert(page_url(source_url)) |> assert(page_title("Parent"))
-    assert Fluffy.Session.current_page(session).url == source_url
+    assert Page.url(current_page(session)) == source_url
 
     session = session |> reload() |> click(by_role(frame, :link, name: "Top")) |> assert(page_url(url))
     assert(session, page_title("Destination"))
-    assert Fluffy.Session.current_page(session).url == url
+    assert Page.url(current_page(session)) == url
   end
 
   @tag driver: :playwright
@@ -199,15 +201,16 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
     session = browser_html(~s(<iframe id="child" src="#{child_url}"></iframe>))
     frame = frame_locator("#child")
     email = by_label(frame, "Email")
-    page = Fluffy.Session.current_page(session)
+    page = current_page(session)
+    url = Page.url(page)
 
     session =
       session |> fill(email, "griphook@gringotts.example") |> assert(value(email, "griphook@gringotts.example"))
 
     assert Fluffy.Playwright.evaluate(session, "document.querySelector('iframe').contentDocument === null")
     session = session |> submit(by_css(frame, "form")) |> assert(visible(by_text(frame, "Submitted")))
-    assert Fluffy.Session.current_page(session).id == page.id
-    assert Fluffy.Session.current_page(session).url == page.url
+    assert current_page(session) == page
+    assert Page.url(page) == url
   end
 
   @tag driver: :playwright

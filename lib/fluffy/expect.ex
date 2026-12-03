@@ -1,4 +1,4 @@
-defmodule Fluffy.Assertion do
+defmodule Fluffy.Expect do
   @moduledoc """
   A typed expectation built by `Fluffy.Assert` when asserting on a locator,
   page or callback. Run it with `Fluffy.Assert.assert/2` or `Fluffy.Assert.refute/2`.

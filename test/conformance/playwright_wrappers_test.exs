@@ -6,6 +6,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
   import Fluffy.Locator
   import Fluffy.Playwright
 
+  alias Fluffy.Page
   alias Fluffy.Playwright
   alias Fluffy.Playwright.Keyboard
   alias Fluffy.Playwright.Mouse
@@ -244,7 +245,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       |> session_for_html(html)
       |> dblclick(by_role(:button))
       |> assert(page_url(chamber()))
-      |> then(&assert(Fluffy.Session.current_page(&1).url == chamber()))
+      |> then(&assert(Page.url(current_page(&1)) == chamber()))
     end
 
     test "Keyboard.press adopts the document it navigates to" do
@@ -255,7 +256,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       |> Playwright.focus(by_label("Name"))
       |> Keyboard.press("Enter")
       |> assert(page_url(chamber()))
-      |> then(&assert(Fluffy.Session.current_page(&1).url == chamber()))
+      |> then(&assert(Page.url(current_page(&1)) == chamber()))
     end
 
     test "Mouse.click adopts the document it navigates to" do
@@ -265,7 +266,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       |> session_for_html(html)
       |> Mouse.click(30, 20)
       |> assert(page_url(chamber()))
-      |> then(&assert(Fluffy.Session.current_page(&1).url == chamber()))
+      |> then(&assert(Page.url(current_page(&1)) == chamber()))
     end
 
     test "Keyboard.press leads to a LiveView the next action can use" do

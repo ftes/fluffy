@@ -44,9 +44,9 @@ defmodule Fluffy.Conformance.AssertAPITest do
 
   test "locator and callback constructors return typed assertions" do
     note = by_css("#note")
-    assert %Fluffy.Assertion{target: {:locator, ^note}, kind: :text} = text(note, "Saved")
-    assert %Fluffy.Assertion{target: :page, kind: :pass} = pass(& &1)
-    assert %Fluffy.Assertion{target: :page, kind: :poll} = poll(& &1, &assert(&1))
+    assert %Fluffy.Expect{target: {:locator, ^note}, kind: :text} = text(note, "Saved")
+    assert %Fluffy.Expect{target: :page, kind: :pass} = pass(& &1)
+    assert %Fluffy.Expect{target: :page, kind: :poll} = poll(& &1, &assert(&1))
   end
 
   for driver <- Drivers.html() do

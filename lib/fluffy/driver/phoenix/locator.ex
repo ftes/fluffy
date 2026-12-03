@@ -1,10 +1,10 @@
 defmodule Fluffy.Driver.Phoenix.Locator do
   @moduledoc false
 
-  alias Fluffy.Assertion.Internal
   alias Fluffy.Driver.Phoenix.HTML.Aria
   alias Fluffy.Driver.Phoenix.HTML.DocumentIndex
   alias Fluffy.Driver.Phoenix.HTML.Semantics
+  alias Fluffy.Expect.Internal
   alias Fluffy.Locator
   # StringUtils is internal to Playwright, which is pinned.
   alias Playwright.Isomorphic.LocatorUtils
