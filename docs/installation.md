@@ -110,7 +110,7 @@ browser (for example, `mix playwright.install firefox`) and set
 Both backends require `use Playwright.Test` after your `ConnCase` or
 `use ExUnit.Case`; the [shared test case](usage.md#shared-test-case) does this
 once. A Phoenix-only test takes no browser. On either backend, start a second
-session to [test two users in one LiveView](usage.md#testing-two-users-in-one-liveview).
+session to [test two users on the same LiveView route](usage.md#testing-two-users-on-the-same-liveview-route).
 Each Playwright session gets an isolated browser context.
 Playwright Test manages the browsers and [workers](`e:playwright:test-artifacts.md#workers`).
 See [CI](#ci) for recording settings and [Troubleshooting](#troubleshooting)
