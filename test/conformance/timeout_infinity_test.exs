@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.TimeoutInfinityTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   # `Fluffy.Conformance.DefaultTimeoutTest` waits past the default with `:infinity`.
@@ -11,12 +11,12 @@ defmodule Fluffy.Conformance.TimeoutInfinityTest do
     session =
       :static
       |> session_for_html(~s|<main><p>Here</p><label>Name <input name="name"></label></main>|)
-      |> expect("Here" |> by_text() |> to_be_visible(), timeout: :infinity)
+      |> assert("Here" |> by_text() |> visible(), timeout: :infinity)
       |> fill(by_label("Name"), "Hermione", timeout: :infinity)
-      |> expect(to_have_value(by_label("Name"), "Hermione", timeout: :infinity))
+      |> assert(value(by_label("Name"), "Hermione", timeout: :infinity))
 
     assert_raise ExUnit.AssertionError, fn ->
-      expect(session, "Missing" |> by_text() |> to_be_visible(), timeout: :infinity)
+      assert(session, "Missing" |> by_text() |> visible(), timeout: :infinity)
     end
   end
 
@@ -31,10 +31,10 @@ defmodule Fluffy.Conformance.TimeoutInfinityTest do
         ],
         operation <- [
           fn -> click(session, button, timeout: value) end,
-          fn -> expect(session, to_be_visible(button, timeout: value)) end,
-          fn -> expect(session, to_be_visible(button), timeout: value) end,
-          fn -> expect(session, to_pass(fn _session -> :ok end, timeout: value)) end,
-          fn -> expect(session, poll(fn _session -> 1 end, &assert(&1 == 1), timeout: value)) end,
+          fn -> assert(session, visible(button, timeout: value)) end,
+          fn -> assert(session, visible(button), timeout: value) end,
+          fn -> assert(session, pass(fn _session -> :ok end, timeout: value)) end,
+          fn -> assert(session, poll(fn _session -> 1 end, &assert(&1 == 1), timeout: value)) end,
           fn -> wait_for(session, Fluffy.Event.download(), timeout: value) end
         ] do
       assert_raise NimbleOptions.ValidationError, message, operation

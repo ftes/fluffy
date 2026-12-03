@@ -4,9 +4,9 @@ defmodule Fluffy.Conformance.TestTimeoutTest do
   # timeout. `Fluffy.TestTimeoutTest` covers the
   # backstop's bounds without waiting.
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Event
@@ -30,7 +30,7 @@ defmodule Fluffy.Conformance.TestTimeoutTest do
   @tag driver: :live
   test "an expectation with timeout: :infinity fails at the test timeout with live" do
     session = missing_session()
-    error = assert_raise(ExUnit.AssertionError, fn -> expect(session, to_be_visible(@missing), timeout: :infinity) end)
+    error = assert_raise(ExUnit.AssertionError, fn -> assert(session, visible(@missing), timeout: :infinity) end)
 
     assert error.message =~ "Test timeout of 2000ms exceeded."
     assert_at_test_timeout()
@@ -65,14 +65,15 @@ defmodule Fluffy.Conformance.TestTimeoutTest do
     assert System.monotonic_time(:millisecond) - started < 1_500
   end
 
+  # Playwright.Test closes a Playwright session's context at the test timeout's backstop
+  # (`Fluffy.TestTimeout`), with "Test timeout of ...ms exceeded.". A module of its own, so these
+  # wait alongside the LiveView ones.
   defp missing_session do
     :phoenix
     |> start_session()
     |> visit("/live/chamber-map")
   end
 
-  # The backstop is the test's deadline, 100ms (a 20th of the timeout) before ExUnit's kill,
-  # which counts from the test's first setup.
   defp assert_at_test_timeout do
     %{deadline: deadline} = Playwright.Test.info()
     assert System.monotonic_time(:millisecond) in deadline..(deadline + 100)
@@ -80,18 +81,17 @@ defmodule Fluffy.Conformance.TestTimeoutTest do
 end
 
 defmodule Fluffy.Conformance.PlaywrightTestTimeoutTest do
-  # Playwright.Test closes a Playwright session's context at the test timeout's backstop
-  # (`Fluffy.TestTimeout`), with "Test timeout of ...ms exceeded.". A module of its own, so these
-  # wait alongside the LiveView ones.
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Event
+  # The backstop is the test's deadline, 100ms (a 20th of the timeout) before ExUnit's kill,
   alias Playwright.Test.BrowserPool
 
+  # which counts from the test's first setup.
   # Playwright.Test closes the contexts a 20th of the timeout (at most 1s) before ExUnit's kill,
   # and the pending call must fail in that margin, after the close and its artifact steps (CI's
   # screenshots, its retry's trace). 100ms of a 2s timeout is too little for Firefox on CI.
@@ -119,7 +119,7 @@ defmodule Fluffy.Conformance.PlaywrightTestTimeoutTest do
   @tag driver: :playwright
   test "an expectation with timeout: :infinity fails at the test timeout with playwright" do
     session = start_session(:playwright)
-    error = assert_raise(ExUnit.AssertionError, fn -> expect(session, to_be_visible(@missing), timeout: :infinity) end)
+    error = assert_raise(ExUnit.AssertionError, fn -> assert(session, visible(@missing), timeout: :infinity) end)
 
     assert error.message =~ "Test timeout of #{@timeout}ms exceeded."
     assert_at_test_timeout()
@@ -127,6 +127,9 @@ defmodule Fluffy.Conformance.PlaywrightTestTimeoutTest do
 
   # Fluffy's own wait, as Playwright Test's `waitForEvent`, not the page close it sees then.
   @tag driver: :playwright
+  # ExUnit's timeout counts from the test's first setup, and so does the backstop: after a slow
+  # setup before the test's registration, such as a ConnCase's, a hanging LiveView action still
+  # fails with Fluffy's error before ExUnit kills the test.
   test "an event wait that outlasts the test fails at the test timeout with playwright" do
     session = start_session(:playwright)
     error = assert_raise(ExUnit.AssertionError, fn -> session |> wait_for(Event.download()) |> await() end)
@@ -138,6 +141,7 @@ defmodule Fluffy.Conformance.PlaywrightTestTimeoutTest do
 
   # The backstop is the test's deadline, a 20th of the timeout (at most 1s) before ExUnit's
   # kill, which counts from the test's first setup.
+  # Counted from here, the backstop would come 500ms after ExUnit's kill.
   defp assert_at_test_timeout do
     %{deadline: deadline} = Playwright.Test.info()
     assert System.monotonic_time(:millisecond) in deadline..(deadline + min(1000, div(@timeout, 20)))
@@ -145,9 +149,6 @@ defmodule Fluffy.Conformance.PlaywrightTestTimeoutTest do
 end
 
 defmodule Fluffy.Conformance.SlowSetupTestTimeoutTest do
-  # ExUnit's timeout counts from the test's first setup, and so does the backstop: after a slow
-  # setup before the test's registration, such as a ConnCase's, a hanging LiveView action still
-  # fails with Fluffy's error before ExUnit kills the test.
   use ExUnit.Case, async: true
   use Playwright.Test
 
@@ -155,8 +156,6 @@ defmodule Fluffy.Conformance.SlowSetupTestTimeoutTest do
   import Fluffy.Locator
 
   @moduletag timeout: 2_000
-
-  # Counted from here, the backstop would come 500ms after ExUnit's kill.
   setup do
     Process.sleep(500)
   end

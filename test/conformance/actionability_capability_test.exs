@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.html() do
@@ -15,7 +15,7 @@ defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> click(by_role(:button, name: "Save"))
-        |> expect(:button |> by_role(name: "Save") |> to_have_count(1))
+        |> assert(:button |> by_role(name: "Save") |> count(1))
       end)
     end
   end
@@ -25,7 +25,7 @@ defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
 
     session
     |> click(by_role(:button, name: "Save"))
-    |> expect(:button |> by_role(name: "Save") |> to_have_count(1))
+    |> assert(:button |> by_role(name: "Save") |> count(1))
   end
 
   test "Static ignores ancestor inline height when filling structurally" do
@@ -37,7 +37,7 @@ defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
 
     session
     |> fill(by_label("Name"), "Hermione")
-    |> expect("Name" |> by_label() |> to_have_value("Hermione"))
+    |> assert("Name" |> by_label() |> value("Hermione"))
   end
 
   test "Static ignores matching stylesheet rules when clicking structurally" do
@@ -49,7 +49,7 @@ defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
 
     session
     |> click(by_role(:button, name: "Save"))
-    |> expect(:button |> by_role(name: "Save") |> to_have_count(1))
+    |> assert(:button |> by_role(name: "Save") |> count(1))
   end
 
   test "Static ignores unparsed stylesheet rules when clicking structurally" do
@@ -61,7 +61,7 @@ defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
 
     session
     |> click(by_role(:button, name: "Save"))
-    |> expect(:button |> by_role(name: "Save") |> to_have_count(1))
+    |> assert(:button |> by_role(name: "Save") |> count(1))
   end
 
   for driver <- Drivers.backends() do
@@ -73,7 +73,7 @@ defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
       session
       |> visit("/live/mystic-creatures")
       |> fill(by_label("Search bestiary"), "phoenix")
-      |> expect("Bestiary search: phoenix" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Bestiary search: phoenix" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -86,8 +86,8 @@ defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
       session
       |> visit("/live/mystic-creatures")
       |> check(checkbox)
-      |> expect(to_be_checked(checkbox))
-      |> expect("Vaults: checked" |> by_text(exact: true) |> to_be_visible())
+      |> assert(checked(checkbox))
+      |> assert("Vaults: checked" |> by_text(exact: true) |> visible())
     end
   end
 
@@ -102,7 +102,7 @@ defmodule Fluffy.Conformance.ActionabilityCapabilityTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> check(checkbox)
-        |> expect(to_be_checked(checkbox))
+        |> assert(checked(checkbox))
       end)
     end
   end

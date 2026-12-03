@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PageReadTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   # Playwright's page.content(), page.title(), locator.all() and locator.waitFor().
@@ -60,7 +60,7 @@ defmodule Fluffy.Conformance.PageReadTest do
       assert content(session) =~ ~r/^<!DOCTYPE html><html lang="en"/
       assert content(session) =~ ~s(<li id="quidditch">Quidditch trials</li>)
 
-      session = session |> click(@shuffle) |> expect(page_to_have_title("Shuffled notice board"))
+      session = session |> click(@shuffle) |> assert(page_title("Shuffled notice board"))
       html = content(session)
 
       assert title(session) == "Shuffled notice board"
@@ -76,10 +76,10 @@ defmodule Fluffy.Conformance.PageReadTest do
         driver
         |> start_session()
         |> visit("/live/notice-board")
-        |> expect(to_be_visible(by_text("Quidditch trials")))
-        |> expect(to_be_visible(by_text("Lost toad")))
-        |> expect(to_be_hidden(by_text("Detention with Snape")))
-        |> expect(not_(to_be_attached(by_text("Hogsmeade weekend"))))
+        |> assert(visible(by_text("Quidditch trials")))
+        |> assert(visible(by_text("Lost toad")))
+        |> assert(hidden(by_text("Detention with Snape")))
+        |> refute(attached(by_text("Hogsmeade weekend")))
         |> click(@shuffle)
 
       assert session
@@ -119,7 +119,7 @@ defmodule Fluffy.Conformance.PageReadTest do
       notices = for notice <- all(session, by_role(:listitem)), do: text_content(session, notice)
       assert notices == ["Quidditch trials", "Lost toad"]
 
-      session = session |> click(@shuffle) |> expect(to_be_visible(by_text("Hogsmeade weekend")))
+      session = session |> click(@shuffle) |> assert(visible(by_text("Hogsmeade weekend")))
       notices = for notice <- all(session, by_role(:listitem)), do: text_content(session, notice)
       assert notices == ["Detention with Snape", "Hogsmeade weekend"]
     end
@@ -140,13 +140,13 @@ defmodule Fluffy.Conformance.PageReadTest do
       with_html(unquote(driver), html, fn session ->
         assert all(session, by_css("#howler")) == []
         assert [post] = all(session, by_css("#post"))
-        expect(session, to_have_text(post, "Owl post"))
+        assert(session, text(post, "Owl post"))
 
         owls = all(session, by_role(:checkbox))
         assert owls == for(index <- 0..2, do: nth(by_role(:checkbox), index))
 
         session = Enum.reduce(owls, session, &check(&2, &1))
-        for owl <- owls, do: expect(session, to_be_checked(owl))
+        for owl <- owls, do: assert(session, checked(owl))
         assert Enum.map(all(session, by_role(:listitem)), &text_content(session, &1)) == ["Hedwig", "Errol", "Pigwidgeon"]
       end)
     end

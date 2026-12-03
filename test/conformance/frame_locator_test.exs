@@ -1,13 +1,14 @@
 defmodule Fluffy.Conformance.FrameLocatorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Locator.Roles, only: [heading: 2, heading: 3]
   import Fluffy.Playwright
 
   alias Fluffy.FrameLocator
+  alias Fluffy.Page
   alias Fluffy.Support.HTTPFixtures
 
   test "frame conversions and nested queries remain serializable locator values" do
@@ -76,28 +77,28 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
     status = by_css(inner, "#status")
 
     session
-    |> expect(to_have_count(by_role(:textbox), 0))
-    |> expect(inner |> heading("Gringotts") |> to_have_count(2))
-    |> expect(inner |> heading("Gringotts", level: 2) |> to_have_count(1))
-    |> expect(to_have_count(FrameLocator.owner(outer), 1))
+    |> assert(count(by_role(:textbox), 0))
+    |> assert(inner |> heading("Gringotts") |> count(2))
+    |> assert(inner |> heading("Gringotts", level: 2) |> count(1))
+    |> assert(count(FrameLocator.owner(outer), 1))
     |> fill(email, "griphook@gringotts.example")
-    |> expect(to_have_value(email, "griphook@gringotts.example"))
+    |> assert(value(email, "griphook@gringotts.example"))
     |> focus(email)
     |> press(email, "Tab")
     |> blur(email)
-    |> expect(to_have_value(email, "griphook@gringotts.example"))
+    |> assert(value(email, "griphook@gringotts.example"))
     |> check(by_label(inner, "Updates"))
-    |> expect(to_be_checked(by_label(inner, "Updates")))
+    |> assert(checked(by_label(inner, "Updates")))
     |> select_option(by_label(inner, "Plan"), "pro")
-    |> expect(to_have_value(by_label(inner, "Plan"), "pro"))
+    |> assert(value(by_label(inner, "Plan"), "pro"))
     |> set_input_files(by_label(inner, "Attachment"), %Fluffy.FilePayload{name: "note.txt", bytes: "hello"})
-    |> expect(to_have_value(by_label(inner, "Attachment"), "C:\\fakepath\\note.txt"))
+    |> assert(value(by_label(inner, "Attachment"), "C:\\fakepath\\note.txt"))
     |> set_input_files(by_label(inner, "Attachment"), [])
-    |> expect(inner |> by_role(:button, "Save") |> to_have_count(1))
+    |> assert(inner |> by_role(:button, "Save") |> count(1))
     |> click(by_role(inner, :button, "Save", exact: true))
-    |> expect(to_be_visible(by_text(status, "Clicked")))
+    |> assert(visible(by_text(status, "Clicked")))
     |> submit(by_css(inner, "form"))
-    |> expect(to_be_visible(by_text(status, "Submitted")))
+    |> assert(visible(by_text(status, "Submitted")))
   end
 
   @tag driver: :playwright
@@ -119,7 +120,7 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
 
     error =
       assert_raise ExUnit.AssertionError, fn ->
-        expect(session, to_have_count(by_role(frame, :button), 1), timeout: 1_000)
+        assert(session, count(by_role(frame, :button), 1), timeout: 1_000)
       end
 
     assert error.message =~ "Received: 2"
@@ -143,17 +144,18 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
   @tag driver: :playwright
   test "LiveView inside a frame uses normal element actions without changing the active page" do
     session = browser_html(~s(<iframe id="live" src="/live/three-heads"></iframe>))
-    page = Fluffy.Session.current_page(session)
+    page = current_page(session)
+    url = Page.url(page)
     frame = frame_locator("#live")
 
     session =
       session
-      |> expect(to_have_count(by_css(frame, "[data-phx-main].phx-connected"), 1))
+      |> assert(count(by_css(frame, "[data-phx-main].phx-connected"), 1))
       |> click(by_role(frame, :button, name: "Play the flute"))
-      |> expect(to_be_visible(by_text(frame, "Sleeping heads: 1")))
+      |> assert(visible(by_text(frame, "Sleeping heads: 1")))
 
-    assert Fluffy.Session.current_page(session).id == page.id
-    assert Fluffy.Session.current_page(session).url == page.url
+    assert current_page(session) == page
+    assert Page.url(page) == url
   end
 
   @tag driver: :playwright
@@ -174,14 +176,14 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
     session =
       session
       |> click(by_role(frame, :link, name: "Child"))
-      |> expect(to_be_visible(by_role(frame, :heading, name: "Arrived")))
+      |> assert(visible(by_role(frame, :heading, name: "Arrived")))
 
-    session |> expect(page_to_have_url(source_url)) |> expect(page_to_have_title("Parent"))
-    assert Fluffy.Session.current_page(session).url == source_url
+    session |> assert(page_url(source_url)) |> assert(page_title("Parent"))
+    assert Page.url(current_page(session)) == source_url
 
-    session = session |> reload() |> click(by_role(frame, :link, name: "Top")) |> expect(page_to_have_url(url))
-    expect(session, page_to_have_title("Destination"))
-    assert Fluffy.Session.current_page(session).url == url
+    session = session |> reload() |> click(by_role(frame, :link, name: "Top")) |> assert(page_url(url))
+    assert(session, page_title("Destination"))
+    assert Page.url(current_page(session)) == url
   end
 
   @tag driver: :playwright
@@ -199,22 +201,23 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
     session = browser_html(~s(<iframe id="child" src="#{child_url}"></iframe>))
     frame = frame_locator("#child")
     email = by_label(frame, "Email")
-    page = Fluffy.Session.current_page(session)
+    page = current_page(session)
+    url = Page.url(page)
 
     session =
-      session |> fill(email, "griphook@gringotts.example") |> expect(to_have_value(email, "griphook@gringotts.example"))
+      session |> fill(email, "griphook@gringotts.example") |> assert(value(email, "griphook@gringotts.example"))
 
     assert Fluffy.Playwright.evaluate(session, "document.querySelector('iframe').contentDocument === null")
-    session = session |> submit(by_css(frame, "form")) |> expect(to_be_visible(by_text(frame, "Submitted")))
-    assert Fluffy.Session.current_page(session).id == page.id
-    assert Fluffy.Session.current_page(session).url == page.url
+    session = session |> submit(by_css(frame, "form")) |> assert(visible(by_text(frame, "Submitted")))
+    assert current_page(session) == page
+    assert Page.url(page) == url
   end
 
   @tag driver: :playwright
   test "a previously used locator resolves a replacement iframe" do
     session = browser_html(iframe("child", "<label>Email<input value='original'></label>"))
     email = "#child" |> frame_locator() |> by_label("Email")
-    session = session |> fill(email, "before") |> expect(to_have_value(email, "before"))
+    session = session |> fill(email, "before") |> assert(value(email, "before"))
 
     Fluffy.Playwright.evaluate(
       session,
@@ -225,9 +228,9 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
     assert Fluffy.Playwright.evaluate(session, "!window.oldFrame.isConnected")
 
     session
-    |> expect(to_have_value(email, "replacement"))
+    |> assert(value(email, "replacement"))
     |> fill(email, "after")
-    |> expect(to_have_value(email, "after"))
+    |> assert(value(email, "after"))
   end
 
   @tag driver: :playwright
@@ -250,10 +253,10 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
     selected_frame = "iframe" |> by_css() |> nth(0) |> content_frame()
 
     session
-    |> expect(to_be_visible(by_role(selected_frame, :button, name: "Save")))
+    |> assert(visible(by_role(selected_frame, :button, name: "Save")))
     |> click(by_role(selected_frame, :button, name: "Save"))
-    |> expect(to_be_visible(by_role(selected_frame, :button, name: "Clicked")))
-    |> expect(to_be_visible(by_role(frame_locator("#second"), :button, name: "Other")))
+    |> assert(visible(by_role(selected_frame, :button, name: "Clicked")))
+    |> assert(visible(by_role(frame_locator("#second"), :button, name: "Other")))
   end
 
   for action <- [:focus, :blur, :press] do
@@ -264,7 +267,7 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
       # srcdoc frames load asynchronously: wait for both inputs so strictness is decided
       # against the whole document.
       for frame <- ["#first", "#second"] do
-        expect(session, frame |> frame_locator() |> by_role(:textbox) |> to_have_count(2))
+        assert(session, frame |> frame_locator() |> by_role(:textbox) |> count(2))
       end
 
       for locator <- [
@@ -300,11 +303,11 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
 
       for operation <- [
             fn -> click(session, locator) end,
-            fn -> expect(session, not_(to_be_visible(locator))) end,
-            fn -> expect(session, "missing" |> by_css() |> filter(has: locator) |> to_have_count(0)) end,
-            fn -> expect(session, "missing" |> by_css() |> filter(has_not: locator) |> to_have_count(0)) end,
+            fn -> refute(session, visible(locator)) end,
+            fn -> assert(session, "missing" |> by_css() |> filter(has: locator) |> count(0)) end,
+            fn -> assert(session, "missing" |> by_css() |> filter(has_not: locator) |> count(0)) end,
             fn -> click(session, "missing" |> by_css() |> filter(has_not: locator)) end,
-            fn -> expect(session, "missing" |> by_css() |> and_(locator) |> to_have_count(0)) end,
+            fn -> assert(session, "missing" |> by_css() |> and_(locator) |> count(0)) end,
             fn -> click(session, "missing" |> by_css() |> and_("button" |> by_css() |> and_(locator))) end
           ] do
         error = assert_raise Fluffy.CapabilityError, operation
@@ -314,13 +317,13 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
 
       error =
         assert_raise Fluffy.CapabilityError, fn ->
-          expect(session, not_(to_be_checked(by_role(:checkbox), indeterminate: true)))
+          refute(session, checked(by_role(:checkbox), indeterminate: true))
         end
 
       assert error.capability == :indeterminate_checked_state
       assert error.driver == unquote(driver)
 
-      expect(session, to_have_count(by_css("#child"), if(unquote(driver) == :static, do: 1, else: 0)))
+      assert(session, count(by_css("#child"), if(unquote(driver) == :static, do: 1, else: 0)))
     end
   end
 
@@ -335,8 +338,8 @@ defmodule Fluffy.Conformance.FrameLocatorTest do
 
       session
       |> fill(locator, "inside")
-      |> expect(to_have_value(locator, "inside"))
-      |> expect(to_have_value(by_label("Email"), ""))
+      |> assert(value(locator, "inside"))
+      |> assert(value(by_label("Email"), ""))
     end
   end
 

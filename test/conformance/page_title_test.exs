@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PageTitleTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.backends() do
@@ -11,9 +11,9 @@ defmodule Fluffy.Conformance.PageTitleTest do
       driver
       |> start_session()
       |> visit("/chamber")
-      |> expect(Fluffy.Expect.page_to_have_title("  Sleeping\n chamber  "))
-      |> expect(Fluffy.Expect.page_to_have_title(~r/^Sleeping chamber$/))
-      |> expect(not_(Fluffy.Expect.page_to_have_title("Another title")))
+      |> assert(page_title("  Sleeping\n chamber  "))
+      |> assert(page_title(~r/^Sleeping chamber$/))
+      |> refute(page_title("Another title"))
     end
 
     @tag driver: driver
@@ -21,9 +21,9 @@ defmodule Fluffy.Conformance.PageTitleTest do
       driver
       |> start_session()
       |> visit("/live/enchanted-title")
-      |> expect(Fluffy.Expect.page_to_have_title("Sealed chamber"))
+      |> assert(page_title("Sealed chamber"))
       |> click(by_role(:button, name: "Change title"))
-      |> expect(Fluffy.Expect.page_to_have_title(~r/^Revealed chamber$/))
+      |> assert(page_title(~r/^Revealed chamber$/))
     end
   end
 end

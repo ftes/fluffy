@@ -5,7 +5,7 @@ defmodule Fluffy.Conformance.AssertAPITest do
   import Fluffy
   import Fluffy.Locator
 
-  test "element assertions delegate to their expectations, without clashing with Fluffy or Fluffy.Locator" do
+  test "element assertions work alongside imports from Fluffy and Fluffy.Locator" do
     session =
       session_for_html(:static, ~s(<p id="note" class="row wide" title="Hint">Saved</p><p id="gone" hidden></p>))
 
@@ -28,7 +28,7 @@ defmodule Fluffy.Conformance.AssertAPITest do
 
   for driver <- Drivers.html() do
     @tag driver: driver
-    test "pass and poll delegate to to_pass and poll, and refute negates pass, with #{driver}" do
+    test "pass, poll and refuting a block work with #{driver}" do
       session = session_for_html(unquote(driver), ~s(<p id="owl">Hedwig</p><p>Errol</p>))
       owl = by_css("#owl")
 
@@ -42,32 +42,16 @@ defmodule Fluffy.Conformance.AssertAPITest do
     end
   end
 
-  test "every Fluffy.Expect matcher has a Fluffy.Assert name" do
-    assert_names = Fluffy.Assert.__info__(:functions)
-
-    missing =
-      for {name, arity} <- Fluffy.Expect.__info__(:functions),
-          name not in [:__struct__, :expect, :expect_event, :not_],
-          assert_name = name |> Atom.to_string() |> assert_name() |> String.to_atom(),
-          {assert_name, arity} not in assert_names,
-          do: {name, arity}
-
-    assert missing == []
+  test "locator and callback constructors return typed assertions" do
+    note = by_css("#note")
+    assert %Fluffy.Expect{target: {:locator, ^note}, kind: :text} = text(note, "Saved")
+    assert %Fluffy.Expect{target: :page, kind: :pass} = pass(& &1)
+    assert %Fluffy.Expect{target: :page, kind: :poll} = poll(& &1, &assert(&1))
   end
-
-  # `to_be_visible` is `visible`, `to_contain_text` is `contain_text` and
-  # `page_to_have_title` is `page_title`. Baseline comparisons keep `match_`, like
-  # `match_aria_snapshot`: `to_have_screenshot` is `match_screenshot`. `poll` has no prefix.
-  defp assert_name("page_" <> matcher), do: "page_" <> assert_name(matcher)
-  defp assert_name("poll"), do: "poll"
-  defp assert_name("to_have_screenshot"), do: "match_screenshot"
-  defp assert_name("to_be_" <> name), do: name
-  defp assert_name("to_have_" <> name), do: name
-  defp assert_name("to_" <> name), do: name
 
   for driver <- Drivers.html() do
     @tag driver: driver
-    test "role and accessible name and description delegate to their expectations with #{driver}" do
+    test "role, accessible name and accessible description work with #{driver}" do
       html = ~s(<label>Name <input aria-describedby="hint"></label><p id="hint">Your full name</p>)
 
       with_html(unquote(driver), html, fn session ->
@@ -86,7 +70,7 @@ defmodule Fluffy.Conformance.AssertAPITest do
   end
 
   @tag driver: :playwright
-  test "browser-only element and page assertions delegate to their expectations" do
+  test "browser-only element and page assertions can be asserted and refuted" do
     html = """
     <p id="note" style="color: rgb(255, 0, 0)">Saved</p>
     <label>Name <input value="Hedwig" aria-invalid="true" aria-errormessage="problem"></label>
@@ -113,7 +97,7 @@ defmodule Fluffy.Conformance.AssertAPITest do
 
   @tag driver: :playwright
   @tag :tmp_dir
-  test "match_screenshot and page_match_screenshot delegate to their expectations", %{tmp_dir: tmp_dir} do
+  test "element and page screenshots compare with their baselines", %{tmp_dir: tmp_dir} do
     box = by_css("#box")
     path = Path.join(tmp_dir, "box.png")
     page_path = Path.join(tmp_dir, "page.png")
@@ -166,7 +150,7 @@ defmodule Fluffy.Conformance.AssertAPITest do
   end
 
   @tag driver: :playwright
-  test "in_viewport delegates to to_be_in_viewport, with ratio" do
+  test "in_viewport checks the visible ratio" do
     session =
       session_for_html(
         :playwright,

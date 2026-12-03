@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveKeyboardActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.Server
@@ -13,18 +13,18 @@ defmodule Fluffy.Conformance.LiveKeyboardActionTest do
 
       session()
       |> press(input, unquote(key))
-      |> expect("Event count: 2" |> by_text(exact: true) |> to_be_visible())
-      |> expect("element-keydown:key=#{unquote(key)};value=;scope=element" |> by_text(exact: true) |> to_be_visible())
-      |> expect("element-keyup:key=#{unquote(key)};value=;scope=element" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Event count: 2" |> by_text(exact: true) |> visible())
+      |> assert("element-keydown:key=#{unquote(key)};value=;scope=element" |> by_text(exact: true) |> visible())
+      |> assert("element-keyup:key=#{unquote(key)};value=;scope=element" |> by_text(exact: true) |> visible())
     end
   end
 
   test "Enter dispatches a keydown-only binding without submitting the form" do
     session()
     |> press(by_label("Search query", exact: true), "Enter")
-    |> expect("Event count: 1" |> by_text(exact: true) |> to_be_visible())
-    |> expect("form-keydown:key=Enter;value=;scope=form" |> by_text(exact: true) |> to_be_visible())
-    |> expect("Submitted: none" |> by_text(exact: true) |> to_be_visible())
+    |> assert("Event count: 1" |> by_text(exact: true) |> visible())
+    |> assert("form-keydown:key=Enter;value=;scope=form" |> by_text(exact: true) |> visible())
+    |> assert("Submitted: none" |> by_text(exact: true) |> visible())
   end
 
   test "keydown-only and keyup-only bindings are supported" do
@@ -34,8 +34,8 @@ defmodule Fluffy.Conformance.LiveKeyboardActionTest do
     session()
     |> press(first, "Tab")
     |> press(second, "Tab")
-    |> expect("Event count: 2" |> by_text(exact: true) |> to_be_visible())
-    |> expect("tab-keyup:key=Tab;value=;scope=none" |> by_text(exact: true) |> to_be_visible())
+    |> assert("Event count: 2" |> by_text(exact: true) |> visible())
+    |> assert("tab-keyup:key=Tab;value=;scope=none" |> by_text(exact: true) |> visible())
   end
 
   test "Space dispatches handlers without toggling a checkbox" do
@@ -43,8 +43,8 @@ defmodule Fluffy.Conformance.LiveKeyboardActionTest do
 
     session()
     |> press(checkbox, "Space")
-    |> expect(not_(to_be_checked(checkbox)))
-    |> expect("Event count: 2" |> by_text(exact: true) |> to_be_visible())
+    |> refute(checked(checkbox))
+    |> assert("Event count: 2" |> by_text(exact: true) |> visible())
   end
 
   test "a target without keyboard bindings raises instead of reaching global handlers" do
@@ -58,8 +58,8 @@ defmodule Fluffy.Conformance.LiveKeyboardActionTest do
   test "a keyup carries the element's value as its keydown does" do
     session()
     |> press(by_label("Valued key", exact: true), "Enter")
-    |> expect("element-keydown:key=Enter;value=x;scope=none" |> by_text(exact: true) |> to_be_visible())
-    |> expect("element-keyup:key=Enter;value=x;scope=none" |> by_text(exact: true) |> to_be_visible())
+    |> assert("element-keydown:key=Enter;value=x;scope=none" |> by_text(exact: true) |> visible())
+    |> assert("element-keyup:key=Enter;value=x;scope=none" |> by_text(exact: true) |> visible())
   end
 
   for driver <- Drivers.backends() do
@@ -71,9 +71,9 @@ defmodule Fluffy.Conformance.LiveKeyboardActionTest do
       |> session()
       |> fill(input, "Hermione")
       |> press(input, "Enter")
-      |> expect("Event count: 2" |> by_text(exact: true) |> to_be_visible())
-      |> expect("element-keydown:key=Enter;value=Hermione;scope=none" |> by_text(exact: true) |> to_be_visible())
-      |> expect("element-keyup:key=Enter;value=Hermione;scope=none" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Event count: 2" |> by_text(exact: true) |> visible())
+      |> assert("element-keydown:key=Enter;value=Hermione;scope=none" |> by_text(exact: true) |> visible())
+      |> assert("element-keyup:key=Enter;value=Hermione;scope=none" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -81,7 +81,7 @@ defmodule Fluffy.Conformance.LiveKeyboardActionTest do
       driver
       |> session()
       |> press(by_label("Tab first", exact: true), "Tab")
-      |> expect("tab-keydown:key=Tab;value=;scope=none" |> by_text(exact: true) |> to_be_visible())
+      |> assert("tab-keydown:key=Tab;value=;scope=none" |> by_text(exact: true) |> visible())
     end
   end
 
@@ -96,38 +96,38 @@ defmodule Fluffy.Conformance.LiveKeyboardActionTest do
   test "window bindings are addressed on their own element" do
     session()
     |> press(by_css("#window-keydown"), "Escape")
-    |> expect("Event count: 1" |> by_text(exact: true) |> to_be_visible())
-    |> expect("window-keydown:key=Escape;value=none;scope=window" |> by_text(exact: true) |> to_be_visible())
+    |> assert("Event count: 1" |> by_text(exact: true) |> visible())
+    |> assert("window-keydown:key=Escape;value=none;scope=window" |> by_text(exact: true) |> visible())
   end
 
   test "a key event goes to its phx-target" do
     session()
     |> press(by_label("Component key", exact: true), "Escape")
-    |> expect(
+    |> assert(
       "Component event: component-keydown:key=Escape;value=;scope=component"
       |> by_text(exact: true)
-      |> to_be_visible()
+      |> visible()
     )
   end
 
   test "a press sends its keyup to a component that survives the keydown" do
     session()
     |> press(by_label("Component press key", exact: true), "a")
-    |> expect("Component event: component-press-up:key=a" |> by_text(exact: true) |> to_be_visible())
+    |> assert("Component event: component-press-up:key=a" |> by_text(exact: true) |> visible())
   end
 
   test "a key handler patch is reconciled" do
     session()
     |> press(by_label("Patch key", exact: true), "Enter")
-    |> expect(page_to_have_url(Server.base_url() <> "/live/keyboard?step=patched"))
-    |> expect("Step: patched" |> by_text(exact: true) |> to_be_visible())
+    |> assert(page_url(Server.base_url() <> "/live/keyboard?step=patched"))
+    |> assert("Step: patched" |> by_text(exact: true) |> visible())
   end
 
   test "a keydown navigation stops dispatch and adopts the destination" do
     session()
     |> press(by_label("Navigate key", exact: true), "Enter")
-    |> expect(page_to_have_url(Server.base_url() <> "/live/secret-chamber"))
-    |> expect("The secret chamber is open" |> by_text(exact: true) |> to_be_visible())
+    |> assert(page_url(Server.base_url() <> "/live/secret-chamber"))
+    |> assert("The secret chamber is open" |> by_text(exact: true) |> visible())
   end
 
   test "Live surfaces a crashing key handler as a LiveView error" do

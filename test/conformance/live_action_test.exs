@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.Server
@@ -22,7 +22,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       session
       |> visit("/live/fluffy")
       |> click(parent_button)
-      |> expect("Guardian head count: 1" |> by_text() |> to_be_visible())
+      |> assert("Guardian head count: 1" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -32,7 +32,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       session
       |> visit("/live/fluffy")
       |> click(by_role(:button, name: "Summon phoenix", exact: true))
-      |> expect("Phoenix count: 1" |> by_text() |> to_be_visible())
+      |> assert("Phoenix count: 1" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -48,10 +48,10 @@ defmodule Fluffy.Conformance.LiveActionTest do
       session
       |> visit("/live/nested")
       |> fill(child_email, "child@hogwarts.example")
-      |> expect(child |> by_text("Child current: child@hogwarts.example", exact: true) |> to_be_visible())
+      |> assert(child |> by_text("Child current: child@hogwarts.example", exact: true) |> visible())
       |> click(save_child)
-      |> expect(child |> by_text("Child saved: child@hogwarts.example", exact: true) |> to_be_visible())
-      |> expect("Parent saved: none" |> by_text(exact: true) |> to_be_visible())
+      |> assert(child |> by_text("Child saved: child@hogwarts.example", exact: true) |> visible())
+      |> assert("Parent saved: none" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -62,8 +62,8 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/nested")
       |> click(by_role(child, :button, name: "Increment child", exact: true))
-      |> expect(child |> by_text("Child count: 1", exact: true) |> to_be_visible())
-      |> expect("Parent count: 0" |> by_text(exact: true) |> to_be_visible())
+      |> assert(child |> by_text("Child count: 1", exact: true) |> visible())
+      |> assert("Parent count: 0" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -74,8 +74,8 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/nested")
       |> click(by_label(child, "Shift child", exact: true))
-      |> expect("Child shifted" |> by_text(exact: true) |> to_be_visible())
-      |> expect(child |> by_text("Child shift changes: 1", exact: true) |> to_be_visible())
+      |> assert("Child shifted" |> by_text(exact: true) |> visible())
+      |> assert(child |> by_text("Child shift changes: 1", exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -89,8 +89,8 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> visit("/live/nested")
       |> click(by_role(child, :button, name: "Schedule child action", exact: true))
       |> click(by_role(child, :button, name: "Delayed child action", exact: true))
-      |> expect(child |> by_text("Child count: 1", exact: true) |> to_be_visible())
-      |> expect("Parent count: 0" |> by_text(exact: true) |> to_be_visible())
+      |> assert(child |> by_text("Child count: 1", exact: true) |> visible())
+      |> assert("Parent count: 0" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -101,8 +101,8 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/nested")
       |> click(by_role(child, :button, name: "Navigate from child", exact: true))
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/live/secret-chamber"))
+      |> assert("The secret chamber is open" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/live/secret-chamber"))
     end
 
     @tag driver: driver
@@ -113,7 +113,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/nested")
       |> click(by_role(child, :button, name: "Patch from child", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/live/nested?from=child"))
+      |> assert(page_url(Server.base_url() <> "/live/nested?from=child"))
     end
   end
 
@@ -122,7 +122,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
     |> start_session()
     |> visit("/live/mystic-creatures")
     |> click(by_role(:button, name: "Confirm", exact: true))
-    |> expect("confirmed" |> by_text(exact: true) |> to_be_visible())
+    |> assert("confirmed" |> by_text(exact: true) |> visible())
   end
 
   for driver <- Drivers.backends() do
@@ -132,7 +132,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/mystic-creatures")
       |> click(by_role(:button, name: "Reset via change", exact: true))
-      |> expect("Dispatched action: reset" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Dispatched action: reset" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -146,17 +146,17 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/mystic-creatures")
       |> check(attrs)
-      |> expect("Attribute payload state: checked" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Attribute payload state: checked" |> by_text(exact: true) |> visible())
       |> uncheck(attrs)
-      |> expect("Attribute payload state: unchecked" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Attribute payload state: unchecked" |> by_text(exact: true) |> visible())
       |> click(attrs)
-      |> expect("Attribute payload state: checked" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Attribute payload state: checked" |> by_text(exact: true) |> visible())
       |> click(attrs)
-      |> expect("Attribute payload state: unchecked" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Attribute payload state: unchecked" |> by_text(exact: true) |> visible())
       |> check(js)
-      |> expect("JS payload state: checked" |> by_text(exact: true) |> to_be_visible())
+      |> assert("JS payload state: checked" |> by_text(exact: true) |> visible())
       |> uncheck(js)
-      |> expect("JS payload state: unchecked" |> by_text(exact: true) |> to_be_visible())
+      |> assert("JS payload state: unchecked" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -174,13 +174,13 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/mystic-creatures")
       |> check(component)
-      |> expect(checked_payload |> by_text(exact: true) |> to_be_visible())
+      |> assert(checked_payload |> by_text(exact: true) |> visible())
       |> uncheck(component)
-      |> expect(unchecked_payload |> by_text(exact: true) |> to_be_visible())
+      |> assert(unchecked_payload |> by_text(exact: true) |> visible())
       |> check(overridden)
-      |> expect(override_payload |> by_text(exact: true) |> to_be_visible())
+      |> assert(override_payload |> by_text(exact: true) |> visible())
       |> uncheck(overridden)
-      |> expect(override_payload |> by_text(exact: true) |> to_be_visible())
+      |> assert(override_payload |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -189,7 +189,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/mystic-creatures")
       |> check(by_label("Griffin", exact: true))
-      |> expect("Selected creature: griffin" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Selected creature: griffin" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -205,20 +205,20 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/click-checkable")
       |> click(agree)
-      |> expect(to_have_text(log, "Log: click:yes change:yes/-"))
-      |> expect(to_be_checked(agree))
+      |> assert(text(log, "Log: click:yes change:yes/-"))
+      |> assert(checked(agree))
       |> click(agree)
-      |> expect(to_have_text(log, "Log: click:yes change:yes/- click:- change:no/-"))
-      |> expect(not_(to_be_checked(agree)))
+      |> assert(text(log, "Log: click:yes change:yes/- click:- change:no/-"))
+      |> refute(checked(agree))
       |> click(medium)
-      |> expect(to_have_text(log, ~r/ click:m change:no\/m$/))
-      |> expect(to_be_checked(medium))
+      |> assert(text(log, ~r/ click:m change:no\/m$/))
+      |> assert(checked(medium))
       # A click on a selected radio changes nothing, so only the click is sent.
       |> click(medium)
-      |> expect(to_have_text(log, ~r/ change:no\/m click:m$/))
+      |> assert(text(log, ~r/ change:no\/m click:m$/))
       |> click(notify)
-      |> expect(to_have_text(log, ~r/ click:m click:yes notify-change:yes$/))
-      |> expect(to_be_checked(notify))
+      |> assert(text(log, ~r/ click:m click:yes notify-change:yes$/))
+      |> assert(checked(notify))
     end
 
     # Like a browser, a click on a label clicks its control too. Each click
@@ -231,23 +231,23 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/label-clicks")
       |> click(by_text("Invisibility cloak", exact: true))
-      |> expect(to_have_text(log, "Log: click:yes change:yes,-,-,-"))
-      |> expect(:checkbox |> by_role(name: "Invisibility cloak") |> to_be_checked())
+      |> assert(text(log, "Log: click:yes change:yes,-,-,-"))
+      |> assert(:checkbox |> by_role(name: "Invisibility cloak") |> checked())
       |> click(by_text("Gryffindor", exact: true))
-      |> expect(to_have_text(log, ~r/ change:yes,-,-,gryffindor$/))
-      |> expect(:radio |> by_role(name: "Gryffindor") |> to_be_checked())
+      |> assert(text(log, ~r/ change:yes,-,-,gryffindor$/))
+      |> assert(:radio |> by_role(name: "Gryffindor") |> checked())
       |> click(by_text("Owl post", exact: true))
-      |> expect(to_have_text(log, ~r/gryffindor label click:yes change:yes,yes,-,gryffindor$/))
+      |> assert(text(log, ~r/gryffindor label click:yes change:yes,yes,-,gryffindor$/))
       |> click(by_text("Elder wand", exact: true))
-      |> expect(to_have_text(log, ~r/gryffindor pick change:yes,yes,yes,gryffindor$/))
+      |> assert(text(log, ~r/gryffindor pick change:yes,yes,yes,gryffindor$/))
       # An href="#" binding prevents the label's click from reaching the box.
       |> click(by_text("Sorting hat", exact: true))
-      |> expect(to_have_text(log, ~r/gryffindor sort$/))
-      |> expect(:checkbox |> by_role(name: "Sorting hat") |> to_be_checked(checked: false))
+      |> assert(text(log, ~r/gryffindor sort$/))
+      |> assert(:checkbox |> by_role(name: "Sorting hat") |> checked(checked: false))
       |> click(by_text("Accio", exact: true))
-      |> expect(to_have_text(log, ~r/ sort summon$/))
+      |> assert(text(log, ~r/ sort summon$/))
       |> click(by_text("Mischief managed", exact: true))
-      |> expect(to_have_text(log, ~r/ summon save$/))
+      |> assert(text(log, ~r/ summon save$/))
     end
 
     # The browser clicks the control at once, before the label's phx-click
@@ -262,11 +262,11 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/label-clicks")
       |> click(by_text("Familiar", exact: true))
-      |> expect(to_have_text(log, "Log: adopt familiar:yes,-"))
-      |> expect(to_be_checked(familiar))
+      |> assert(text(log, "Log: adopt familiar:yes,-"))
+      |> assert(checked(familiar))
       |> click(by_text("Patronus", exact: true))
-      |> expect(to_have_text(log, "Log: adopt familiar:yes,- banish click:yes familiar:yes,yes"))
-      |> expect(:checkbox |> by_role(name: "Patronus") |> to_have_count(0))
+      |> assert(text(log, "Log: adopt familiar:yes,- banish click:yes familiar:yes,yes"))
+      |> assert(:checkbox |> by_role(name: "Patronus") |> count(0))
     end
 
     # LiveView prevents the default of a click on an href="#" binding, even a
@@ -280,12 +280,12 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/label-clicks")
       |> click(by_text("Nimbus 2000", exact: true))
-      |> expect(:checkbox |> by_role(name: "Nimbus 2000") |> to_be_checked(checked: false))
-      |> expect(page_to_have_url(~r{/label-clicks$}))
+      |> assert(:checkbox |> by_role(name: "Nimbus 2000") |> checked(checked: false))
+      |> assert(page_url(~r{/label-clicks$}))
       |> click(by_text("Cast lumos", exact: true))
-      |> expect(to_have_text(log, "Log: sort"))
+      |> assert(text(log, "Log: sort"))
       |> click(by_text("Accio", exact: true))
-      |> expect(to_have_text(log, "Log: sort summon"))
+      |> assert(text(log, "Log: sort summon"))
     end
 
     # A browser reverts the toggle of a click whose default an href="#"
@@ -300,11 +300,11 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/label-clicks")
       |> click(quill)
-      |> expect(to_have_text(log, "Log: sort"))
-      |> expect(not_(to_be_checked(quill)))
+      |> assert(text(log, "Log: sort"))
+      |> refute(checked(quill))
       |> click(by_text("Quill", exact: true))
-      |> expect(to_have_text(log, "Log: sort sort"))
-      |> expect(not_(to_be_checked(quill)))
+      |> assert(text(log, "Log: sort sort"))
+      |> refute(checked(quill))
     end
 
     # Like Playwright's setChecked, check clicks the element its locator
@@ -319,17 +319,17 @@ defmodule Fluffy.Conformance.LiveActionTest do
         |> start_session()
         |> visit("/live/label-clicks")
         |> check(owl)
-        |> expect(to_have_text(log, "Log: label click:yes change:-,yes,-,-"))
+        |> assert(text(log, "Log: label click:yes change:-,yes,-,-"))
         |> check(owl)
         |> uncheck(owl)
-        |> expect(to_have_text(log, "Log: label click:yes change:-,yes,-,- label click:- change:-,-,-,-"))
+        |> assert(text(log, "Log: label click:yes change:-,yes,-,- label click:- change:-,-,-,-"))
 
       # The label's click still sends its phx-click before the check fails.
       assert_action_error(session, Fluffy.ActionabilityError, "did not change its state", fn ->
         check(session, by_text("Sorting hat", exact: true))
       end)
 
-      expect(session, to_have_text(log, ~r/ sort$/))
+      assert(session, text(log, ~r/ sort$/))
     end
 
     # Like Chromium and WebKit, a label that is already clicking its control
@@ -344,7 +344,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/label-clicks")
       |> click(by_text("Mirror A", exact: true))
-      |> expect(to_have_text(by_css("#log"), expected))
+      |> assert(text(by_css("#log"), expected))
     end
 
     @tag driver: driver
@@ -355,15 +355,15 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/click-bindings")
       |> click(by_text("Alpha", exact: true))
-      |> expect(to_have_text(log, "Log: select:alpha"))
+      |> assert(text(log, "Log: select:alpha"))
       |> click(by_role(:button, name: "Remove beta", exact: true))
-      |> expect(to_have_text(log, "Log: select:alpha remove:beta"))
+      |> assert(text(log, "Log: select:alpha remove:beta"))
       |> click(by_text("Gamma", exact: true))
-      |> expect(to_have_text(log, "Log: select:alpha remove:beta component-pick:gamma"))
+      |> assert(text(log, "Log: select:alpha remove:beta component-pick:gamma"))
       # The submit button has no binding of its own: the click reaches the
       # outer phx-click, then the button submits its form.
       |> click(by_role(:button, name: "Save", exact: true))
-      |> expect(to_have_text(log, "Log: select:alpha remove:beta component-pick:gamma outer save"))
+      |> assert(text(log, "Log: select:alpha remove:beta component-pick:gamma outer save"))
     end
 
     # LiveView's client sends an element's `value` property, which a div lacks
@@ -376,11 +376,11 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/click-bindings")
       |> click(by_text("Inspect div", exact: true))
-      |> expect(to_have_text(log, ~s(Log: inspect:name="div")))
+      |> assert(text(log, ~s(Log: inspect:name="div")))
       |> click(by_text("Inspect item", exact: true))
-      |> expect(to_have_text(log, ~s(Log: inspect:name="div" inspect:value=3)))
+      |> assert(text(log, ~s(Log: inspect:name="div" inspect:value=3)))
       |> press(by_label("Keyed"), "Enter")
-      |> expect(to_have_text(log, ~s(Log: inspect:name="div" inspect:value=3 inspect:key="custom",value="typed")))
+      |> assert(text(log, ~s(Log: inspect:name="div" inspect:value=3 inspect:key="custom",value="typed")))
     end
 
     # HTML disables a control in the first legend of a disabled fieldset nested
@@ -396,7 +396,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
 
       cond do
         clicks_nested_disabled_legend?(driver) ->
-          session |> click(feed) |> expect(to_have_text(log, "Log: feed"))
+          session |> click(feed) |> assert(text(log, "Log: feed"))
 
         driver == :playwright ->
           click(session, feed)
@@ -407,9 +407,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
 
       session
       |> click(by_text("Soothe Fluffy", exact: true))
-      |> expect(
-        to_have_text(log, if(clicks_nested_disabled_legend?(driver), do: "Log: feed soothe", else: "Log: soothe"))
-      )
+      |> assert(text(log, if(clicks_nested_disabled_legend?(driver), do: "Log: feed soothe", else: "Log: soothe")))
     end
 
     @tag driver: driver
@@ -423,9 +421,9 @@ defmodule Fluffy.Conformance.LiveActionTest do
 
       session
       |> click(by_text("Save by text", exact: true))
-      |> expect(to_have_text(by_css("#log"), "Log: save"))
+      |> assert(text(by_css("#log"), "Log: save"))
       |> click(by_text("Leave by text", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     # LiveView's link handler takes the click from the closest link before any
@@ -440,11 +438,11 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/click-bindings")
       |> click(by_text("Patch by text", exact: true))
-      |> expect(to_have_text(by_css("#tab"), "Tab: two"))
+      |> assert(text(by_css("#tab"), "Tab: two"))
       |> click(by_text("Alpha", exact: true))
-      |> expect(to_have_text(log, "Log: select:alpha"))
+      |> assert(text(log, "Log: select:alpha"))
       |> click(by_text("Navigate by text", exact: true))
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
+      |> assert("The secret chamber is open" |> by_text() |> visible())
     end
 
     # Only a LiveView link or href="#" has its default action prevented.
@@ -459,12 +457,12 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/click-bindings")
       |> click(by_role(:link, name: "Track here", exact: true))
-      |> expect(to_have_text(log, "Log: track"))
-      |> expect(page_to_have_url(page))
+      |> assert(text(log, "Log: track"))
+      |> assert(page_url(page))
       |> click(by_role(:button, name: "Track and save", exact: true))
-      |> expect(to_have_text(log, "Log: track track save"))
+      |> assert(text(log, "Log: track track save"))
       |> click(by_role(:link, name: "Track and leave", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -473,7 +471,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/click-bindings")
       |> click(by_role(:button, name: "Ping b", exact: true))
-      |> expect(to_have_text(by_css("#log"), "Log: ping:target-b"))
+      |> assert(text(by_css("#log"), "Log: ping:target-b"))
     end
 
     @tag driver: driver
@@ -485,7 +483,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> visit("/live/click-bindings")
       |> fill(input, "typed")
       |> click(input)
-      |> expect(to_have_text(by_css("#log"), "Log: pick-value:typed"))
+      |> assert(text(by_css("#log"), "Log: pick-value:typed"))
     end
 
     # The browser submits the form as the click finds it, before the reply to
@@ -496,8 +494,8 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/click-bindings")
       |> click(by_role(:button, name: "Rename and save", exact: true))
-      |> expect(to_have_text(by_css("#log"), "Log: rename save-name:Rex"))
-      |> expect(to_have_value(by_label("Name", exact: true), "Fido"))
+      |> assert(text(by_css("#log"), "Log: rename save-name:Rex"))
+      |> assert(value(by_label("Name", exact: true), "Fido"))
     end
 
     @tag driver: driver
@@ -508,17 +506,17 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/unchecked-controls")
       |> uncheck(by_label("Tag a", exact: true))
-      |> expect(to_have_text(last, "Last: change tag_ids=b bare=on solo=on colours=red,green plan=pro"))
+      |> assert(text(last, "Last: change tag_ids=b bare=on solo=on colours=red,green plan=pro"))
       |> click(by_label("Tag b", exact: true))
-      |> expect(to_have_text(last, "Last: change tag_ids=- bare=on solo=on colours=red,green plan=pro"))
+      |> assert(text(last, "Last: change tag_ids=- bare=on solo=on colours=red,green plan=pro"))
       |> uncheck(by_label("Bare", exact: true))
-      |> expect(to_have_text(last, "Last: change tag_ids=- bare=- solo=on colours=red,green plan=pro"))
+      |> assert(text(last, "Last: change tag_ids=- bare=- solo=on colours=red,green plan=pro"))
       |> uncheck(by_label("Solo", exact: true))
-      |> expect(to_have_text(last, "Last: solo tag_ids=- bare=- solo=- colours=- plan=-"))
+      |> assert(text(last, "Last: solo tag_ids=- bare=- solo=- colours=- plan=-"))
       |> select_option(by_label("Colours", exact: true), [])
-      |> expect(to_have_text(last, "Last: change tag_ids=- bare=- solo=- colours=- plan=pro"))
+      |> assert(text(last, "Last: change tag_ids=- bare=- solo=- colours=- plan=pro"))
       |> click(by_role(:button, name: "Save", exact: true))
-      |> expect(to_have_text(last, "Last: save tag_ids=- bare=- solo=- colours=- plan=pro"))
+      |> assert(text(last, "Last: save tag_ids=- bare=- solo=- colours=- plan=pro"))
     end
 
     @tag driver: driver
@@ -529,7 +527,7 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/unchecked-controls")
       |> select_option(by_label("Plan", exact: true), [])
-      |> expect(to_have_text(last, "Last: change tag_ids=a,b bare=on solo=on colours=red,green plan=-"))
+      |> assert(text(last, "Last: change tag_ids=a,b bare=on solo=on colours=red,green plan=-"))
     end
 
     @tag driver: driver
@@ -540,9 +538,9 @@ defmodule Fluffy.Conformance.LiveActionTest do
       |> start_session()
       |> visit("/live/unchecked-controls")
       |> fill(by_label("Note", exact: true), "typed")
-      |> expect(to_have_text(last, "Last: note-change note=meta"))
+      |> assert(text(last, "Last: note-change note=meta"))
       |> click(by_role(:button, name: "Save note", exact: true))
-      |> expect(to_have_text(last, "Last: note-save note=meta"))
+      |> assert(text(last, "Last: note-save note=meta"))
     end
   end
 

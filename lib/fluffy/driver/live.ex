@@ -702,6 +702,7 @@ defmodule Fluffy.Driver.Live do
   defp deadline(options), do: options |> Timeouts.get(&Timeouts.phoenix/0) |> TestTimeout.deadline()
 
   defp put_timeout(%Expect{} = expectation, timeout), do: Expect.Internal.merge_options(expectation, timeout: timeout)
+
   defp put_timeout(options, timeout), do: Keyword.put(options, :timeout, timeout)
 
   defp raise_navigated_away(operation, arguments, deadline) do

@@ -1,10 +1,11 @@
 defmodule Fluffy.Conformance.StaticHTTPVisitTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
+  alias Fluffy.Page
   alias Fluffy.Session
   alias Fluffy.Support.HTTPFixtures
 
@@ -23,12 +24,12 @@ defmodule Fluffy.Conformance.StaticHTTPVisitTest do
       session =
         session
         |> visit(HTTPFixtures.path(fixture, "/owls?state=open#summary"))
-        |> expect("Dynamic owl page" |> by_text() |> to_be_visible())
-        |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/owls?state=open#summary")))
-        |> expect(Fluffy.Expect.page_to_have_url(~r|/owls\?state=open#summary$|))
-        |> expect(not_(Fluffy.Expect.page_to_have_url(~r|/owls\?state=closed|)))
+        |> assert("Dynamic owl page" |> by_text() |> visible())
+        |> assert(page_url(HTTPFixtures.url(fixture, "/owls?state=open#summary")))
+        |> assert(page_url(~r|/owls\?state=open#summary$|))
+        |> refute(page_url(~r|/owls\?state=closed|))
 
-      assert Session.current_page(session).url ==
+      assert Page.url(Session.handle(session)) ==
                HTTPFixtures.url(fixture, "/owls?state=open#summary")
 
       assert [request] = HTTPFixtures.requests(fixture)
@@ -53,8 +54,8 @@ defmodule Fluffy.Conformance.StaticHTTPVisitTest do
 
       session
       |> visit(HTTPFixtures.path(fixture, "/start?from=visit#original"))
-      |> expect("Redirect destination" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/final?done=yes#result")))
+      |> assert("Redirect destination" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/final?done=yes#result")))
 
       assert Enum.map(HTTPFixtures.requests(fixture), fn request ->
                {request.method, request.path, request.query}
@@ -79,8 +80,8 @@ defmodule Fluffy.Conformance.StaticHTTPVisitTest do
 
       session
       |> visit(HTTPFixtures.path(fixture, "/source#details"))
-      |> expect("Inherited fragment" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/destination#details")))
+      |> assert("Inherited fragment" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/destination#details")))
     end
 
     @tag driver: driver

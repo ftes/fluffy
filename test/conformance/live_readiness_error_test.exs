@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveReadinessErrorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Playwright
@@ -15,7 +15,7 @@ defmodule Fluffy.Conformance.LiveReadinessErrorTest do
       |> visit("/live/nested")
       |> fill(by_label("Parent email"), "parent@hogwarts.example")
       |> click(by_role(:button, name: "Save parent"))
-      |> expect("Parent saved: parent@hogwarts.example" |> by_text() |> to_be_visible())
+      |> assert("Parent saved: parent@hogwarts.example" |> by_text() |> visible())
 
     # Parent patches can strip this class. Keep the regression deterministic if
     # a future LiveView release preserves it, and do not rely on a global socket.
@@ -27,7 +27,7 @@ defmodule Fluffy.Conformance.LiveReadinessErrorTest do
     session
     |> visit("/live/nested#after-parent-patch")
     |> click(by_role(:button, name: "Increment child"))
-    |> expect("Child count: 1" |> by_text() |> to_be_visible())
+    |> assert("Child count: 1" |> by_text() |> visible())
   end
 end
 

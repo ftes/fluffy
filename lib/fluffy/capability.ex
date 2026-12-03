@@ -45,7 +45,7 @@ defmodule Fluffy.Capability do
         live: :structural_subset
       },
       detail:
-        "Static and LiveView port Playwright's role, accessible-name and description computation to markup, for role locators and all their options, `to_have_role`, `to_have_accessible_name` and `to_have_accessible_description`. `checked:` and `selected:` read the controls' current state, and `include_hidden:` structural visibility. They do not interpret CSS-generated content, computed visibility or an input's JavaScript `indeterminate` property."
+        "Static and LiveView port Playwright's role, accessible-name and description computation to markup, for role locators and all their options and the `Fluffy.Assert` matchers `role`, `accessible_name` and `accessible_description`. `checked:` and `selected:` read the controls' current state, and `include_hidden:` structural visibility. They do not interpret CSS-generated content, computed visibility or an input's JavaScript `indeterminate` property."
     },
     %{
       id: :playwright_action_options,
@@ -311,7 +311,7 @@ defmodule Fluffy.Capability do
       feature: "URL matching",
       drivers: %{static: :equivalent, live: :equivalent},
       detail:
-        "page_to_have_url/2 takes what Playwright's toHaveURL takes: a string resolved against the base URL that must equal the URL, a regex, or a predicate over the URL as a %URI{}. Phoenix drivers match with Playwright.Isomorphic.UrlMatch."
+        "`Fluffy.Assert.page_url/2` takes what Playwright's `toHaveURL` takes: a string resolved against the base URL that must equal the URL, a regex, or a predicate over the URL as a `%URI{}`. Phoenix drivers match with `Playwright.Isomorphic.UrlMatch`."
     },
     %{
       id: :file_uploads,

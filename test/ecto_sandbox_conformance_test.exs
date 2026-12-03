@@ -1,9 +1,9 @@
 defmodule Fluffy.EctoSandboxConformanceTest do
   use ExUnit.Case, async: true
   use Playwright.Test
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Ecto.Adapters.SQL.Sandbox
@@ -64,7 +64,7 @@ defmodule Fluffy.EctoSandboxConformanceTest do
 
     session
     |> visit("/database")
-    |> expect("Static values: #{value}" |> by_text() |> to_be_visible())
+    |> assert("Static values: #{value}" |> by_text() |> visible())
   end
 
   test "a Phoenix session in a Task of the test uses its sandbox", %{value: value} do
@@ -73,7 +73,7 @@ defmodule Fluffy.EctoSandboxConformanceTest do
         :phoenix
         |> start_session(endpoint: Endpoint)
         |> visit("/database")
-        |> expect("Static values: #{value}" |> by_text() |> to_be_visible())
+        |> assert("Static values: #{value}" |> by_text() |> visible())
       end)
     )
   end
@@ -83,7 +83,7 @@ defmodule Fluffy.EctoSandboxConformanceTest do
     |> start_session(base_url: Server.base_url(), endpoint: Endpoint)
     |> Fluffy.Playwright.set_extra_http_headers(%{"x-fluffy-extra" => "1"})
     |> visit("/database")
-    |> expect("Static values: #{value}" |> by_text() |> to_be_visible())
+    |> assert("Static values: #{value}" |> by_text() |> visible())
   end
 
   for backend <- [:phoenix, :playwright] do
@@ -100,18 +100,18 @@ defmodule Fluffy.EctoSandboxConformanceTest do
 
       session
       |> visit("/database")
-      |> expect("Static values: #{value}" |> by_text() |> to_be_visible())
+      |> assert("Static values: #{value}" |> by_text() |> visible())
       |> click(by_role(:link, name: "Open database LiveView", exact: true))
-      |> expect("Live values: #{value}" |> by_text() |> to_be_visible())
-      |> expect("Component count: 1" |> by_text() |> to_be_visible())
-      |> expect("Async count: 1" |> by_text() |> to_be_visible(), timeout: 1_000)
-      |> expect("Delayed count: 1" |> by_text() |> to_be_visible(), timeout: 1_000)
-      |> expect("Nested count: 1" |> by_text() |> to_be_visible(), timeout: 1_000)
+      |> assert("Live values: #{value}" |> by_text() |> visible())
+      |> assert("Component count: 1" |> by_text() |> visible())
+      |> assert("Async count: 1" |> by_text() |> visible(), timeout: 1_000)
+      |> assert("Delayed count: 1" |> by_text() |> visible(), timeout: 1_000)
+      |> assert("Nested count: 1" |> by_text() |> visible(), timeout: 1_000)
       |> click(by_role(:button, name: "Insert event", exact: true))
-      |> expect("Live values: event, #{value}" |> by_text() |> to_be_visible())
-      |> expect("Component count: 2" |> by_text() |> to_be_visible())
+      |> assert("Live values: event, #{value}" |> by_text() |> visible())
+      |> assert("Component count: 2" |> by_text() |> visible())
       |> click(by_role(:link, name: "Back to database page", exact: true))
-      |> expect("Static values: event, #{value}" |> by_text() |> to_be_visible())
+      |> assert("Static values: event, #{value}" |> by_text() |> visible())
 
       if backend == :playwright do
         assert_receive {:fluffy_test_sandbox_allow, Repo, child} when is_pid(child)
@@ -128,7 +128,7 @@ defmodule Fluffy.EctoSandboxConformanceTest do
     :phoenix
     |> start_session(base_url: Server.base_url(), endpoint: Endpoint)
     |> visit("/database")
-    |> expect("Static values: #{value}" |> by_text() |> to_be_visible())
+    |> assert("Static values: #{value}" |> by_text() |> visible())
 
     assert Process.info(self(), :trap_exit) == {:trap_exit, false}
   end
@@ -145,7 +145,7 @@ defmodule Fluffy.EctoSandboxConformanceTest do
       :playwright
       |> start_session(base_url: Server.base_url(), endpoint: Endpoint)
       |> visit(unquote(path))
-      |> expect("Lumos" |> by_text() |> to_be_visible())
+      |> assert("Lumos" |> by_text() |> visible())
 
       assert_receive {:fluffy_test_sandbox_allow, Repo, _child}
     end
@@ -155,7 +155,7 @@ defmodule Fluffy.EctoSandboxConformanceTest do
     :playwright
     |> start_session(base_url: Server.base_url(), endpoint: Endpoint)
     |> visit("/live/lumos-own-hook")
-    |> expect("Lumos" |> by_text() |> to_be_visible())
+    |> assert("Lumos" |> by_text() |> visible())
 
     # The endpoint plug and the hook's static render allow the request process first.
     {live_view, [_ | _] = requests} = allowed_until_live_view([])
@@ -178,11 +178,11 @@ defmodule Fluffy.EctoSandboxConformanceTest do
     refute Map.has_key?(Fluffy.Session.context(second), :browser_id)
     refute Fluffy.Session.context(first).browser_context == Fluffy.Session.context(second).browser_context
 
-    first |> visit("/database") |> expect(value |> by_text() |> to_be_visible())
-    second |> visit("/database") |> expect(value |> by_text() |> to_be_visible())
+    first |> visit("/database") |> assert(value |> by_text() |> visible())
+    second |> visit("/database") |> assert(value |> by_text() |> visible())
 
-    first |> visit("/database") |> expect(value |> by_text() |> to_be_visible())
-    second |> visit("/database") |> expect(value |> by_text() |> to_be_visible())
+    first |> visit("/database") |> assert(value |> by_text() |> visible())
+    second |> visit("/database") |> assert(value |> by_text() |> visible())
   end
 
   defp allowed_until_live_view(requests) do

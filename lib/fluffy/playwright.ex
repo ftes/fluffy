@@ -778,7 +778,7 @@ defmodule Fluffy.Playwright do
 
       Playwright.evaluate(session, "selector => document.querySelector(selector).textContent", "#status")
 
-  To assert on page state, prefer `Fluffy.Expect`, which retries; a value read
+  To assert on page state, prefer `Fluffy.Assert`, which retries; a value read
   here is checked once.
 
   Compare a returned value explicitly, never by its truthiness: JavaScript and

@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -31,8 +31,8 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/links/start"))
       |> click(by_text("Delete potion", exact: true))
-      |> expect(:heading |> by_role(name: "Deleted", exact: true) |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/links/delete?from=link#done")))
+      |> assert(:heading |> by_role(name: "Deleted", exact: true) |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/links/delete?from=link#done")))
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.method == "POST"
@@ -64,7 +64,7 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/links/start"))
       |> click(by_css("#nested-action-target"))
-      |> expect(:heading |> by_role(name: "Inner action", exact: true) |> to_be_visible())
+      |> assert(:heading |> by_role(name: "Inner action", exact: true) |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.method == "POST"
@@ -89,10 +89,8 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/links/start"))
       |> click(by_text("Search", exact: true))
-      |> expect(:heading |> by_role(name: "Results", exact: true) |> to_be_visible())
-      |> expect(
-        Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/links/search?_csrf_token=csrf-token&_method=get"))
-      )
+      |> assert(:heading |> by_role(name: "Results", exact: true) |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/links/search?_csrf_token=csrf-token&_method=get")))
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.method == "GET"
@@ -115,7 +113,7 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/links/start"))
       |> click(by_text("Update", exact: true))
-      |> expect(:heading |> by_role(name: "Updated", exact: true) |> to_be_visible())
+      |> assert(:heading |> by_role(name: "Updated", exact: true) |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.method == "POST"
@@ -142,7 +140,7 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/links/start"))
       |> click(by_text("Delete", exact: true))
-      |> expect(:heading |> by_role(name: "Redirect complete", exact: true) |> to_be_visible())
+      |> assert(:heading |> by_role(name: "Redirect complete", exact: true) |> visible())
 
       [_source, submission, redirected] = HTTPFixtures.requests(fixture)
       assert submission.method == "POST"
@@ -169,10 +167,10 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
     |> then(fn session ->
       pending = wait_for(session, Event.popup())
       click(session, by_text("Delete", exact: true))
-      expect(session, Fluffy.Expect.page_to_have_url(opener_url))
+      assert(session, page_url(opener_url))
       switch_page(session, await(pending))
     end)
-    |> expect(:heading |> by_role(name: "Deleted in popup", exact: true) |> to_be_visible())
+    |> assert(:heading |> by_role(name: "Deleted in popup", exact: true) |> visible())
 
     [_source, submission] = HTTPFixtures.requests(fixture)
     assert submission.method == "POST"
@@ -190,7 +188,7 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
       |> start_session()
       |> visit("/live/phoenix-html-link?action=#{URI.encode_www_form(action)}")
       |> click(by_text("Delete from LiveView", exact: true))
-      |> expect(:heading |> by_role(name: "Deleted from LiveView", exact: true) |> to_be_visible())
+      |> assert(:heading |> by_role(name: "Deleted from LiveView", exact: true) |> visible())
 
       [submission] = HTTPFixtures.requests(fixture)
       assert submission.method == "POST"
@@ -211,7 +209,7 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
       |> start_session()
       |> visit("/live/phoenix-html-link?action=#{URI.encode_www_form(action)}")
       |> click(by_text("Release owl", exact: true))
-      |> expect(:heading |> by_role(name: "Owl released", exact: true) |> to_be_visible())
+      |> assert(:heading |> by_role(name: "Owl released", exact: true) |> visible())
 
       assert [%{method: "POST", body: "_csrf_token=live-csrf&_method=delete"}] = HTTPFixtures.requests(fixture)
     end
@@ -257,8 +255,8 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
       assert Playwright.Dialog.message(dialog) == "Delete?\nThis cannot be undone."
       Playwright.Dialog.accept!(dialog)
     end)
-    |> expect_event(Event.dialog(), &click(&1, by_text("Delete with confirmation", exact: true)))
-    |> expect(:heading |> by_role(name: "Deleted after confirmation", exact: true) |> to_be_visible())
+    |> assert_event(Event.dialog(), &click(&1, by_text("Delete with confirmation", exact: true)))
+    |> assert(:heading |> by_role(name: "Deleted after confirmation", exact: true) |> visible())
 
     assert [_source, submission] = HTTPFixtures.requests(fixture)
     assert submission.path == "/links/delete"
@@ -285,9 +283,9 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
     |> start_session()
     |> visit(HTTPFixtures.path(fixture, "/links/start"))
     |> once(Event.dialog(), &Playwright.Dialog.dismiss!/1)
-    |> expect_event(Event.dialog(), &click(&1, by_text("Delete with confirmation", exact: true)))
-    |> expect(Fluffy.Expect.page_to_have_url(source_url))
-    |> expect(:heading |> by_role(name: "Before confirmation", exact: true) |> to_be_visible())
+    |> assert_event(Event.dialog(), &click(&1, by_text("Delete with confirmation", exact: true)))
+    |> assert(page_url(source_url))
+    |> assert(:heading |> by_role(name: "Before confirmation", exact: true) |> visible())
 
     assert [_source] = HTTPFixtures.requests(fixture)
   end
@@ -310,7 +308,7 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
     |> start_session()
     |> visit(HTTPFixtures.path(fixture, "/links/start"))
     |> click(by_text("Delete without a browser", exact: true))
-    |> expect(:heading |> by_role(name: "Deleted structurally", exact: true) |> to_be_visible())
+    |> assert(:heading |> by_role(name: "Deleted structurally", exact: true) |> visible())
 
     assert [_source, submission] = HTTPFixtures.requests(fixture)
     assert submission.path == "/links/delete"
@@ -327,7 +325,7 @@ defmodule Fluffy.Conformance.PhoenixHTMLLinkActionTest do
     |> start_session()
     |> visit(HTTPFixtures.path(fixture, "/links/start"))
     |> click(by_role(:link, name: "Next", exact: true))
-    |> expect(:heading |> by_role(name: "Next", exact: true) |> to_be_visible())
+    |> assert(:heading |> by_role(name: "Next", exact: true) |> visible())
 
     [_source, navigation] = HTTPFixtures.requests(fixture)
     assert navigation.method == "GET"

@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.FocusActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -15,10 +15,10 @@ defmodule Fluffy.Conformance.FocusActionTest do
     with_html(:playwright, html, fn session ->
       session
       |> focus(first)
-      |> expect(to_be_focused(first))
+      |> assert(focused(first))
       |> focus(second)
-      |> expect(not_(to_be_focused(first)))
-      |> expect(to_be_focused(second))
+      |> refute(focused(first))
+      |> assert(focused(second))
     end)
   end
 
@@ -32,9 +32,9 @@ defmodule Fluffy.Conformance.FocusActionTest do
       session
       |> focus(first)
       |> blur(second)
-      |> expect(to_be_focused(first))
+      |> assert(focused(first))
       |> blur(first)
-      |> expect(not_(to_be_focused(first)))
+      |> refute(focused(first))
     end)
   end
 
@@ -48,8 +48,8 @@ defmodule Fluffy.Conformance.FocusActionTest do
       session
       |> focus(field)
       |> focus(note)
-      |> expect(to_be_focused(field))
-      |> expect(not_(to_be_focused(note)))
+      |> assert(focused(field))
+      |> refute(focused(note))
     end)
   end
 
@@ -67,8 +67,8 @@ defmodule Fluffy.Conformance.FocusActionTest do
       session
       |> focus(field)
       |> select_option(plan, "Pro")
-      |> expect(to_be_focused(field))
-      |> expect(not_(to_be_focused(plan)))
+      |> assert(focused(field))
+      |> refute(focused(plan))
     end)
   end
 
@@ -83,8 +83,8 @@ defmodule Fluffy.Conformance.FocusActionTest do
       session
       |> focus(by_label("Current"))
       |> focus(by_label("Blocked"))
-      |> expect("Current" |> by_label() |> to_be_focused())
-      |> expect("Blocked" |> by_label() |> to_be_focused() |> not_())
+      |> assert("Current" |> by_label() |> focused())
+      |> refute("Blocked" |> by_label() |> focused())
     end)
   end
 
@@ -101,8 +101,8 @@ defmodule Fluffy.Conformance.FocusActionTest do
       for action <- [
             fn -> focus(session, locator) end,
             fn -> blur(session, locator) end,
-            fn -> expect(session, to_be_focused(locator)) end,
-            fn -> expect(session, not_(to_be_focused(locator))) end
+            fn -> assert(session, focused(locator)) end,
+            fn -> refute(session, focused(locator)) end
           ] do
         error = assert_raise Fluffy.CapabilityError, action
         assert error.driver == unquote(driver)
@@ -115,7 +115,7 @@ defmodule Fluffy.Conformance.FocusActionTest do
     with_html(:playwright, ~s(<input aria-label="Name">), fn session ->
       session
       |> fill(by_label("Name"), "Hermione")
-      |> expect(to_be_focused(by_label("Name")))
+      |> assert(focused(by_label("Name")))
     end)
   end
 end

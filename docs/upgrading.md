@@ -7,6 +7,45 @@ From an earlier release, also read the changelog up to 0.8. The 0.8 change most 
 to bite: LiveView sessions see the root layout and portal content, so a locator that
 matched once can now match twice.
 
+## Assertions and PhoenixTest helpers
+
+`Fluffy.Assert` is the assertion API. Existing calls to it keep their names.
+Replace `import Fluffy.Expect` with `use Fluffy.Assert` after `use Playwright.Test`.
+Replace `expect(check)` with `assert(check)`, `expect(not_(check))` with
+`refute(check)`, and `expect_event` with `assert_event`. Keep options on the
+constructor or the assertion call. For example:
+
+```diff
+-|> expect(to_be_visible(by_text("Potion brewed")))
+-|> expect(not_(page_to_have_url("/potions/new")))
++|> assert_has(by_text("Potion brewed"))
++|> refute(page_url("/potions/new"))
+```
+
+In locator assertions, drop `to_be_` or `to_have_` (`to_be_checked` becomes `checked`,
+`to_have_count` becomes `count`). For page assertions, keep `page_` (`page_to_have_title`
+becomes `page_title`, `page_to_have_url` becomes `page_url`, and `page_to_have_opener`
+becomes `page_opener`). In release-candidate suites, `to_contain_text` and
+`to_contain_class` become `contain_text` and `contain_class`, screenshot and ARIA
+snapshot constructors are `match_screenshot` and `match_aria_snapshot` (with a
+`page_` prefix for page snapshots), and `to_pass` becomes `pass`. `poll` keeps its
+name in `Fluffy.Assert`. Constructors still return `Fluffy.Expect.t()`. Option types
+live in `Fluffy.Assert`: use `Fluffy.Assert.option()`
+for assertion options and the constructor's name for its option type, for example
+`Fluffy.Assert.checked_option()`. The text matcher type is `Fluffy.Assert.text_expectation()`.
+
+`Fluffy.PhoenixTest` is removed. Replace its import with `import Fluffy`,
+`import Fluffy.Locator` and `use Fluffy.Assert`. Use `start_session(:phoenix, conn: conn)`
+before `visit` when passing a prepared connection. Where a helper matched
+`%Fluffy.PhoenixTest.Session{}`, match `%Fluffy.Session{}` and use it directly
+instead of accessing `.session`. Replace `within` scopes with scoped locators,
+and replace bare `submit()` with an explicit form locator or a click on its submit button.
+See [Coming from PhoenixTest](migration-from-phoenix-test.md) for action and assertion
+mappings. In 0.8, `count:` and `at:` include hidden matches, and `query_params:`
+requires an exact query match; keep those semantics when replacing the helpers.
+`Fluffy.Session.private`, which held the facade's per-handle scope and form state,
+is also removed.
+
 ## Setup
 
 - Install the pinned driver and a browser with `mix playwright.install chromium`.
@@ -80,8 +119,8 @@ matched once can now match twice.
   and navigations are bounded only by the test's timeout.
 - `config :fluffy, base_url:` is removed: set Playwright's `base_url`
   ([Configuration](installation.md#configuration)).
-- In native Fluffy calls, replace `timeout: 0` with `timeout: :once`; `0` now raises, as it
-  means no timeout in Playwright. `Fluffy.PhoenixTest` facade calls keep `0`. For no limit,
+- Replace `timeout: 0` with `timeout: :once` for a single check;
+  Fluffy rejects `0`, which means no timeout in Playwright. For no limit,
   pass `:infinity`. Playwright actions, waits, `reload`, `go_back` and `go_forward` raise
   `ArgumentError` for `:once` instead of timing out after 1ms; pass a positive timeout.
 - Calls that have no timeout in Playwright take no `timeout:`: `Fluffy.Playwright.evaluate`
@@ -112,7 +151,7 @@ matched once can now match twice.
   Playwright; on Playwright, assert on `Fluffy.Event.response/1` instead.
 - Replace `setup context do Fluffy.Test.setup(context) end` with `use Playwright.Test`
   after `ConnCase`, directly or in your case template. Starting a session outside a
-  registered test raises, including for Phoenix-only and facade suites.
+  registered test raises, including for Phoenix-only suites.
 - Replace `Fluffy.Playwright.trace/2`, `artifact_dir` and `trace_dir` with Playwright Test's
   artifact settings. For the suite, use `config :playwright, :test, trace: :retain_on_failure,
   screenshot: :only_on_failure`. For a module, use `use Playwright.Test, trace: :on`;
@@ -140,7 +179,7 @@ matched once can now match twice.
   `by_css("[data-owl=\"hedwig\"]")`.
 - `filter/2` takes no `exact:`, as in Playwright. Match a whole text with a regex, such as
   `filter(has_text: ~r/^Pro$/)`, which works on every driver.
-- `page_url`/`page_to_have_url` and `Fluffy.Playwright.route/4` take URLs as Playwright
+- `page_url` and `Fluffy.Playwright.route/4` take URLs as Playwright
   does: a string, a regex or a predicate, which gets a `%URI{}` as before.
   Replace `page_url(path: "/potions")` with `page_path("/potions")` in `Fluffy.Assert`.
   Use `page_path("/potions", params: %{state: "brewing"})` for a flat query subset,
@@ -148,8 +187,7 @@ matched once can now match twice.
 - A regex is a JavaScript `RegExp` on every driver: PCRE-only syntax such as `\A`, `\z`,
   `(?i)` or the `x` modifier raises `ArgumentError` on Static and LiveView too. Use `^`, `$`
   and the `i` modifier, or a `Playwright.RegExp` for JavaScript-only syntax.
-- The `Fluffy.Expect.checked_option` type is `to_be_checked_option`.
-  `Fluffy.Locator.describe`, `new` and `append` are internal; `inspect/1` renders a locator.
+- `Fluffy.Locator.describe`, `new` and `append` are internal; `inspect/1` renders a locator.
 - A failed navigation raises `Fluffy.OperationError` instead of a `RuntimeError` on both
   backends. Its `cause` is Playwright's exception, as for a failed action, or a message
   from Fluffy: a Phoenix visit that was aborted or redirected too often, a LiveView that
@@ -168,11 +206,6 @@ matched once can now match twice.
 - Before a Phoenix session's first `visit`, page operations (actions, expectations,
   `reload`, `unwrap`, `open_browser`) raise `ArgumentError` instead of mostly
   `FunctionClauseError`.
-- `Fluffy.PhoenixTest` takes and returns a plain `Fluffy.Session`, and
-  `Fluffy.PhoenixTest.Session` is removed: replace `facade.session` with the session itself,
-  and a match on `%Fluffy.PhoenixTest.Session{}` with `%Fluffy.Session{}`. Drop helpers
-  that only unwrap and rewrap the session around native calls. Native locators still
-  need explicit scoping inside a facade `within`.
 
 ## Workarounds that can go
 
@@ -216,12 +249,12 @@ that passed on 0.8 act differently:
   `render_click`, and a click on text inside a button, link or label did nothing. A
   click inside a LiveView link patches or navigates, even past a closer `phx-click`, and
   `href="#"` has no default action.
-- As in Playwright, a label takes its control's enabled state, so `to_be_enabled` and
-  `to_be_disabled` on a label follow its control, and `check` and `uncheck` on a label
+- As in Playwright, a label takes its control's enabled state, so `enabled` and
+  `disabled` on a label follow its control, and `check` and `uncheck` on a label
   click the label, sending its `phx-click` too.
 - As in Playwright, `disabled` only disables native form controls, so a `disabled` link
   or `div` is clickable, while text inside a disabled button is disabled too.
-- Use `to_have_value` on an input, textarea, select or its label. For other elements,
+- Use `value` on an input, textarea, select or its label. For other elements,
   assert their text or `value` attribute instead.
 - Events carry what the browser sends: the form's current serialization, so an
   unchecked checkbox no longer sends its rendered value, a control's current `value`,
@@ -230,30 +263,23 @@ that passed on 0.8 act differently:
 - `by_role` follows Playwright's role and name rules. Landmarks, lists, list items and
   dialogs no longer take a name from their content: name them with `aria-label` or
   `aria-labelledby`.
-- Chained locators, `filter(has:)` and `within/3` search descendants only, so they no
+- Chained locators and `filter(has:)` search descendants only, so they no
   longer match their scope element; `by_text` under a parent still matches the parent,
   as on Playwright.
 - Visibility ignores `aria-hidden`, as in Playwright, while `<input type="hidden">`,
   descendants of `hidden`, `<title>`, `<script>`, `<template>` and similar content count
-  as hidden. So a facade `assert_has("input#flag[value='true']")` on a hidden input
-  fails; use `assert_has("input#flag", value: "true")`, which adds no visibility
-  requirement.
-- The facade's `count:` and `at:` count visible matches only, as PhoenixTest.Playwright
-  did, so `assert_has("input[type=hidden]", count: 1)` now fails. Check DOM presence with
-  a native count: `assert(session, count(by_css("input[type=hidden]"), 1))`.
+  as hidden. Use `assert(value(by_css("input#flag"), "true"))` to check a hidden
+  input's value, or `assert(attached(locator))` to check DOM presence.
 - On Static and LiveView the options of a dropdown `<select>` are now hidden, as on
-  Playwright, so `assert_has("#house option", text: "Ravenclaw")`,
-  `assert_has("option[selected]", ...)` and native visibility assertions on them fail. Check the
-  selection with the facade's `assert_has("#house", selected: "Ravenclaw")` or
-  `by_role(:option, selected: true)`, and count options natively
+  Playwright. Check the select's `value` or the text of `by_role(:option, selected: true)`,
+  and use `count` to check available options
   ([Selects and options](actions.md#selects-and-options)).
 - Text matching skips `<script>` and `<style>`, as in Playwright, even as the matched
-  element, so `assert_has("script", text: "...")` fails. Match attributes with a native
+  element. Match attributes with a
   count (`assert(session, count(by_css("script[nonce]"), 1))`), or read the text
   with `Fluffy.text_content(session, by_css("script#data"))`, on every driver.
 - `select_option` with `[]` deselects every option, and a list mixing values with
   option maps raises. The `values` assertion requires a multiple select.
-- The facade's `click_button` no longer matches `<input type="file">`.
 - LiveView `set_input_files` raises unless the upload's form has an id.
 - A `phx-trigger-action` form is submitted from mount or a pushed render, as LiveView's
   client does, and a link, form or redirect to another origin ends at a page with that URL

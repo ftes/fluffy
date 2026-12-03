@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.StaticHTTPFormTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -39,9 +39,9 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> fill(by_label("Query"), "fluffy test")
       |> click(by_role(:button, name: "Search"))
-      |> expect("Search results" |> by_text() |> to_be_visible())
-      |> expect(
-        Fluffy.Expect.page_to_have_url(
+      |> assert("Search results" |> by_text() |> visible())
+      |> assert(
+        page_url(
           HTTPFixtures.url(
             fixture,
             "/forms/search?token=abc&query=fluffy+test&scope=open&sort=newest&commit=Search#results"
@@ -81,7 +81,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> fill(by_label("Query"), "fluffy test")
       |> submit(by_css("#search-form"))
-      |> expect("Search results" |> by_text() |> to_be_visible())
+      |> assert("Search results" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.method == "GET"
@@ -109,7 +109,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_text("Search", exact: true))
-      |> expect("Search results" |> by_text() |> to_be_visible())
+      |> assert("Search results" |> by_text() |> visible())
 
       assert [_source, %{query: "query=fluffy&commit=on"}] = HTTPFixtures.requests(fixture)
     end
@@ -138,7 +138,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_text("Restricted section", exact: true))
       |> click(by_text("Alohomora", exact: true))
-      |> expect("Search results" |> by_text() |> to_be_visible())
+      |> assert("Search results" |> by_text() |> visible())
 
       assert [_source, %{query: "scope=forbidden&commit=on"}] = HTTPFixtures.requests(fixture)
     end
@@ -169,10 +169,10 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_text("Gryffindor", exact: true))
-      |> expect(:heading |> by_role(name: "Houses") |> to_be_visible())
+      |> assert(:heading |> by_role(name: "Houses") |> visible())
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_text("Alohomora", exact: true))
-      |> expect(:heading |> by_role(name: "Search results") |> to_be_visible())
+      |> assert(:heading |> by_role(name: "Search results") |> visible())
 
       assert [_source, %{path: "/forms/houses"}, _again, %{query: "commit=on"}] = HTTPFixtures.requests(fixture)
     end
@@ -255,9 +255,9 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
         |> visit(HTTPFixtures.path(fixture, "/forms/start"))
         |> fill(by_label("Note"), "edited")
         |> submit(by_css("#note"), timeout: 2_000)
-        |> expect("Draft" |> by_text() |> to_be_visible())
-        |> expect("Note" |> by_label() |> to_have_value("edited"))
-        |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/forms/start")))
+        |> assert("Draft" |> by_text() |> visible())
+        |> assert("Note" |> by_label() |> value("edited"))
+        |> assert(page_url(HTTPFixtures.url(fixture, "/forms/start")))
 
         assert [_source, %{method: "POST", body: "note=edited"}] = HTTPFixtures.requests(fixture)
       end
@@ -278,8 +278,8 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> submit(by_css("#export"), timeout: 2_000)
-      |> expect("Exports" |> by_text() |> to_be_visible())
-      |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/forms/start")))
+      |> assert("Exports" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/forms/start")))
 
       assert [_source, %{method: "POST"}] = HTTPFixtures.requests(fixture)
     end
@@ -310,8 +310,8 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> fill(by_label("First"), "updated")
       |> fill(by_label("Notes"), "line one")
       |> click(by_role(:button, name: "Send owl"))
-      |> expect("Owl sent" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/forms/submit?source=form#receipt")))
+      |> assert("Owl sent" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/forms/submit?source=form#receipt")))
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.method == "POST"
@@ -350,7 +350,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> fill(by_label("First"), "updated")
       |> click(by_role(:button, name: "Send owl"))
-      |> expect("Owl sent" |> by_text() |> to_be_visible())
+      |> assert("Owl sent" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -393,7 +393,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body == "confirmed=yes"
@@ -441,7 +441,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> fill(by_label("Notes"), "first\nsecond")
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -474,7 +474,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> uncheck(by_role(:checkbox, name: "One"))
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body == "items%5B%5D=two&commit=Save"
@@ -509,7 +509,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_role(:button, name: "Search"))
-      |> expect("Overridden" |> by_text() |> to_be_visible())
+      |> assert("Overridden" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.method == "POST"
@@ -539,7 +539,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body == "symbols=a+b%2Bc%7Ed%21*%28%29%C3%A9"
@@ -577,7 +577,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body == "_charset_=UTF-8&plan=current&label=Gold+plan"
@@ -604,7 +604,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body == "kept=yes"
@@ -635,7 +635,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body == "legend=Second"
@@ -666,7 +666,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> click(by_role(:button, name: "Enter the common room"))
-      |> expect("Common room" |> by_text() |> to_be_visible())
+      |> assert("Common room" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -697,7 +697,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> select_option(by_label("Plan"), [])
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body == "kept=yes"
@@ -728,8 +728,8 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
         session
         |> visit(HTTPFixtures.path(fixture, "/forms/start"))
         |> click(by_role(:button, name: "Save"))
-        |> expect("Redirected receipt" |> by_text() |> to_be_visible())
-        |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/forms/receipt")))
+        |> assert("Redirected receipt" |> by_text() |> visible())
+        |> assert(page_url(HTTPFixtures.url(fixture, "/forms/receipt")))
 
         [_source, submission, redirected] = HTTPFixtures.requests(fixture)
         assert submission.method == "POST"
@@ -774,7 +774,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
     |> fill(by_label("Number"), "many")
     |> fill(by_label("URL"), "not a url")
     |> click(by_role(:button, name: "Save"))
-    |> expect("Saved" |> by_text() |> to_be_visible())
+    |> assert("Saved" |> by_text() |> visible())
 
     [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -800,7 +800,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/forms/start"))
       |> submit(by_css("#note"), timeout: 2_000)
-      |> expect("Draft" |> by_text() |> to_be_visible())
+      |> assert("Draft" |> by_text() |> visible())
     end
   end
 
@@ -816,8 +816,8 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
     |> start_session()
     |> visit(HTTPFixtures.path(fixture, "/forms/start?q=fluffy"))
     |> submit(by_css("#note"), timeout: 2_000)
-    |> expect("Draft" |> by_text() |> to_be_visible())
-    |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/forms/start?q=fluffy#results")))
+    |> assert("Draft" |> by_text() |> visible())
+    |> assert(page_url(HTTPFixtures.url(fixture, "/forms/start?q=fluffy#results")))
 
     assert [_source] = HTTPFixtures.requests(fixture)
   end
@@ -841,7 +841,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
     |> start_session()
     |> visit(HTTPFixtures.path(fixture, "/forms/start"))
     |> submit(by_css("#note"), timeout: 2_000)
-    |> expect("Intercepted" |> by_text() |> to_be_visible())
+    |> assert("Intercepted" |> by_text() |> visible())
 
     assert [_source] = HTTPFixtures.requests(fixture)
   end
@@ -867,7 +867,7 @@ defmodule Fluffy.Conformance.StaticHTTPFormTest do
       |> fill(by_label("Title"), "Draft")
       |> once(Fluffy.Event.dialog(), unquote(handle))
       |> submit(by_css("#note"), timeout: 2_000)
-      |> expect(unquote(heading) |> by_text() |> to_be_visible())
+      |> assert(unquote(heading) |> by_text() |> visible())
 
       assert length(HTTPFixtures.requests(fixture)) == unquote(requests)
     end

@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.UnwrapTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
   import Phoenix.ConnTest, only: [get: 2]
@@ -71,7 +71,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
 
       assert Session.page_state(session).conn == conn
       assert Session.current_page(session).document_id == document
-      expect(session, "The guardian sleeps" |> by_text() |> to_be_visible())
+      assert(session, "The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: :static
@@ -85,7 +85,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
         |> fill(by_label("Name"), "Hermione")
 
       assert unwrap_and_return(session, fn _conn -> :read end) == :read
-      expect(session, "Name" |> by_label() |> to_have_value("Hermione"))
+      assert(session, "Name" |> by_label() |> value("Hermione"))
     end
 
     @tag driver: :live
@@ -93,11 +93,11 @@ defmodule Fluffy.Conformance.UnwrapTest do
       session =
         :phoenix
         |> start_session()
-        |> visit("/live/facade-locators/tracked")
-        |> fill(by_label("One"), "Hermione")
+        |> visit("/live/locator-fixtures/form")
+        |> fill(by_label("Owl"), "Hedwig")
 
       assert unwrap_and_return(session, fn %View{} -> :read end) == :read
-      expect(session, "One" |> by_label() |> to_have_value("Hermione"))
+      assert(session, "Owl" |> by_label() |> value("Hedwig"))
     end
 
     @tag driver: :live
@@ -108,7 +108,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
         unwrap_and_return(session, fn %View{} = view -> Phoenix.LiveViewTest.render_click(view, "increment") end)
 
       assert html =~ "Sleeping heads: 1"
-      expect(session, "Sleeping heads: 1" |> by_text() |> to_be_visible())
+      assert(session, "Sleeping heads: 1" |> by_text() |> visible())
     end
 
     @tag driver: :live
@@ -132,8 +132,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
       assert Session.current_driver(session) == :static
 
       session
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: :live
@@ -166,7 +166,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
 
       assert unwrap_and_return(session, &BrowserPage.title!/1) == "Fluffy test stage"
       assert unwrap_and_return(session, fn _page -> {:error, :native} end) == {:error, :native}
-      expect(session, "Page" |> by_text() |> to_be_visible())
+      assert(session, "Page" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -179,8 +179,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
              end) == :read
 
       session
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -221,7 +221,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
       |> visit("/live/no-content?" <> URI.encode_query(to: HTTPFixtures.path(fixture, "/save")))
       |> submit(by_css("#http-form"))
       |> unwrap(fn %Plug.Conn{status: 204} = conn -> get(conn, "/chamber") end)
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     test "accepts the unchanged current conn and remains pipeable" do
@@ -230,7 +230,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
       session
       |> visit("/chamber")
       |> unwrap(fn %Plug.Conn{} = conn -> conn end)
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     test "passes the current conn, requires its replacement, and reconciles response state" do
@@ -246,7 +246,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
               resp_body: "<!doctype html><html><body><p>Native replacement</p></body></html>"
           }
         end)
-        |> expect("Native replacement" |> by_text() |> to_be_visible())
+        |> assert("Native replacement" |> by_text() |> visible())
 
       assert Session.page_state(session).conn.status == 202
     end
@@ -272,8 +272,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
           assert set_cookie =~ "_fluffy_test="
           conn
         end)
-        |> expect(Fluffy.Expect.page_to_have_url("/live/session"))
-        |> expect("Live identity: Native" |> by_text() |> to_be_visible())
+        |> assert(page_url("/live/session"))
+        |> assert("Live identity: Native" |> by_text() |> visible())
         |> unwrap(fn %View{} -> send(test_pid, :unwrapped_live_destination) end)
 
       assert Session.current_driver(session) == :live
@@ -305,7 +305,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
           _html = Phoenix.LiveViewTest.render_click(view, "increment")
           {:ok, :not_a_view, :discarded_metadata}
         end)
-        |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+        |> assert("Sleeping heads: 1" |> by_text() |> visible())
 
       assert_receive {:native_view, %View{} = view}
       assert Session.page_state(session).view == view
@@ -318,7 +318,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
       |> unwrap(fn view ->
         assert Phoenix.LiveViewTest.render(view) =~ "Sleeping heads: 0"
       end)
-      |> expect("Sleeping heads: 0" |> by_text() |> to_be_visible())
+      |> assert("Sleeping heads: 0" |> by_text() |> visible())
     end
 
     test "reconciles the retained View instead of a stale rendered return value" do
@@ -330,7 +330,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
         _latest_html = Phoenix.LiveViewTest.render_click(view, "increment")
         stale_html
       end)
-      |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+      |> assert("Sleeping heads: 1" |> by_text() |> visible())
     end
 
     test "commits a native patch without requiring the callback to return the View" do
@@ -342,8 +342,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
         _html = Phoenix.LiveViewTest.render_patch(view, "/live/chamber-map?step=native")
         :ignored
       end)
-      |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map?step=native"))
-      |> expect("Map position: native" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/chamber-map?step=native"))
+      |> assert("Map position: native" |> by_text() |> visible())
     end
 
     test "reconciles a native hook event and a queued Live render" do
@@ -355,12 +355,12 @@ defmodule Fluffy.Conformance.UnwrapTest do
         send(view.pid, :ready)
         :ignored
       end)
-      |> expect("Status: ready" |> by_text() |> to_be_visible())
+      |> assert("Status: ready" |> by_text() |> visible())
       |> unwrap(fn view ->
         _html = Phoenix.LiveViewTest.render_hook(view, "activate", %{})
         :ignored
       end)
-      |> expect("Activated" |> by_text() |> to_be_visible())
+      |> assert("Activated" |> by_text() |> visible())
     end
 
     test "follows native Live navigation through normal page classification" do
@@ -376,8 +376,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
 
           :ignored
         end)
-        |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-        |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
+        |> assert(page_url("/live/secret-chamber"))
+        |> assert("The secret chamber is open" |> by_text() |> visible())
 
       assert Session.current_driver(session) == :live
     end
@@ -392,7 +392,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
           _html = Phoenix.LiveViewTest.render_submit(view, "save", %{"commit" => "trigger"})
           :ignored
         end)
-        |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+        |> assert("The guardian sleeps" |> by_text() |> visible())
 
       assert Session.current_driver(session) == :static
     end
@@ -407,8 +407,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
           _redirect = Phoenix.LiveViewTest.render_click(view, "redirect_static")
           :ignored
         end)
-        |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-        |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+        |> assert(page_url("/chamber"))
+        |> assert("The guardian sleeps" |> by_text() |> visible())
 
       assert Session.current_driver(session) == :static
     end
@@ -422,8 +422,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
         _redirect = Phoenix.LiveViewTest.render_click(view, "redirect_with_flash")
         :ignored
       end)
-      |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-      |> expect("The secret passage opened" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/secret-chamber"))
+      |> assert("The secret passage opened" |> by_text() |> visible())
     end
 
     test "does not translate an exit raised by the native callback" do
@@ -460,7 +460,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
           send(test_pid, {:native_page, page})
           :discarded_return_value
         end)
-        |> expect("After" |> by_text() |> to_be_visible())
+        |> assert("After" |> by_text() |> visible())
 
       assert_receive {:native_page, page}
       assert Session.page_state(session).page == page
@@ -477,7 +477,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
         send(test_pid, {:cookies, page |> BrowserPage.context() |> BrowserContext.cookies!()})
         {:error, :ignored_native_result}
       end)
-      |> expect("Context operation" |> by_text() |> to_be_visible())
+      |> assert("Context operation" |> by_text() |> visible())
 
       assert_receive {:cookies, cookies}
       assert is_list(cookies)
@@ -492,20 +492,17 @@ defmodule Fluffy.Conformance.UnwrapTest do
         assert {:error, %Playwright.TimeoutError{}} =
                  BrowserPage.wait_for_selector(page, "#does-not-exist", timeout: 1)
       end)
-      |> expect("Still usable" |> by_text() |> to_be_visible())
+      |> assert("Still usable" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
-    test "preserves document identity across a native same-frame URL change" do
-      session = playwright_html("<p>Hash destination</p>")
-      before_document = Session.current_page(session).document_id
-
-      session =
-        session
-        |> unwrap(fn page -> BrowserPage.evaluate!(page, "location.hash = 'native'") end)
-        |> expect(Fluffy.Expect.page_to_have_url("/harness#native"))
-
-      assert Session.current_page(session).document_id == before_document
+    test "keeps entered values after a native hash change" do
+      ~s(<label>Owl <input></label>)
+      |> playwright_html()
+      |> fill(by_label("Owl"), "Hedwig")
+      |> unwrap(fn page -> BrowserPage.evaluate!(page, "location.hash = 'native'") end)
+      |> assert(page_url("/harness#native"))
+      |> assert(value(by_label("Owl"), "Hedwig"))
     end
 
     @tag driver: :playwright
@@ -514,8 +511,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
 
       session
       |> unwrap(fn page -> BrowserPage.goto!(page, "/chamber") end)
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -523,8 +520,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
       "<p>Before navigation</p>"
       |> playwright_html()
       |> unwrap(fn page -> BrowserPage.goto!(page, "/chamber") end)
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -534,8 +531,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
       BrowserPage.goto!(page, "/chamber")
 
       session
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -552,9 +549,9 @@ defmodule Fluffy.Conformance.UnwrapTest do
 
       session
       |> switch_page(child)
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber"))
-      |> expect(Fluffy.Expect.page_to_have_opener(nil))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url(Server.base_url() <> "/chamber"))
+      |> assert(page_opener(nil))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -569,7 +566,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
 
       session
       |> switch_page(child)
-      |> expect(Fluffy.Expect.page_to_have_url("about:blank"))
+      |> assert(page_url("about:blank"))
     end
 
     @tag driver: :playwright
@@ -639,7 +636,7 @@ defmodule Fluffy.Conformance.UnwrapTest do
         send(test_pid, {:count, BrowserLocator.count!(locator)})
         BrowserLocator.dblclick!(locator)
       end)
-      |> expect(:button |> by_role(name: "Twice") |> to_be_visible())
+      |> assert(:button |> by_role(name: "Twice") |> visible())
 
       assert_receive {:count, 1}
     end
@@ -649,8 +646,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
       ~s(<a href="/chamber">Chamber</a>)
       |> playwright_html()
       |> unwrap(by_role(:link, name: "Chamber"), &BrowserLocator.click!/1)
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -662,8 +659,8 @@ defmodule Fluffy.Conformance.UnwrapTest do
 
       session
       |> unwrap(inner |> by_role(:button, name: "Once") |> first(), &BrowserLocator.dblclick!/1)
-      |> expect(inner |> by_role(:button, name: "Twice") |> to_be_visible())
-      |> expect(:button |> by_role(name: "Once") |> to_have_count(1))
+      |> assert(inner |> by_role(:button, name: "Twice") |> visible())
+      |> assert(:button |> by_role(name: "Once") |> count(1))
     end
 
     @tag driver: :playwright

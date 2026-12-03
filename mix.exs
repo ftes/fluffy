@@ -116,13 +116,11 @@ defmodule Fluffy.MixProject do
           Fluffy.Locator.Roles,
           Fluffy.FrameLocator,
           Fluffy.Assert,
-          Fluffy.Expect,
           Fluffy.Page,
           Fluffy.Event,
           Fluffy.Event.Pending,
           Fluffy.Sandbox
         ],
-        "PhoenixTest migration": [Fluffy.PhoenixTest],
         Playwright: [
           Fluffy.Playwright,
           Fluffy.Playwright.Clock,
@@ -130,6 +128,7 @@ defmodule Fluffy.MixProject do
           Fluffy.Playwright.Mouse
         ],
         "Sessions and results": [
+          Fluffy.Expect,
           Fluffy.Session,
           Fluffy.Download,
           Fluffy.FileChooser,

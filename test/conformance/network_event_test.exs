@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.NetworkEventTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -215,7 +215,7 @@ defmodule Fluffy.Conformance.NetworkEventTest do
 
     error =
       assert_raise Fluffy.CapabilityError, fn ->
-        expect_event(session, Event.request(), fn _ -> flunk("unsupported action ran") end)
+        assert_event(session, Event.request(), fn _ -> flunk("unsupported action ran") end)
       end
 
     assert error.capability == :browser_events

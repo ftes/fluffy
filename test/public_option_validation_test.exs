@@ -2,6 +2,7 @@ defmodule Fluffy.PublicOptionValidationTest do
   use ExUnit.Case, async: true
   use Playwright.Test
 
+  alias Fluffy.Assert
   alias Fluffy.Event
   alias Fluffy.Expect
   alias Fluffy.Locator
@@ -26,8 +27,8 @@ defmodule Fluffy.PublicOptionValidationTest do
   end
 
   # `import` skips `__name__` functions such as `__struct__`.
-  test "importing Fluffy.Locator or Fluffy.Expect brings in no hidden helpers" do
-    for module <- [Locator, Expect] do
+  test "importing Fluffy.Locator or Fluffy.Assert brings in no hidden helpers" do
+    for module <- [Locator, Assert] do
       {:docs_v1, _, _, _, _, _, docs} = Code.fetch_docs(module)
 
       hidden =
@@ -57,39 +58,38 @@ defmodule Fluffy.PublicOptionValidationTest do
 
   test "expectation option values are validated when the expectation is constructed", %{button: button} do
     assert_raise NimbleOptions.ValidationError, ~r/:timeout.*expected a positive integer, :once or :infinity/, fn ->
-      Expect.to_be_visible(button, timeout: -1)
+      Assert.visible(button, timeout: -1)
     end
 
     assert_raise NimbleOptions.ValidationError, ~r/:checked.*boolean/, fn ->
-      Expect.to_be_checked(button, checked: :yes)
+      Assert.checked(button, checked: :yes)
     end
   end
 
   test "page expectation options share expectation validation" do
     assert_raise NimbleOptions.ValidationError, ~r/:timeout.*expected a positive integer, :once or :infinity/, fn ->
-      Expect.page_to_have_title("Houses", timeout: -1)
+      Assert.page_title("Houses", timeout: -1)
     end
 
     assert_raise NimbleOptions.ValidationError, ~r/:timeout.*expected a positive integer, :once or :infinity/, fn ->
-      Expect.page_to_have_url("/houses", timeout: -1)
+      Assert.page_url("/houses", timeout: -1)
     end
 
     assert_raise NimbleOptions.ValidationError, ~r/:timeout.*expected a positive integer, :once or :infinity/, fn ->
-      Expect.page_to_have_opener(nil, timeout: -1)
+      Assert.page_opener(nil, timeout: -1)
     end
   end
 
   test "page-level constructors have one explicit namespace" do
-    refute function_exported?(Expect, :url, 1)
-    refute function_exported?(Expect, :url, 2)
-    refute function_exported?(Expect, :url, 3)
-    refute function_exported?(Expect, :page_opener, 2)
     assert %Event{type: :page} = Event.page()
     assert %Event{type: :popup} = Event.popup()
     assert %Event{type: :close} = Event.close()
 
-    assert %Expect{target: :page, kind: :url} = Expect.page_to_have_url("/houses")
-    assert %Expect{target: :page, kind: :opener} = Expect.page_to_have_opener(nil)
+    assert %Expect{target: :page, kind: :url} = Assert.page_url("/houses")
+    assert %Expect{target: :page, kind: :opener} = Assert.page_opener(nil)
+    refute function_exported?(Assert, :url, 1)
+    refute function_exported?(Assert, :url, 2)
+    refute function_exported?(Assert, :url, 3)
   end
 
   test "action options fail before reaching a driver", %{session: session, button: button} do

@@ -2,9 +2,9 @@ defmodule Fluffy.Conformance.CookieTest do
   # Ports the cases of Playwright's browsercontext-add-cookies, -cookies and -clearcookies
   # specs that apply to both backends.
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Phoenix.ConnTest
 
@@ -23,7 +23,7 @@ defmodule Fluffy.Conformance.CookieTest do
     test "base_url/1 is the URL paths resolve against with #{driver}", %{driver: driver} do
       session = start_session(driver)
       assert base_url(session) == Server.base_url()
-      session |> visit(base_url(session) <> "/chamber") |> expect(page_to_have_url("/chamber"))
+      session |> visit(base_url(session) <> "/chamber") |> assert(page_url("/chamber"))
     end
 
     @tag driver: driver
@@ -226,7 +226,7 @@ defmodule Fluffy.Conformance.CookieTest do
         |> clear_cookies(name: "password")
         |> visit(HTTPFixtures.path(fixture, "/dorm"))
 
-      expect(session, "Cookie observation" |> by_text() |> to_be_visible())
+      assert(session, "Cookie observation" |> by_text() |> visible())
 
       assert Enum.map(HTTPFixtures.requests(fixture), &cookie_header/1) == [
                "password=caput-draconis",
@@ -287,9 +287,9 @@ defmodule Fluffy.Conformance.CookieTest do
       session
       |> add_cookies(cookies)
       |> visit("/session/show")
-      |> expect("Static identity: Hermione" |> by_text() |> to_be_visible())
+      |> assert("Static identity: Hermione" |> by_text() |> visible())
       |> visit("/live/session")
-      |> expect("Live identity: Hermione" |> by_text() |> to_be_visible())
+      |> assert("Live identity: Hermione" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -298,9 +298,9 @@ defmodule Fluffy.Conformance.CookieTest do
       |> start_session()
       |> add_session_cookie(%{"identity" => "Hermione"})
       |> visit("/session/show")
-      |> expect("Static identity: Hermione" |> by_text() |> to_be_visible())
+      |> assert("Static identity: Hermione" |> by_text() |> visible())
       |> visit("/live/session")
-      |> expect("Live identity: Hermione" |> by_text() |> to_be_visible())
+      |> assert("Live identity: Hermione" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -309,10 +309,10 @@ defmodule Fluffy.Conformance.CookieTest do
         driver
         |> start_session()
         |> visit("/session/start?identity=Ron")
-        |> expect("Live identity: Ron" |> by_text() |> to_be_visible())
+        |> assert("Live identity: Ron" |> by_text() |> visible())
         |> add_session_cookie(identity: "Hermione")
         |> visit("/live/session")
-        |> expect("Live identity: Hermione" |> by_text() |> to_be_visible())
+        |> assert("Live identity: Hermione" |> by_text() |> visible())
 
       assert [%{httpOnly: true, sameSite: "Lax"}] = session |> cookies() |> Enum.filter(&(&1.name == "_fluffy_test"))
     end
@@ -325,7 +325,7 @@ defmodule Fluffy.Conformance.CookieTest do
         session_options: [store: :cookie, key: "_fluffy_test", signing_salt: "fluffy-session"]
       )
       |> visit("/session/show")
-      |> expect("Static identity: Luna" |> by_text() |> to_be_visible())
+      |> assert("Static identity: Luna" |> by_text() |> visible())
     end
 
     @tag driver: driver

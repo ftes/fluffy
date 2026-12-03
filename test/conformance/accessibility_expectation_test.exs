@@ -1,7 +1,7 @@
 defmodule Fluffy.Conformance.AccessibilityExpectationTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
-  import Fluffy.Expect
   import Fluffy.Locator
 
   # Role, accessible name and description assertions, which Phoenix computes with
@@ -10,7 +10,7 @@ defmodule Fluffy.Conformance.AccessibilityExpectationTest do
   # expect-to-have-accessible.spec.ts.
   for driver <- Drivers.html() do
     @tag driver: driver
-    test "to_have_role reads explicit and implicit roles with #{driver}" do
+    test "role reads explicit and implicit roles with #{driver}" do
       html = """
       <div data-testid="explicit" role="button">Alohomora!</div>
       <a data-testid="link" href="/hogwarts">Hogwarts</a>
@@ -20,16 +20,16 @@ defmodule Fluffy.Conformance.AccessibilityExpectationTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect("explicit" |> by_test_id() |> to_have_role(:button))
-        |> expect("explicit" |> by_test_id() |> to_have_role(:checkbox) |> not_())
-        |> expect("link" |> by_test_id() |> to_have_role(:link))
-        |> expect("anchor" |> by_test_id() |> to_have_role(:link) |> not_())
-        |> expect("search" |> by_test_id() |> to_have_role(:searchbox))
+        |> assert("explicit" |> by_test_id() |> role(:button))
+        |> refute("explicit" |> by_test_id() |> role(:checkbox))
+        |> assert("link" |> by_test_id() |> role(:link))
+        |> refute("anchor" |> by_test_id() |> role(:link))
+        |> assert("search" |> by_test_id() |> role(:searchbox))
       end)
     end
 
     @tag driver: driver
-    test "to_have_accessible_name matches the flat name with #{driver}" do
+    test "accessible_name matches the flat name with #{driver}" do
       html = """
       <div data-testid="labelled" role="button" aria-label="Hedwig"></div>
       <button data-testid="content">Wingardium&nbsp;Leviosa
@@ -45,22 +45,22 @@ defmodule Fluffy.Conformance.AccessibilityExpectationTest do
         labelled = by_test_id("labelled")
 
         session
-        |> expect(to_have_accessible_name(labelled, "Hedwig"))
-        |> expect(labelled |> to_have_accessible_name("hedwig") |> not_())
-        |> expect(to_have_accessible_name(labelled, "hedwig", ignore_case: true))
-        |> expect(to_have_accessible_name(labelled, ~r/edw\w/))
-        |> expect(labelled |> to_have_accessible_name(~r/hedwig/) |> not_())
-        |> expect(to_have_accessible_name(labelled, ~r/hedwig/, ignore_case: true))
-        |> expect("content" |> by_test_id() |> to_have_accessible_name("Wingardium Leviosa feather"))
-        |> expect("option" |> by_test_id() |> to_have_accessible_name("Gryffindor"))
-        |> expect("referenced" |> by_test_id() |> to_have_accessible_name("Expecto Patronum"))
-        |> expect("wand" |> by_test_id() |> to_have_accessible_name("Wand"))
-        |> expect("paragraph" |> by_test_id() |> to_have_accessible_name(""))
+        |> assert(accessible_name(labelled, "Hedwig"))
+        |> refute(accessible_name(labelled, "hedwig"))
+        |> assert(accessible_name(labelled, "hedwig", ignore_case: true))
+        |> assert(accessible_name(labelled, ~r/edw\w/))
+        |> refute(accessible_name(labelled, ~r/hedwig/))
+        |> assert(accessible_name(labelled, ~r/hedwig/, ignore_case: true))
+        |> assert("content" |> by_test_id() |> accessible_name("Wingardium Leviosa feather"))
+        |> assert("option" |> by_test_id() |> accessible_name("Gryffindor"))
+        |> assert("referenced" |> by_test_id() |> accessible_name("Expecto Patronum"))
+        |> assert("wand" |> by_test_id() |> accessible_name("Wand"))
+        |> assert("paragraph" |> by_test_id() |> accessible_name(""))
       end)
     end
 
     @tag driver: driver
-    test "to_have_accessible_description follows describedby, description and title with #{driver}" do
+    test "accessible_description follows describedby, description and title with #{driver}" do
       html = """
       <div data-testid="described" role="button" aria-description="Hedwig"></div>
       <div data-testid="referenced" role="button" aria-describedby="desc missing"></div>
@@ -76,14 +76,14 @@ defmodule Fluffy.Conformance.AccessibilityExpectationTest do
         described = by_test_id("described")
 
         session
-        |> expect(to_have_accessible_description(described, "Hedwig"))
-        |> expect(described |> to_have_accessible_description("hedwig") |> not_())
-        |> expect(to_have_accessible_description(described, "hedwig", ignore_case: true))
-        |> expect(to_have_accessible_description(described, ~r/edw\w/))
-        |> expect("referenced" |> by_test_id() |> to_have_accessible_description("Solemnly swear mischief"))
-        |> expect("hidden-reference" |> by_test_id() |> to_have_accessible_description("Under the cloak"))
-        |> expect("titled" |> by_test_id() |> to_have_accessible_description("Lumos"))
-        |> expect("invalid" |> by_test_id() |> to_have_accessible_description(""))
+        |> assert(accessible_description(described, "Hedwig"))
+        |> refute(accessible_description(described, "hedwig"))
+        |> assert(accessible_description(described, "hedwig", ignore_case: true))
+        |> assert(accessible_description(described, ~r/edw\w/))
+        |> assert("referenced" |> by_test_id() |> accessible_description("Solemnly swear mischief"))
+        |> assert("hidden-reference" |> by_test_id() |> accessible_description("Under the cloak"))
+        |> assert("titled" |> by_test_id() |> accessible_description("Lumos"))
+        |> assert("invalid" |> by_test_id() |> accessible_description(""))
       end)
     end
   end

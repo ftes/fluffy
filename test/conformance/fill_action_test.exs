@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.FillActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -25,7 +25,7 @@ defmodule Fluffy.Conformance.FillActionTest do
       with_html(:playwright, html, fn session ->
         session
         |> fill(editor, "Updated")
-        |> expect(to_be_visible(by_text(editor, "Updated", exact: true)))
+        |> assert(visible(by_text(editor, "Updated", exact: true)))
       end)
     end
 
@@ -37,7 +37,7 @@ defmodule Fluffy.Conformance.FillActionTest do
       error = assert_raise Fluffy.CapabilityError, fn -> fill(session, editor, "Updated") end
       assert error.capability == :element_actions
       assert error.driver == :static
-      expect(session, to_be_visible(by_text(editor, "Initial", exact: true)))
+      assert(session, visible(by_text(editor, "Initial", exact: true)))
     end
   end
 
@@ -48,7 +48,7 @@ defmodule Fluffy.Conformance.FillActionTest do
     error = assert_raise Fluffy.CapabilityError, fn -> fill(session, editor, "Updated") end
     assert error.capability == :element_actions
     assert error.driver == :live
-    expect(session, to_be_visible(by_text(editor, "Initial", exact: true)))
+    assert(session, visible(by_text(editor, "Initial", exact: true)))
   end
 
   for driver <- Drivers.html() do
@@ -74,9 +74,9 @@ defmodule Fluffy.Conformance.FillActionTest do
       Enum.reduce(values, session, fn {value, expected}, session ->
         session
         |> fill(by_label("Value"), value)
-        |> expect(to_have_value(by_label("Value"), expected))
+        |> assert(value(by_label("Value"), expected))
         |> fill(by_label("Notes"), value)
-        |> expect(to_have_value(by_label("Notes"), expected))
+        |> assert(value(by_label("Notes"), expected))
       end)
 
       assert_raise Protocol.UndefinedError, fn -> fill(session, by_label("Value"), %{}) end
@@ -89,9 +89,9 @@ defmodule Fluffy.Conformance.FillActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(to_have_value(field, "old@hogwarts.example"))
+        |> assert(value(field, "old@hogwarts.example"))
         |> fill(field, "new@hogwarts.example")
-        |> expect(to_have_value(field, "new@hogwarts.example"))
+        |> assert(value(field, "new@hogwarts.example"))
       end)
     end
 
@@ -102,9 +102,9 @@ defmodule Fluffy.Conformance.FillActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(to_have_value(field, "Initial notes"))
+        |> assert(value(field, "Initial notes"))
         |> fill(field, "")
-        |> expect(to_have_value(field, ""))
+        |> assert(value(field, ""))
       end)
     end
 
@@ -157,9 +157,9 @@ defmodule Fluffy.Conformance.FillActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect("Writable" |> by_label() |> to_be_editable())
-        |> expect("Readonly" |> by_label() |> to_be_editable() |> not_())
-        |> expect("Disabled" |> by_label() |> to_be_editable() |> not_())
+        |> assert("Writable" |> by_label() |> editable())
+        |> refute("Readonly" |> by_label() |> editable())
+        |> refute("Disabled" |> by_label() |> editable())
       end)
     end
 
@@ -174,12 +174,12 @@ defmodule Fluffy.Conformance.FillActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(:button |> by_role(name: "Enabled") |> to_be_enabled())
-        |> expect(:button |> by_role(name: "Enabled") |> to_be_disabled() |> not_())
-        |> expect(:button |> by_role(name: "Native disabled") |> to_be_disabled())
-        |> expect(:button |> by_role(name: "Fieldset disabled") |> to_be_disabled())
-        |> expect(:button |> by_role(name: "ARIA disabled") |> to_be_disabled())
-        |> expect(:button |> by_role(name: "ARIA disabled") |> to_be_enabled() |> not_())
+        |> assert(:button |> by_role(name: "Enabled") |> enabled())
+        |> refute(:button |> by_role(name: "Enabled") |> disabled())
+        |> assert(:button |> by_role(name: "Native disabled") |> disabled())
+        |> assert(:button |> by_role(name: "Fieldset disabled") |> disabled())
+        |> assert(:button |> by_role(name: "ARIA disabled") |> disabled())
+        |> refute(:button |> by_role(name: "ARIA disabled") |> enabled())
       end)
     end
 
@@ -188,7 +188,7 @@ defmodule Fluffy.Conformance.FillActionTest do
       with_html(unquote(driver), ~s(<input aria-label="Name" aria-readonly="true">), fn session ->
         session
         |> fill(by_label("Name"), "Hermione")
-        |> expect("Name" |> by_label() |> to_have_value("Hermione"))
+        |> assert("Name" |> by_label() |> value("Hermione"))
       end)
     end
 
@@ -197,7 +197,7 @@ defmodule Fluffy.Conformance.FillActionTest do
       with_html(unquote(driver), ~s(<input type="check" aria-label="Fallback">), fn session ->
         session
         |> fill(by_label("Fallback"), "updated")
-        |> expect("Fallback" |> by_label() |> to_have_value("updated"))
+        |> assert("Fallback" |> by_label() |> value("updated"))
       end)
     end
 
@@ -210,7 +210,7 @@ defmodule Fluffy.Conformance.FillActionTest do
         with_html(unquote(driver), html, fn session ->
           session
           |> fill(by_label("Specialized"), unquote(value))
-          |> expect("Specialized" |> by_label() |> to_have_value(unquote(value)))
+          |> assert("Specialized" |> by_label() |> value(unquote(value)))
         end)
       end
     end
@@ -227,7 +227,7 @@ defmodule Fluffy.Conformance.FillActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> fill(by_label("Allowed"), "new")
-        |> expect("Allowed" |> by_label() |> to_have_value("new"))
+        |> assert("Allowed" |> by_label() |> value("new"))
 
         assert_action_error(session, Fluffy.ActionabilityError, ~r/disabled/, fn ->
           fill(session, by_label("Blocked"), "new", timeout: 5)
@@ -263,23 +263,23 @@ defmodule Fluffy.Conformance.FillActionTest do
         |> fill(by_label("Notes"), "changed")
         |> select_option(by_label("Plan"), "pro")
         |> click(by_role(:button, name: "Reset"))
-        |> expect(
+        |> assert(
           "Name"
           |> by_label()
-          |> to_have_value(if(unquote(driver) == :playwright, do: "initial", else: "changed"))
+          |> value(if(unquote(driver) == :playwright, do: "initial", else: "changed"))
         )
-        |> expect(
+        |> assert(
           ~s(input[type="radio"]:checked)
           |> by_css()
-          |> to_have_value(if(unquote(driver) == :playwright, do: "red", else: "blue"))
+          |> value(if(unquote(driver) == :playwright, do: "red", else: "blue"))
         )
-        |> expect(:checkbox |> by_role(name: "Enabled") |> to_be_checked(checked: unquote(driver) == :playwright))
-        |> expect(
+        |> assert(:checkbox |> by_role(name: "Enabled") |> checked(checked: unquote(driver) == :playwright))
+        |> assert(
           "Notes"
           |> by_label()
-          |> to_have_value(if(unquote(driver) == :playwright, do: "original", else: "changed"))
+          |> value(if(unquote(driver) == :playwright, do: "original", else: "changed"))
         )
-        |> expect("Plan" |> by_label() |> to_have_value(if(unquote(driver) == :playwright, do: "free", else: "pro")))
+        |> assert("Plan" |> by_label() |> value(if(unquote(driver) == :playwright, do: "free", else: "pro")))
       end)
     end
 
@@ -299,10 +299,10 @@ defmodule Fluffy.Conformance.FillActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> check(first)
-        |> expect(to_be_checked(first))
+        |> assert(checked(first))
         |> click(by_role(:button, name: "Reset"))
-        |> expect(to_be_checked(first, checked: unquote(driver) != :playwright))
-        |> expect(to_be_checked(second, checked: unquote(driver) == :playwright))
+        |> assert(checked(first, checked: unquote(driver) != :playwright))
+        |> assert(checked(second, checked: unquote(driver) == :playwright))
       end)
     end
   end
@@ -324,9 +324,9 @@ defmodule Fluffy.Conformance.FillActionTest do
 
       session
       |> fill(name, "new")
-      |> expect(to_have_value(events, "focus:old|input:new|"))
+      |> assert(value(events, "focus:old|input:new|"))
       |> blur(name)
-      |> expect(to_have_value(events, "focus:old|input:new|change:new|blur:new|"))
+      |> assert(value(events, "focus:old|input:new|change:new|blur:new|"))
     end)
   end
 
@@ -344,14 +344,14 @@ defmodule Fluffy.Conformance.FillActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> fill(by_text("Wand wood"), "Holly")
-        |> expect(to_have_value(by_text("Wand wood"), "Holly"))
-        |> expect(to_have_value(by_label("Wand wood"), "Holly"))
+        |> assert(value(by_text("Wand wood"), "Holly"))
+        |> assert(value(by_label("Wand wood"), "Holly"))
         |> clear(by_text("Patronus"))
-        |> expect(to_have_value(by_label("Patronus"), ""))
+        |> assert(value(by_label("Patronus"), ""))
         |> select_option(by_text("House"), "Slytherin")
-        |> expect(to_have_value(by_label("House"), "Slytherin"))
+        |> assert(value(by_label("House"), "Slytherin"))
         |> set_checked(by_text("Join the Order of the Phoenix"), true)
-        |> expect(to_be_checked(by_label("Join the Order of the Phoenix")))
+        |> assert(checked(by_label("Join the Order of the Phoenix")))
       end)
     end
   end
@@ -363,11 +363,11 @@ defmodule Fluffy.Conformance.FillActionTest do
       |> start_session()
       |> visit("/live/potions")
       |> fill(by_text("First ingredient", exact: true), "ash")
-      |> expect(to_be_visible(by_text("Last first: ash")))
+      |> assert(visible(by_text("Last first: ash")))
       |> select_option(by_text("Potion colours"), ["red", "blue"])
-      |> expect(to_have_values(by_label("Potion colours"), ["red", "blue"]))
+      |> assert(values(by_label("Potion colours"), ["red", "blue"]))
       |> set_checked(by_text("Enabled", exact: true), true)
-      |> expect(to_be_checked(by_label("Enabled")))
+      |> assert(checked(by_label("Enabled")))
     end
   end
 end

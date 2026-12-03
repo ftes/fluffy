@@ -32,7 +32,6 @@ defmodule Fluffy.SessionRuntime do
   def child_spec(options),
     do: %{id: __MODULE__, start: {__MODULE__, :start_link, [options]}, restart: :temporary, shutdown: :infinity}
 
-  def configuration(runtime), do: call(runtime, :configuration)
   def backend(runtime), do: call(runtime, :backend)
   def context(runtime), do: call(runtime, :context)
   def put_context(runtime, context), do: call(runtime, {:context, context})
@@ -112,7 +111,6 @@ defmodule Fluffy.SessionRuntime do
   end
 
   @impl true
-  def handle_call(:configuration, _from, state), do: {:reply, {:ok, {state.backend, state.context}}, state}
   def handle_call(:backend, _from, state), do: {:reply, {:ok, state.backend}, state}
   def handle_call(:context, _from, state), do: {:reply, {:ok, state.context}, state}
   def handle_call({:context, context}, _from, state), do: {:reply, :ok, %{state | context: context}}

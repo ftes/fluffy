@@ -1,7 +1,7 @@
 defmodule Fluffy.Conformance.LabelLocatorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
-  import Fluffy.Expect
   import Fluffy.Locator
 
   cases = [
@@ -63,7 +63,7 @@ defmodule Fluffy.Conformance.LabelLocatorTest do
       session =
         session_for_html(unquote(driver), unquote(html))
 
-      expect(session, unquote(label) |> by_label(unquote(options)) |> to_have_count(unquote(expected)))
+      assert(session, unquote(label) |> by_label(unquote(options)) |> count(unquote(expected)))
     end
   end
 
@@ -80,9 +80,9 @@ defmodule Fluffy.Conformance.LabelLocatorTest do
         session_for_html(unquote(driver), html)
 
       session
-      |> expect("ARIA Labelled Search" |> by_label(exact: true) |> to_have_count(1))
-      |> expect("ARIA Search" |> by_label(exact: true) |> to_have_count(0))
-      |> expect("HTML Search" |> by_label(exact: true) |> to_have_count(0))
+      |> assert("ARIA Labelled Search" |> by_label(exact: true) |> count(1))
+      |> assert("ARIA Search" |> by_label(exact: true) |> count(0))
+      |> assert("HTML Search" |> by_label(exact: true) |> count(0))
     end
 
     @tag driver: driver
@@ -97,9 +97,9 @@ defmodule Fluffy.Conformance.LabelLocatorTest do
         session_for_html(unquote(driver), html)
 
       session
-      |> expect("Vault" |> by_label(exact: true) |> to_have_count(1))
-      |> expect("address" |> by_label(exact: true) |> to_have_count(1))
-      |> expect("Vault address" |> by_label(exact: true) |> to_have_count(0))
+      |> assert("Vault" |> by_label(exact: true) |> count(1))
+      |> assert("address" |> by_label(exact: true) |> count(1))
+      |> assert("Vault address" |> by_label(exact: true) |> count(0))
     end
   end
 end

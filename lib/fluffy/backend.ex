@@ -32,7 +32,12 @@ defmodule Fluffy.Backend do
   def cookies(session, urls), do: dispatch(session, :cookies, [urls])
   def clear_cookies(session, options), do: dispatch(session, :clear_cookies, [options])
 
-  def page_snapshot(runtime, record), do: dispatch_page(runtime, record, :page_snapshot)
+  def page_url(runtime, page) do
+    case Fluffy.SessionRuntime.backend(runtime) do
+      {:ok, backend} -> backend.page_url(page)
+      {:error, message} -> raise ArgumentError, message
+    end
+  end
 
   @doc """
   Runs `operation` on the driver of the session's active page and resolves its result
@@ -59,13 +64,6 @@ defmodule Fluffy.Backend do
 
   defp resolve_driver_result({:navigate, %Session{} = session, navigation, continue}) when is_function(continue, 2),
     do: session |> navigate(navigation) |> continue.(&driver/3)
-
-  defp dispatch_page(runtime, record, operation) do
-    case Fluffy.SessionRuntime.configuration(runtime) do
-      {:ok, {backend, context}} -> apply(backend, operation, [context, record])
-      {:error, message} -> raise ArgumentError, message
-    end
-  end
 
   defp dispatch(session, operation, args) do
     apply(Session.backend(session), operation, [session | args])

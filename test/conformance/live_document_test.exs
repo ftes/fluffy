@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveDocumentTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.backends() do
@@ -13,10 +13,10 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       driver
       |> start_session()
       |> visit("/live/kennel")
-      |> expect(to_be_visible(nav))
-      |> expect(nav |> by_role(:link) |> to_have_count(3))
-      |> expect("html[lang=en] > body > nav" |> by_css() |> to_have_count(1))
-      |> expect(:heading |> by_role(name: "Fluffy's kennel") |> to_be_visible())
+      |> assert(visible(nav))
+      |> assert(nav |> by_role(:link) |> count(3))
+      |> assert("html[lang=en] > body > nav" |> by_css() |> count(1))
+      |> assert(:heading |> by_role(name: "Fluffy's kennel") |> visible())
     end
 
     @tag driver: driver
@@ -24,9 +24,9 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       driver
       |> start_session()
       |> visit("/live/kennel")
-      |> expect(page_to_have_title("Kennel · Fluffy's kennel"))
+      |> assert(page_title("Kennel · Fluffy's kennel"))
       |> click(by_role(:button, name: "Rename kennel"))
-      |> expect(page_to_have_title("Kennel · Fluffy & friends"))
+      |> assert(page_title("Kennel · Fluffy & friends"))
     end
 
     @tag driver: driver
@@ -35,10 +35,10 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       |> start_session()
       |> visit("/live/kennel")
       |> click(by_role(:button, name: "Bark"))
-      |> expect("Barks: loud" |> by_text() |> to_be_visible())
+      |> assert("Barks: loud" |> by_text() |> visible())
       |> fill(by_label("Tune"), "Lullaby")
       |> click(by_role(:button, name: "Whistle"))
-      |> expect("Tune: Lullaby" |> by_text() |> to_be_visible())
+      |> assert("Tune: Lullaby" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -47,14 +47,14 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       |> start_session()
       |> visit("/live/kennel")
       |> click(by_role(:link, name: "Garden"))
-      |> expect(page_to_have_url("/live/kennel?yard=garden"))
-      |> expect("Yard: garden" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/kennel?yard=garden"))
+      |> assert("Yard: garden" |> by_text() |> visible())
       |> click(by_role(:link, name: "Kitchen"))
-      |> expect(page_to_have_url("/live/kennel/kitchen"))
-      |> expect(:heading |> by_role(name: "Kennel kitchen") |> to_be_visible())
+      |> assert(page_url("/live/kennel/kitchen"))
+      |> assert(:heading |> by_role(name: "Kennel kitchen") |> visible())
       |> click(by_role(:link, name: "Chamber"))
-      |> expect(page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -64,13 +64,13 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       driver
       |> start_session()
       |> visit("/live/kennel")
-      |> expect(to_be_visible(dialog))
-      |> expect("#portal-root > [data-phx-teleported-src=treat-portal] > #treat-dialog" |> by_css() |> to_have_count(1))
+      |> assert(visible(dialog))
+      |> assert("#portal-root > [data-phx-teleported-src=treat-portal] > #treat-dialog" |> by_css() |> count(1))
       |> click(by_role(dialog, :button, name: "Give treat"))
-      |> expect(dialog |> by_text("Treats: 1") |> to_be_visible())
+      |> assert(dialog |> by_text("Treats: 1") |> visible())
       |> fill(by_label(dialog, "Treat name"), "Bone")
       |> click(by_role(dialog, :button, name: "Name treat"))
-      |> expect(dialog |> by_text("Treat name: Bone") |> to_be_visible())
+      |> assert(dialog |> by_text("Treat name: Bone") |> visible())
     end
 
     @tag driver: driver
@@ -78,10 +78,10 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       driver
       |> start_session()
       |> visit("/live/kennel")
-      |> expect("Treats: 0" |> by_text() |> to_have_count(1))
-      |> expect("Bones: 0" |> by_text() |> to_have_count(1))
-      |> expect("main" |> by_css() |> filter(has_text: "Treats") |> to_have_count(0))
-      |> expect(:button |> by_role(name: "Give treat") |> to_have_count(1))
+      |> assert("Treats: 0" |> by_text() |> count(1))
+      |> assert("Bones: 0" |> by_text() |> count(1))
+      |> assert("main" |> by_css() |> filter(has_text: "Treats") |> count(0))
+      |> assert(:button |> by_role(name: "Give treat") |> count(1))
     end
 
     @tag driver: driver
@@ -95,10 +95,10 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       |> start_session()
       |> visit("/live/kennel")
       |> press(key, "Enter")
-      |> expect(dialog |> by_text("Treat keys: keydown:Enter=x, keyup:Enter=x") |> to_be_visible())
+      |> assert(dialog |> by_text("Treat keys: keydown:Enter=x, keyup:Enter=x") |> visible())
       |> fill(key, "y")
       |> press(key, "Enter")
-      |> expect(dialog |> by_text("keydown:Enter=x, keyup:Enter=x, keydown:Enter=y, keyup:Enter=y") |> to_be_visible())
+      |> assert(dialog |> by_text("keydown:Enter=x, keyup:Enter=x, keydown:Enter=y, keyup:Enter=y") |> visible())
     end
   end
 
@@ -110,10 +110,10 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       driver
       |> start_session()
       |> visit("/live/kennel")
-      |> expect(to_be_visible(status))
-      |> expect("body > [data-phx-teleported-src=bone-portal] > #bone-status" |> by_css() |> to_have_count(1))
+      |> assert(visible(status))
+      |> assert("body > [data-phx-teleported-src=bone-portal] > #bone-status" |> by_css() |> count(1))
       |> click(by_role(status, :button, name: "Bury bone"))
-      |> expect(status |> by_text("Bones: 1") |> to_be_visible())
+      |> assert(status |> by_text("Bones: 1") |> visible())
     end
   end
 
@@ -144,7 +144,7 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
     |> start_session()
     |> visit("/live/kennel")
     |> click(by_role(:button, name: "Nap"))
-    |> expect("Naps: 1" |> by_text() |> to_be_visible())
+    |> assert("Naps: 1" |> by_text() |> visible())
   end
 
   @tag driver: :phoenix
@@ -153,7 +153,7 @@ defmodule Fluffy.Conformance.LiveDocumentTest do
       :phoenix
       |> start_session()
       |> visit("/live/kennel")
-      |> expect("Naps: 0" |> by_text() |> to_be_visible())
+      |> assert("Naps: 0" |> by_text() |> visible())
 
     error = assert_raise Fluffy.CapabilityError, fn -> click(session, by_role(:button, name: "Nap")) end
     assert error.capability == :live_document

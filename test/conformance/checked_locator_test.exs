@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.CheckedLocatorTest do
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -21,14 +21,14 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
 
       driver
       |> session_for_html(html)
-      |> expect("input:checked" |> by_css() |> to_have_count(2))
+      |> assert("input:checked" |> by_css() |> count(2))
       |> uncheck(by_css("#enabled:checked"))
       |> check(by_css("#blue:not(:checked)"))
-      |> expect("#blue:checked" |> by_css() |> to_have_count(1))
-      |> expect("#enabled:checked, #red:checked" |> by_css() |> to_have_count(0))
-      |> expect("input[checked]" |> by_css() |> to_have_count(2))
-      |> expect("form" |> by_css() |> filter(has: by_css("#blue:checked")) |> to_have_count(1))
-      |> expect("form" |> by_css() |> filter(has_not: by_css("#red:checked")) |> to_have_count(1))
+      |> assert("#blue:checked" |> by_css() |> count(1))
+      |> assert("#enabled:checked, #red:checked" |> by_css() |> count(0))
+      |> assert("input[checked]" |> by_css() |> count(2))
+      |> assert("form" |> by_css() |> filter(has: by_css("#blue:checked")) |> count(1))
+      |> assert("form" |> by_css() |> filter(has_not: by_css("#red:checked")) |> count(1))
     end
 
     @tag driver: driver
@@ -42,18 +42,18 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
 
       driver
       |> session_for_html(html)
-      |> expect("option:checked" |> by_css() |> to_have_count(3))
-      |> expect("Default" |> by_label() |> by_css("option:checked") |> filter(has_text: "First") |> to_have_count(1))
-      |> expect("List" |> by_label() |> by_css("option:checked") |> to_have_count(0))
+      |> assert("option:checked" |> by_css() |> count(3))
+      |> assert("Default" |> by_label() |> by_css("option:checked") |> filter(has_text: "First") |> count(1))
+      |> assert("List" |> by_label() |> by_css("option:checked") |> count(0))
       |> select_option(by_label("Default"), "Second")
       |> select_option(by_label("Explicit"), "Second")
       |> select_option(by_label("Multiple"), ["First", "Second"])
-      |> expect("option:checked" |> by_css() |> filter(has_text: "Second") |> to_have_count(3))
-      |> expect("Default" |> by_label() |> by_css("option:checked") |> filter(has_text: "Second") |> to_have_count(1))
-      |> expect("Explicit" |> by_label() |> by_css("option:checked") |> filter(has_text: "Second") |> to_have_count(1))
-      |> expect("Explicit" |> by_label() |> by_css("option[selected]") |> filter(has_text: "First") |> to_have_count(1))
+      |> assert("option:checked" |> by_css() |> filter(has_text: "Second") |> count(3))
+      |> assert("Default" |> by_label() |> by_css("option:checked") |> filter(has_text: "Second") |> count(1))
+      |> assert("Explicit" |> by_label() |> by_css("option:checked") |> filter(has_text: "Second") |> count(1))
+      |> assert("Explicit" |> by_label() |> by_css("option[selected]") |> filter(has_text: "First") |> count(1))
       |> select_option(by_label("Multiple"), "Second")
-      |> expect("Multiple" |> by_label() |> by_css("option:checked") |> to_have_count(1))
+      |> assert("Multiple" |> by_label() |> by_css("option:checked") |> count(1))
     end
 
     @tag driver: driver
@@ -62,11 +62,11 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
 
       driver
       |> session_for_html(html)
-      |> expect(~s([data-note=":checked"]:checked) |> by_css() |> to_have_count(1))
-      |> expect(~S(#literal\:checked:checked) |> by_css() |> to_have_count(1))
+      |> assert(~s([data-note=":checked"]:checked) |> by_css() |> count(1))
+      |> assert(~S(#literal\:checked:checked) |> by_css() |> count(1))
       |> uncheck(by_css(~s([data-note=":checked"])))
-      |> expect(~s([data-note=":checked"]:checked) |> by_css() |> to_have_count(0))
-      |> expect(~S(#literal\:checked) |> by_css() |> to_have_count(1))
+      |> assert(~s([data-note=":checked"]:checked) |> by_css() |> count(0))
+      |> assert(~S(#literal\:checked) |> by_css() |> count(1))
     end
   end
 
@@ -79,7 +79,7 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
       |> start_session()
       |> visit(HTTPFixtures.path(HTTPFixtures.register(%{body: html})))
       |> uncheck(by_css("body > :checked"))
-      |> expect("input:not(:checked)" |> by_css() |> to_have_count(1))
+      |> assert("input:not(:checked)" |> by_css() |> count(1))
     end
 
     @tag driver: driver
@@ -90,12 +90,12 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
       |> start_session()
       |> visit("/live/potions")
       |> check(by_css("#enabled:not(:checked)"))
-      |> expect("Checkbox clicks: 1" |> by_text(exact: true) |> to_be_visible())
-      |> expect("#enabled:checked" |> by_css() |> to_have_count(1))
+      |> assert("Checkbox clicks: 1" |> by_text(exact: true) |> visible())
+      |> assert("#enabled:checked" |> by_css() |> count(1))
       |> uncheck(by_css("#enabled:checked"))
-      |> expect("Checkbox clicks: 2" |> by_text(exact: true) |> to_be_visible())
-      |> expect("Event targets: wizard/enabled, wizard/enabled" |> by_text(exact: true) |> to_be_visible())
-      |> expect("#enabled:checked" |> by_css() |> to_have_count(0))
+      |> assert("Checkbox clicks: 2" |> by_text(exact: true) |> visible())
+      |> assert("Event targets: wizard/enabled, wizard/enabled" |> by_text(exact: true) |> visible())
+      |> assert("#enabled:checked" |> by_css() |> count(0))
     end
 
     @tag driver: driver
@@ -107,12 +107,12 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
       |> visit("/live/checked-controls")
       |> check(by_label("Enabled"))
       |> select_option(by_label("Colour"), "green")
-      |> expect("#enabled:checked" |> by_css() |> to_have_count(1))
-      |> expect("#enabled[checked]" |> by_css() |> to_have_count(0))
-      |> expect("option:checked[value=green]" |> by_css() |> to_have_count(1))
-      |> expect("option[selected][value=red]" |> by_css() |> to_have_count(1))
+      |> assert("#enabled:checked" |> by_css() |> count(1))
+      |> assert("#enabled[checked]" |> by_css() |> count(0))
+      |> assert("option:checked[value=green]" |> by_css() |> count(1))
+      |> assert("option[selected][value=red]" |> by_css() |> count(1))
       |> uncheck(by_css("#enabled:checked"))
-      |> expect("#enabled:checked" |> by_css() |> to_have_count(0))
+      |> assert("#enabled:checked" |> by_css() |> count(0))
     end
 
     @tag driver: driver
@@ -129,12 +129,12 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
       |> visit("/live/checked-controls?topic=#{topic}")
       |> select_option(field, "green")
       |> then(fn session -> if driver == :playwright, do: focus(session, field), else: session end)
-      |> expect("option:checked[value=green]" |> by_css() |> to_have_count(1))
+      |> assert("option:checked[value=green]" |> by_css() |> count(1))
       |> tap(fn _session -> Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, :choose_blue) end)
-      |> expect("Revision 1" |> by_text(exact: true) |> to_be_visible())
-      |> then(fn session -> if driver == :playwright, do: expect(session, to_be_focused(field)), else: session end)
-      |> expect(to_have_value(field, expected))
-      |> expect("option:checked[value=#{expected}]" |> by_css() |> to_have_count(1))
+      |> assert("Revision 1" |> by_text(exact: true) |> visible())
+      |> then(fn session -> if driver == :playwright, do: assert(session, focused(field)), else: session end)
+      |> assert(value(field, expected))
+      |> assert("option:checked[value=#{expected}]" |> by_css() |> count(1))
     end
 
     @tag driver: driver
@@ -148,11 +148,11 @@ defmodule Fluffy.Conformance.CheckedLocatorTest do
       |> start_session()
       |> visit("/live/checked-controls?topic=#{topic}")
       |> check(field)
-      |> expect("#enabled:checked" |> by_css() |> to_have_count(1))
+      |> assert("#enabled:checked" |> by_css() |> count(1))
       |> tap(fn _session -> Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, :choose_blue) end)
-      |> expect("Revision 1" |> by_text(exact: true) |> to_be_visible())
-      |> expect(to_be_checked(field, checked: false))
-      |> expect("#enabled:checked" |> by_css() |> to_have_count(0))
+      |> assert("Revision 1" |> by_text(exact: true) |> visible())
+      |> assert(checked(field, checked: false))
+      |> assert("#enabled:checked" |> by_css() |> count(0))
     end
   end
 end

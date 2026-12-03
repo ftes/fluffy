@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LivePatchReconcileTest do
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -16,9 +16,9 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> start_session()
       |> visit("/live/radio-shift")
       |> check(by_role(:radio, name: "c"))
-      |> expect("Choice: c" |> by_text() |> to_be_visible())
-      |> expect(to_be_checked(by_role(:radio, name: "c")))
-      |> expect("input[type=radio]:checked" |> by_css() |> to_have_count(1))
+      |> assert("Choice: c" |> by_text() |> visible())
+      |> assert(checked(by_role(:radio, name: "c")))
+      |> assert("input[type=radio]:checked" |> by_css() |> count(1))
     end
 
     @tag driver: driver
@@ -27,9 +27,9 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> start_session()
       |> visit("/live/radio-shift?override=a")
       |> click(by_role(:radio, name: "c"))
-      |> expect("Choice: c" |> by_text() |> to_be_visible())
-      |> expect(to_be_checked(by_role(:radio, name: "a")))
-      |> expect("input[type=radio]:checked" |> by_css() |> to_have_count(1))
+      |> assert("Choice: c" |> by_text() |> visible())
+      |> assert(checked(by_role(:radio, name: "a")))
+      |> assert("input[type=radio]:checked" |> by_css() |> count(1))
     end
 
     @tag driver: driver
@@ -38,8 +38,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> start_session()
       |> visit("/live/radio-shift")
       |> click(by_role(:checkbox, name: "y"))
-      |> expect("Changed: true" |> by_text() |> to_be_visible())
-      |> expect(to_be_checked(by_role(:checkbox, name: "x"), checked: false))
+      |> assert("Changed: true" |> by_text() |> visible())
+      |> assert(checked(by_role(:checkbox, name: "x"), checked: false))
     end
 
     @tag driver: driver
@@ -48,9 +48,9 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> start_session()
       |> visit("/live/shifted-controls")
       |> select_option(by_label("Second", exact: true), "y")
-      |> expect("Changed: true" |> by_text() |> to_be_visible())
-      |> expect(to_have_value(by_label("First", exact: true), "x"))
-      |> expect(to_have_value(by_label("Second", exact: true), "x"))
+      |> assert("Changed: true" |> by_text() |> visible())
+      |> assert(value(by_label("First", exact: true), "x"))
+      |> assert(value(by_label("Second", exact: true), "x"))
     end
 
     @tag driver: driver
@@ -63,9 +63,9 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> visit("/live/shifted-controls?action=#{URI.encode_www_form(action)}")
       |> set_input_files(by_label("Second file"), Path.expand("../support/fixtures/fluffy-upload.txt", __DIR__))
       |> fill(by_label("Trigger"), "shift")
-      |> expect("Changed: true" |> by_text() |> to_be_visible())
+      |> assert("Changed: true" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Saved" |> by_text() |> to_be_visible())
+      |> assert("Saved" |> by_text() |> visible())
 
       [submission] = HTTPFixtures.requests(fixture)
       refute submission.body =~ ~s(filename="fluffy-upload.txt")
@@ -78,8 +78,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> visit("/live/patched-controls")
       |> fill(by_label("Note", exact: true), "typed")
       |> click(by_role(:button, name: "Retitle"))
-      |> expect(page_to_have_title("Retitled controls"))
-      |> expect(to_have_value(by_label("Note", exact: true), "typed"))
+      |> assert(page_title("Retitled controls"))
+      |> assert(value(by_label("Note", exact: true), "typed"))
     end
 
     @tag driver: driver
@@ -92,9 +92,9 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> fill(by_label("Note", exact: true), "typed")
       |> fill(by_label("Component note"), "typed")
       |> click(by_role(:button, name: "Bump", exact: true))
-      |> expect("Count: 1" |> by_text() |> to_be_visible())
-      |> expect(to_have_value(by_label("Note", exact: true), ""))
-      |> expect(to_have_value(by_label("Component note"), "typed"))
+      |> assert("Count: 1" |> by_text() |> visible())
+      |> assert(value(by_label("Note", exact: true), ""))
+      |> assert(value(by_label("Component note"), "typed"))
     end
 
     @tag driver: driver
@@ -107,9 +107,9 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> fill(by_label("Note", exact: true), "typed")
       |> fill(by_label("Component note"), "typed")
       |> click(by_role(:button, name: "Bump component"))
-      |> expect("Component count: 1" |> by_text() |> to_be_visible())
-      |> expect(to_have_value(by_label("Note", exact: true), "typed"))
-      |> expect(to_have_value(by_label("Component note"), ""))
+      |> assert("Component count: 1" |> by_text() |> visible())
+      |> assert(value(by_label("Note", exact: true), "typed"))
+      |> assert(value(by_label("Component note"), ""))
     end
 
     @tag driver: driver
@@ -119,8 +119,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> visit("/live/patched-controls")
       |> fill(by_label("Portal note"), "typed")
       |> click(by_role(:button, name: "Bump", exact: true))
-      |> expect("Count: 1" |> by_text() |> to_be_visible())
-      |> expect(to_have_value(by_label("Portal note"), "typed"))
+      |> assert("Count: 1" |> by_text() |> visible())
+      |> assert(value(by_label("Portal note"), "typed"))
     end
 
     @tag driver: driver
@@ -131,9 +131,9 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> fill(by_label("Note", exact: true), "typed")
       |> fill(by_label("Portal note"), "typed")
       |> click(by_role(:button, name: "Bump component"))
-      |> expect("Component count: 1" |> by_text() |> to_be_visible())
-      |> expect(to_have_value(by_label("Note", exact: true), "typed"))
-      |> expect(to_have_value(by_label("Portal note"), ""))
+      |> assert("Component count: 1" |> by_text() |> visible())
+      |> assert(value(by_label("Note", exact: true), "typed"))
+      |> assert(value(by_label("Portal note"), ""))
     end
 
     @tag driver: driver
@@ -148,9 +148,9 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> fill(by_label("Tune"), "Lullaby")
       |> fill(by_label(dialog, "Treat name"), "Bone")
       |> click(by_role(dialog, :button, name: "Give treat"))
-      |> expect(dialog |> by_text("Treats: 1") |> to_be_visible())
-      |> expect(to_have_value(by_label("Tune"), "Lullaby"))
-      |> expect(to_have_value(by_label(dialog, "Treat name"), ""))
+      |> assert(dialog |> by_text("Treats: 1") |> visible())
+      |> assert(value(by_label("Tune"), "Lullaby"))
+      |> assert(value(by_label(dialog, "Treat name"), ""))
     end
 
     for {label, pick, rendered} <- [{"Pick", "b", "a"}, {"Preset", "c", "b"}] do
@@ -161,8 +161,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
         |> visit("/live/patched-controls")
         |> select_option(by_label(unquote(label)), unquote(pick))
         |> click(by_role(:button, name: "Bump", exact: true))
-        |> expect("Count: 1" |> by_text() |> to_be_visible())
-        |> expect(to_have_value(by_label(unquote(label)), unquote(rendered)))
+        |> assert("Count: 1" |> by_text() |> visible())
+        |> assert(value(by_label(unquote(label)), unquote(rendered)))
       end
     end
 
@@ -173,8 +173,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> visit("/live/patched-controls")
       |> select_option(by_label("Many"), ["a"])
       |> click(by_role(:button, name: "Bump", exact: true))
-      |> expect("Count: 1" |> by_text() |> to_be_visible())
-      |> expect(to_have_values(by_label("Many"), ["b"]))
+      |> assert("Count: 1" |> by_text() |> visible())
+      |> assert(values(by_label("Many"), ["b"]))
     end
 
     @tag driver: driver
@@ -188,10 +188,10 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> check(by_label("Loose b"))
       |> check(by_label("Ignored"))
       |> click(by_role(:button, name: "Bump"))
-      |> expect("Count: 1" |> by_text() |> to_be_visible())
-      |> expect(to_be_checked(by_label("Loose", exact: true), checked: false))
-      |> expect(to_be_checked(by_label("Loose a")))
-      |> expect(to_be_checked(by_label("Ignored")))
+      |> assert("Count: 1" |> by_text() |> visible())
+      |> assert(checked(by_label("Loose", exact: true), checked: false))
+      |> assert(checked(by_label("Loose a")))
+      |> assert(checked(by_label("Ignored")))
     end
 
     # Even with focus, LiveView resets a checkbox or radio to its rendered state.
@@ -203,8 +203,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> start_session()
       |> visit("/live/patched-checks")
       |> click(by_label("Tracked"))
-      |> expect("Changes: 1" |> by_text() |> to_be_visible())
-      |> expect(to_be_checked(by_label("Tracked"), checked: false))
+      |> assert("Changes: 1" |> by_text() |> visible())
+      |> assert(checked(by_label("Tracked"), checked: false))
     end
 
     @tag driver: driver
@@ -215,8 +215,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> start_session()
       |> visit("/live/patched-checks")
       |> click(by_label("Clicked"))
-      |> expect("Count: 1" |> by_text() |> to_be_visible())
-      |> expect(to_be_checked(by_label("Clicked"), checked: false))
+      |> assert("Count: 1" |> by_text() |> visible())
+      |> assert(checked(by_label("Clicked"), checked: false))
     end
 
     # The change goes before the click's reply, so the patch that unchecks the
@@ -230,10 +230,10 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> fill(by_label("Stored note"), "typed")
       |> check(by_label("Other box"))
       |> click(by_label("Bumped box"))
-      |> expect("Count: 1" |> by_text() |> to_be_visible())
-      |> expect(to_have_value(by_label("Stored note"), ""))
+      |> assert("Count: 1" |> by_text() |> visible())
+      |> assert(value(by_label("Stored note"), ""))
       |> click(by_role(:button, name: "Show params"))
-      |> expect("Params: bumped=on, note=typed, other=on" |> by_text() |> to_be_visible())
+      |> assert("Params: bumped=on, note=typed, other=on" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -242,8 +242,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> start_session()
       |> visit("/live/patched-checks")
       |> click(by_label("Pick b"))
-      |> expect("Changes: 1" |> by_text() |> to_be_visible())
-      |> expect(to_be_checked(by_label("Pick a")))
+      |> assert("Changes: 1" |> by_text() |> visible())
+      |> assert(checked(by_label("Pick a")))
     end
 
     @tag driver: driver
@@ -253,8 +253,8 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> visit("/live/patched-controls")
       |> select_option(by_label("Pick"), "b")
       |> click(by_role(:button, name: "Retitle"))
-      |> expect(page_to_have_title("Retitled controls"))
-      |> expect(to_have_value(by_label("Pick"), "b"))
+      |> assert(page_title("Retitled controls"))
+      |> assert(value(by_label("Pick"), "b"))
     end
   end
 end

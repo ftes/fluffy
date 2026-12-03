@@ -8,9 +8,9 @@ boundaries explicit and cover behavior changes with focused conformance tests.
 
 Upstream Playwright is the reference. Fluffy is modeled on Playwright and adds only what Phoenix
 LiveView needs (waiting for LiveViews to connect, following their navigations, form state). The
-exceptions are `Fluffy.submit/3` and the `Fluffy.PhoenixTest` facade, kept for suites coming from
-PhoenixTest, and `Fluffy.Locator.Roles`, only `button`, `link` and `heading`, with optional
-locator or frame scope; don't grow them into a second API. Before adding a timeout budget, retry, extra check
+exceptions are `Fluffy.submit/3` for suites coming from PhoenixTest and `Fluffy.Locator.Roles`,
+only `button`, `link` and `heading`, with optional locator or frame scope; don't grow them into
+a second API. `Fluffy.Assert` is the assertion API. Before adding a timeout budget, retry, extra check
 or browser workaround, check what Playwright does and match it; the pinned source is in
 `tmp/playwright-<version>` (`mix setup` or `mix fluffy.playwright_source` fetches it) and dependency
 code in `deps/`, both gitignored, so Grep needs their path. Don't work around Playwright, its Elixir
@@ -62,7 +62,7 @@ changes get no entry.
 Five layers, and calls go down only:
 
 1. Public API: `Fluffy`, `Fluffy.Playwright` (and its `Clock`, `Keyboard`, `Mouse`),
-   `Fluffy.Locator`, `Fluffy.Expect`, `Fluffy.Assert`, `Fluffy.PhoenixTest`.
+   `Fluffy.Locator`, `Fluffy.Assert`.
 2. Dispatch: `Fluffy.Backend` starts sessions and runs each operation on the active page's driver.
 3. Backends own requests, navigation and history: `Fluffy.Backend.Phoenix.*` (HTTP, cookie jar,
    redirects) and `Fluffy.Backend.Playwright.*` (browser context, pages, events).

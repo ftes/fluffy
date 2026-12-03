@@ -11,11 +11,8 @@ defmodule Fluffy.Session do
   alias Fluffy.SessionRuntime
 
   @enforce_keys [:runtime, :active_page]
-  # `private` holds per-handle state for code built on sessions, keyed by module, as
-  # `Plug.Conn`'s `private` does. Fluffy itself never reads it: every operation returns the
-  # handle it was given, updated with `%{session | ...}`, so carries it through.
-  defstruct [:runtime, :active_page, private: %{}]
-  @type t :: %__MODULE__{runtime: pid(), active_page: reference(), private: map()}
+  defstruct [:runtime, :active_page]
+  @type t :: %__MODULE__{runtime: pid(), active_page: reference()}
 
   @doc false
   def new(backend, context, %Page.State{} = page, runtime \\ nil) do
@@ -29,7 +26,8 @@ defmodule Fluffy.Session do
   @doc false
   def page_handle(session, page), do: Page.new(session.runtime, value!(SessionRuntime.resolve(session.runtime, page)))
   @doc false
-  def current_page(session), do: Page.snapshot(handle(session))
+  # The stored record. Read a page's current URL through `Fluffy.Page.url/1`.
+  def current_page(session), do: Page.record(handle(session))
   @doc false
   def current_driver(session), do: Page.record(handle(session)).driver
   @doc false

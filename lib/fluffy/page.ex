@@ -24,7 +24,7 @@ defmodule Fluffy.Page do
   @doc group: "Metadata"
   @doc "Returns the page's current URL."
   @spec url(t()) :: String.t() | nil
-  def url(page), do: snapshot(page).url
+  def url(%__MODULE__{runtime: runtime} = page), do: Fluffy.Backend.page_url(runtime, record(page))
 
   @doc group: "Metadata"
   @doc "Returns the opener's page handle, or nil if there is no opener or it has closed."
@@ -58,8 +58,4 @@ defmodule Fluffy.Page do
       {:error, message} -> raise ArgumentError, message
     end
   end
-
-  @doc false
-  @spec snapshot(t()) :: map()
-  def snapshot(%__MODULE__{runtime: runtime} = page), do: Fluffy.Backend.page_snapshot(runtime, record(page))
 end

@@ -1,8 +1,8 @@
 defmodule Fluffy.SessionConfigurationTest do
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.Server
@@ -25,7 +25,7 @@ defmodule Fluffy.SessionConfigurationTest do
 
     session
     |> visit("/chamber")
-    |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+    |> assert("The guardian sleeps" |> by_text() |> visible())
   end
 
   test "a session's endpoint: overrides the configured one" do
@@ -34,7 +34,7 @@ defmodule Fluffy.SessionConfigurationTest do
     :phoenix
     |> start_session(endpoint: Endpoint)
     |> visit("/chamber")
-    |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+    |> assert("The guardian sleeps" |> by_text() |> visible())
   end
 
   # As Playwright's `baseURL`, from the most specific level: the session's `base_url:`, else its
@@ -103,7 +103,7 @@ defmodule Fluffy.SessionConfigurationTest do
       :phoenix
       |> start_session(endpoint: __MODULE__.LocalhostEndpoint)
       |> visit(__MODULE__.LocalhostEndpoint.url() <> "/chamber")
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     test "a browser's LiveView connects past check_origin" do
@@ -111,7 +111,7 @@ defmodule Fluffy.SessionConfigurationTest do
       |> start_session(endpoint: __MODULE__.LocalhostEndpoint)
       |> visit("/live/three-heads")
       |> click(by_role(:button, name: "Play the flute"))
-      |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+      |> assert("Sleeping heads: 1" |> by_text() |> visible())
     end
   end
 

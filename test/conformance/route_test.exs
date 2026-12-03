@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.RouteTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -71,12 +71,12 @@ defmodule Fluffy.Conformance.RouteTest do
 
       session
       |> visit(HTTPFixtures.path(fixture, "/prophet"))
-      |> expect("Loading the Daily Prophet" |> by_text() |> to_be_visible())
+      |> assert("Loading the Daily Prophet" |> by_text() |> visible())
 
       assert_receive {:held, %Route{} = held}, 5_000
       assert Route.fulfill!(held, json: %{title: "Evening Edition"}) == :ok
 
-      expect(session, "Daily Prophet: Evening Edition" |> by_text() |> to_be_visible())
+      assert(session, "Daily Prophet: Evening Edition" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -364,11 +364,11 @@ defmodule Fluffy.Conformance.RouteTest do
 
       session
       |> click(by_role(:link, name: "Child"))
-      |> expect(:heading |> by_role(name: "Routed child") |> to_be_visible())
-      |> page_to_have_url_ok(child)
+      |> assert(:heading |> by_role(name: "Routed child") |> visible())
+      |> page_url_ok(child)
       |> click(by_role(:link, name: "Next"))
-      |> expect(:heading |> by_role(name: "Server next") |> to_be_visible())
-      |> page_to_have_url_ok(url(fixture, "/next"))
+      |> assert(:heading |> by_role(name: "Server next") |> visible())
+      |> page_url_ok(url(fixture, "/next"))
     end
 
     @tag driver: :playwright
@@ -381,8 +381,8 @@ defmodule Fluffy.Conformance.RouteTest do
 
       session
       |> visit(HTTPFixtures.path(fixture, "/fulfilled"))
-      |> expect(:heading |> by_role(name: "Fulfilled visit") |> to_be_visible())
-      |> page_to_have_url_ok(url(fixture, "/fulfilled"))
+      |> assert(:heading |> by_role(name: "Fulfilled visit") |> visible())
+      |> page_url_ok(url(fixture, "/fulfilled"))
     end
 
     @tag driver: :playwright
@@ -405,7 +405,7 @@ defmodule Fluffy.Conformance.RouteTest do
       session
       |> visit("/live/three-heads")
       |> click(by_role(:button, name: "Play the flute"))
-      |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+      |> assert("Sleeping heads: 1" |> by_text() |> visible())
     end
 
     @tag driver: :playwright
@@ -421,7 +421,7 @@ defmodule Fluffy.Conformance.RouteTest do
 
       session
       |> switch_page(await(popup))
-      |> expect(:heading |> by_role(name: "Routed popup") |> to_be_visible())
+      |> assert(:heading |> by_role(name: "Routed popup") |> visible())
     end
   end
 
@@ -452,7 +452,7 @@ defmodule Fluffy.Conformance.RouteTest do
     assert TestInfo.take_errors(self()) == []
   end
 
-  defp page_to_have_url_ok(session, url), do: expect(session, page_to_have_url(url))
+  defp page_url_ok(session, url), do: assert(session, page_url(url))
 
   defp url(fixture, suffix), do: HTTPFixtures.url(fixture, suffix)
 

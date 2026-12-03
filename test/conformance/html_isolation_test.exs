@@ -1,7 +1,7 @@
 defmodule Fluffy.Conformance.HTMLIsolationTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.html() do
@@ -14,8 +14,8 @@ defmodule Fluffy.Conformance.HTMLIsolationTest do
 
         Task.async(fn ->
           session
-          |> expect(:button |> by_role(name: present) |> to_have_count(1))
-          |> expect(:button |> by_role(name: absent) |> to_have_count(0))
+          |> assert(:button |> by_role(name: present) |> count(1))
+          |> assert(:button |> by_role(name: absent) |> count(0))
         end)
       end)
       |> Task.await_many(30_000)

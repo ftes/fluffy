@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveManagedUploadTest do
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Driver.Live.UploadState
@@ -19,14 +19,14 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), file)
-      |> expect("Validated: true" |> by_text() |> to_be_visible())
-      |> expect("Progress: 0" |> by_text() |> to_be_visible())
+      |> assert("Validated: true" |> by_text() |> visible())
+      |> assert("Progress: 0" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Progress: 100" |> by_text() |> to_be_visible())
-      |> expect(
+      |> assert("Progress: 100" |> by_text() |> visible())
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
     end
 
@@ -41,9 +41,9 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), payload)
-      |> expect("Validated: true" |> by_text() |> to_be_visible())
+      |> assert("Validated: true" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Consumed: generated.txt / Generated in memory." |> by_text() |> to_be_visible())
+      |> assert("Consumed: generated.txt / Generated in memory." |> by_text() |> visible())
     end
 
     test "preserves a clicked submitter through a managed upload with #{driver}" do
@@ -52,11 +52,11 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), fixture_path())
       |> click(by_role(:button, name: "Draft"))
-      |> expect("Submitted action: draft" |> by_text() |> to_be_visible())
-      |> expect(
+      |> assert("Submitted action: draft" |> by_text() |> visible())
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
     end
 
@@ -66,8 +66,8 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), fixture_path())
       |> click(by_role(:link, name: "Leave upload form"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=upload-link"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=upload-link"))
     end
 
     test "follows a Live redirect after a managed upload submit with #{driver}" do
@@ -76,8 +76,8 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> visit("/live/scrolls/redirect")
       |> set_input_files(by_label("Attachment"), fixture_path())
       |> click(by_role(:button, name: "Save", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=upload-redirect"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=upload-redirect"))
     end
 
     test "follows navigation returned by an upload progress callback with #{driver}" do
@@ -85,8 +85,8 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/progress-redirect")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=upload-progress"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=upload-progress"))
     end
 
     @tag driver: driver
@@ -100,7 +100,7 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> visit("/live/nested")
       |> set_input_files(by_label(child, "Child attachment", exact: true), fixture_path())
       |> click(by_role(child, :button, name: "Upload child attachment", exact: true))
-      |> expect(child |> by_text("Child uploaded: fluffy-upload.txt", exact: true) |> to_be_visible())
+      |> assert(child |> by_text("Child uploaded: fluffy-upload.txt", exact: true) |> visible())
     end
 
     test "hands a managed upload form to HTTP after phx-trigger-action with #{driver}" do
@@ -109,7 +109,7 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> visit("/live/scrolls/trigger")
       |> set_input_files(by_label("Attachment"), fixture_path())
       |> click(by_role(:button, name: "Save", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     test "submits the title captured when a managed upload starts with #{driver}" do
@@ -121,7 +121,7 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> fill(by_label("Title"), "Hermione")
       |> set_input_files(by_label("Attachment"), fixture_path())
       |> click(by_role(:button, name: "Save", exact: true))
-      |> expect("Saved title: #{expected_title}" |> by_text() |> to_be_visible())
+      |> assert("Saved title: #{expected_title}" |> by_text() |> visible())
     end
 
     test "auto uploads one local file before submit with #{driver}" do
@@ -131,16 +131,16 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/auto")
       |> set_input_files(by_label("Attachment"), file)
-      |> expect("Validated: true" |> by_text() |> to_be_visible())
-      |> expect("Progress: 100" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Validated: true" |> by_text() |> visible())
+      |> assert("Progress: 100" |> by_text() |> visible())
+      |> assert("Completed uploads: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect(
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
-      |> expect("Completed uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Completed uploads: 1" |> by_text() |> visible())
     end
 
     # LiveViewTest's upload client before 1.2.10 stops after the first entry (phoenix_live_view #3480).
@@ -151,19 +151,19 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/auto-multiple")
       |> set_input_files(by_label("Attachment"), [fixture_path(), second_fixture_path()])
-      |> expect("Completed uploads: 2" |> by_text() |> to_be_visible())
+      |> assert("Completed uploads: 2" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect(
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
-      |> expect(
+      |> assert(
         "Consumed: fluffy-upload-second.txt / Fluffy's second chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
-      |> expect("Completed uploads: 2" |> by_text() |> to_be_visible())
+      |> assert("Completed uploads: 2" |> by_text() |> visible())
     end
 
     test "auto uploads files selected in separate changes with #{driver}" do
@@ -171,19 +171,19 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/auto-multiple")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Completed uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Completed uploads: 1" |> by_text() |> visible())
       |> set_input_files(by_label("Attachment"), second_fixture_path())
-      |> expect("Completed uploads: 2" |> by_text() |> to_be_visible())
+      |> assert("Completed uploads: 2" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect(
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
-      |> expect(
+      |> assert(
         "Consumed: fluffy-upload-second.txt / Fluffy's second chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
     end
 
@@ -197,19 +197,19 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/multiple")
       |> set_input_files(by_label("Attachment"), files)
-      |> expect("Validated: true" |> by_text() |> to_be_visible())
-      |> expect("Pending uploads: 2" |> by_text() |> to_be_visible())
+      |> assert("Validated: true" |> by_text() |> visible())
+      |> assert("Pending uploads: 2" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Completed uploads: 2" |> by_text() |> to_be_visible())
-      |> expect(
+      |> assert("Completed uploads: 2" |> by_text() |> visible())
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
-      |> expect(
+      |> assert(
         "Consumed: fluffy-upload-second.txt / Fluffy's second chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
     end
 
@@ -220,8 +220,8 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/multiple")
       |> set_input_files(by_label("Attachment"), files ++ [fixture_path()])
-      |> expect("Upload errors: 1" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 1" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "accumulates files selected in separate changes with #{driver}" do
@@ -229,20 +229,20 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/multiple")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> set_input_files(by_label("Attachment"), second_fixture_path())
-      |> expect("Pending uploads: 2" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 2" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Completed uploads: 2" |> by_text() |> to_be_visible())
-      |> expect(
+      |> assert("Completed uploads: 2" |> by_text() |> visible())
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
-      |> expect(
+      |> assert(
         "Consumed: fluffy-upload-second.txt / Fluffy's second chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
     end
 
@@ -251,9 +251,9 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/remove-on-validate")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("#upload-form" |> by_css() |> to_have_count(0))
-      |> expect("Validated: true" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("#upload-form" |> by_css() |> count(0))
+      |> assert("Validated: true" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "rejects one invalid-extension file with #{driver}" do
@@ -261,8 +261,8 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), invalid_fixture_path())
-      |> expect("Upload errors: 1" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 1" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "valid selection replaces rejected selection with #{driver}" do
@@ -270,15 +270,15 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), invalid_fixture_path())
-      |> expect("Upload errors: 1" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 1" |> by_text() |> visible())
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Upload errors: 0" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 0" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Completed uploads: 1" |> by_text() |> to_be_visible())
-      |> expect(
+      |> assert("Completed uploads: 1" |> by_text() |> visible())
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
     end
 
@@ -287,8 +287,8 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/oversized")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Upload errors: 1" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 1" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "rejects each oversized file in a multi-entry selection with #{driver}" do
@@ -296,8 +296,8 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/multiple-oversized")
       |> set_input_files(by_label("Attachment"), [fixture_path(), second_fixture_path()])
-      |> expect("Upload errors: 2" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 2" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "uploads the valid entry after cancelling an invalid sibling with #{driver}" do
@@ -305,16 +305,16 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/multiple")
       |> set_input_files(by_label("Attachment"), [fixture_path(), invalid_fixture_path()])
-      |> expect("Upload errors: 1" |> by_text() |> to_be_visible())
-      |> expect("Pending uploads: 2" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 1" |> by_text() |> visible())
+      |> assert("Pending uploads: 2" |> by_text() |> visible())
       |> click(:button |> by_role(name: "Cancel upload", exact: true) |> nth(1))
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Completed uploads: 1" |> by_text() |> to_be_visible())
-      |> expect(
+      |> assert("Completed uploads: 1" |> by_text() |> visible())
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
     end
 
@@ -323,10 +323,10 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/multiple")
       |> set_input_files(by_label("Attachment"), [fixture_path(), invalid_fixture_path()])
-      |> expect("Upload errors: 1" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Pending uploads: 2" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 2" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "cancels one selected upload before submit with #{driver}" do
@@ -334,12 +334,12 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Cancel upload", exact: true))
-      |> expect("Pending uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 0" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Submitted without input: true" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Submitted without input: true" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "does not upload entries the view cancelled without a phx-value-ref with #{driver}" do
@@ -347,12 +347,12 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Cancel all uploads"))
-      |> expect("Pending uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 0" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Submitted without input: true" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Submitted without input: true" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "does not upload entries the view cancelled from handle_info with #{driver}" do
@@ -360,12 +360,12 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Cancel later"))
-      |> expect("Pending uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 0" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Submitted without input: true" |> by_text() |> to_be_visible())
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Submitted without input: true" |> by_text() |> visible())
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
     end
 
     test "a submit whose phx-click removes its upload form uploads nothing with #{driver}" do
@@ -373,11 +373,11 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Finish and close"))
-      |> expect(:button |> by_role(name: "Save") |> to_have_count(0))
-      |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert(:button |> by_role(name: "Save") |> count(0))
+      |> assert("Completed uploads: 0" |> by_text() |> visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
     end
 
     test "clearing the file input does not cancel its pending LiveView entry with #{driver}" do
@@ -385,15 +385,15 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls")
       |> set_input_files(by_label("Attachment"), fixture_path())
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> set_input_files(by_label("Attachment"), [])
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Completed uploads: 1" |> by_text() |> to_be_visible())
-      |> expect(
+      |> assert("Completed uploads: 1" |> by_text() |> visible())
+      |> assert(
         "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
     end
 
@@ -402,17 +402,17 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
       |> start_session()
       |> visit("/live/scrolls/multiple")
       |> set_input_files(by_label("Attachment"), [fixture_path(), second_fixture_path()])
-      |> expect("Pending uploads: 2" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 2" |> by_text() |> visible())
       |> click(:button |> by_role(name: "Cancel upload", exact: true) |> nth(0))
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Completed uploads: 1" |> by_text() |> to_be_visible())
-      |> expect(
+      |> assert("Completed uploads: 1" |> by_text() |> visible())
+      |> assert(
         "Consumed: fluffy-upload-second.txt / Fluffy's second chamber secret, sealed for upload."
         |> by_text()
-        |> to_be_visible()
+        |> visible()
       )
-      |> expect("Consumed: fluffy-upload.txt" |> by_text() |> to_be_visible() |> not_())
+      |> refute("Consumed: fluffy-upload.txt" |> by_text() |> visible())
     end
 
     for mode <- [:remove, :replace] do
@@ -426,8 +426,8 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
         |> set_input_files(by_label("Attachment"), file)
         |> click(by_role(:button, name: input_mutation_label(unquote(mode))))
         |> click(by_role(:button, name: "Save"))
-        |> expect("Submitted without input: true" |> by_text() |> to_be_visible())
-        |> expect("Completed uploads: 0" |> by_text() |> to_be_visible())
+        |> assert("Submitted without input: true" |> by_text() |> visible())
+        |> assert("Completed uploads: 0" |> by_text() |> visible())
       end
     end
   end
@@ -491,10 +491,10 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
 
     session
     |> click(by_role(:button, name: "Save"))
-    |> expect(
+    |> assert(
       "Consumed: fluffy-upload.txt / Fluffy's first chamber secret, sealed for upload."
       |> by_text()
-      |> to_be_visible()
+      |> visible()
     )
 
     assert upload_clients(session) == []
@@ -512,7 +512,7 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
 
     session
     |> click(by_role(:button, name: "Save", exact: true))
-    |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+    |> assert("The guardian sleeps" |> by_text() |> visible())
 
     refute Process.alive?(upload_client)
   end
@@ -529,7 +529,7 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
     session =
       session
       |> click(by_role(:button, name: "Cancel upload", exact: true))
-      |> expect("Pending uploads: 0" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 0" |> by_text() |> visible())
 
     assert upload_clients(session) == []
     refute Process.alive?(upload_client)
@@ -548,14 +548,14 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
     session =
       session
       |> click(:button |> by_role(name: "Cancel upload", exact: true) |> nth(0))
-      |> expect("Pending uploads: 1" |> by_text() |> to_be_visible())
+      |> assert("Pending uploads: 1" |> by_text() |> visible())
 
     assert upload_clients(session) == [upload_client]
     assert Process.alive?(upload_client)
 
     session
     |> click(by_role(:button, name: "Save"))
-    |> expect("Completed uploads: 1" |> by_text() |> to_be_visible())
+    |> assert("Completed uploads: 1" |> by_text() |> visible())
 
     assert upload_clients(session) == []
     refute Process.alive?(upload_client)
@@ -575,7 +575,7 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
 
     session
     |> click(by_role(:button, name: "Save"))
-    |> expect("Completed uploads: 2" |> by_text() |> to_be_visible())
+    |> assert("Completed uploads: 2" |> by_text() |> visible())
 
     assert upload_clients(session) == []
     refute Process.alive?(first_client)
@@ -607,7 +607,7 @@ defmodule Fluffy.Conformance.LiveManagedUploadTest do
     [upload_client] = upload_clients(session)
 
     assert_raise ExUnit.AssertionError, fn ->
-      expect(session, "not rendered" |> by_text() |> to_be_visible(), timeout: :once)
+      assert(session, "not rendered" |> by_text() |> visible(), timeout: :once)
     end
 
     trap_exits? = Process.flag(:trap_exit, true)

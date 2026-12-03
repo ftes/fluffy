@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.BrowserAPITest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -94,7 +94,7 @@ defmodule Fluffy.Conformance.BrowserAPITest do
 
     session
     |> visit(HTTPFixtures.path(fixture, "/secret"))
-    |> expect("Authenticated" |> by_text() |> to_be_visible())
+    |> assert("Authenticated" |> by_text() |> visible())
 
     assert [_, %{headers: headers} | _] = HTTPFixtures.requests(fixture)
     assert {"authorization", "Basic " <> _} = List.keyfind(headers, "authorization", 0)
@@ -104,8 +104,8 @@ defmodule Fluffy.Conformance.BrowserAPITest do
   test "navigates history and handles an empty history" do
     session = :playwright |> start_session() |> go_back() |> go_forward()
     session = session |> visit("/harness") |> visit("/chamber")
-    session = session |> go_back() |> expect(page_to_have_url(Server.base_url() <> "/harness"))
-    session |> go_forward() |> expect(page_to_have_url(Server.base_url() <> "/chamber"))
+    session = session |> go_back() |> assert(page_url(Server.base_url() <> "/harness"))
+    session |> go_forward() |> assert(page_url(Server.base_url() <> "/chamber"))
   end
 
   @tag driver: :playwright
@@ -138,14 +138,14 @@ defmodule Fluffy.Conformance.BrowserAPITest do
       <div id="target" style="margin-top:40px;width:200px;height:100px" ondragover="event.preventDefault()" ondrop="this.textContent='Dropped'">Target</div>
       """)
 
-    session = session |> hover(by_role(:button)) |> expect("Hovered" |> by_text() |> to_be_visible())
+    session = session |> hover(by_role(:button)) |> assert("Hovered" |> by_text() |> visible())
     session = press_sequentially(session, by_label("Text"), "abc", delay: 1)
     assert Playwright.evaluate(session, "window.keys") == 3
 
     session
-    |> expect("Text" |> by_label() |> to_have_value("abc"))
+    |> assert("Text" |> by_label() |> value("abc"))
     |> drag_to(by_css("#source"), by_css("#target"))
-    |> expect("Dropped" |> by_text() |> to_be_visible())
+    |> assert("Dropped" |> by_text() |> visible())
   end
 
   @tag driver: :playwright
@@ -157,7 +157,7 @@ defmodule Fluffy.Conformance.BrowserAPITest do
 
     session
     |> press_sequentially(by_css("input"), "x")
-    |> expect(page_to_have_url(Server.base_url() <> "/chamber"))
+    |> assert(page_url(Server.base_url() <> "/chamber"))
   end
 
   @tag driver: :playwright
@@ -167,8 +167,8 @@ defmodule Fluffy.Conformance.BrowserAPITest do
     assert go_back(session) == session
     assert go_forward(session) == session
     session = session |> visit("/harness") |> visit("/harness#other")
-    session = session |> go_back() |> expect(page_to_have_url(Server.base_url() <> "/harness"))
-    session |> go_forward() |> expect(page_to_have_url(Server.base_url() <> "/harness#other"))
+    session = session |> go_back() |> assert(page_url(Server.base_url() <> "/harness"))
+    session |> go_forward() |> assert(page_url(Server.base_url() <> "/harness#other"))
   end
 
   @tag driver: :playwright
@@ -178,7 +178,7 @@ defmodule Fluffy.Conformance.BrowserAPITest do
     session = go_forward(session)
 
     assert Fluffy.Page.url(current_page(session)) == Server.base_url() <> "/harness?replaced"
-    expect(session, page_to_have_url(Server.base_url() <> "/harness?replaced"))
+    assert(session, page_url(Server.base_url() <> "/harness?replaced"))
   end
 
   @tag driver: :playwright

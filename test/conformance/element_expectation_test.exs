@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ElementExpectationTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.Web.ExpectationsLive
@@ -16,36 +16,36 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
       session = session(driver)
 
       for state <- [
-            to_be_enabled(@miss),
-            to_be_disabled(@miss),
-            to_be_editable(@miss),
-            to_be_checked(@miss),
-            to_be_checked(@miss, checked: false),
-            to_have_value(@miss, ""),
-            to_have_values(@miss, []),
-            to_have_values(@miss, ["wand"])
+            enabled(@miss),
+            disabled(@miss),
+            editable(@miss),
+            checked(@miss),
+            checked(@miss, checked: false),
+            value(@miss, ""),
+            values(@miss, []),
+            values(@miss, ["wand"])
           ],
-          expectation <- [state, not_(state)] do
+          run <- [&Fluffy.Assert.assert/3, &Fluffy.Assert.refute/3] do
         assert_raise ExUnit.AssertionError, ~r/No element matched|element\(s\) not found/, fn ->
-          expect(session, expectation, timeout: 50)
+          run.(session, state, timeout: 50)
         end
       end
     end
 
     @tag driver: driver
-    test "to_have_text compares normalized text with #{driver}", %{driver: driver} do
+    test "text compares normalized text with #{driver}", %{driver: driver} do
       spaced = by_css("#spaced")
 
       driver
       |> session()
-      |> expect(to_have_text(spaced, "Sleeping dragon"))
-      |> expect(to_have_text(spaced, "  Sleeping \n  dragon "))
-      |> expect(to_have_text(spaced, "SLEEPING DRAGON", ignore_case: true))
-      |> expect(not_(to_have_text(spaced, "Sleeping")))
-      |> expect(to_have_text(by_css("#noise"), "Seen"))
-      |> expect(to_have_text(by_css("#buttons"), "SendClear"))
-      |> expect(to_have_text(by_css("#rendered"), "ShownConcealed"))
-      |> expect(to_have_text(by_css("#plain"), ""))
+      |> assert(text(spaced, "Sleeping dragon"))
+      |> assert(text(spaced, "  Sleeping \n  dragon "))
+      |> assert(text(spaced, "SLEEPING DRAGON", ignore_case: true))
+      |> refute(text(spaced, "Sleeping"))
+      |> assert(text(by_css("#noise"), "Seen"))
+      |> assert(text(by_css("#buttons"), "SendClear"))
+      |> assert(text(by_css("#rendered"), "ShownConcealed"))
+      |> assert(text(by_css("#plain"), ""))
     end
 
     # LiveViewTest serializes its tree without these nodes.
@@ -54,9 +54,9 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
       test "whitespace-only text between elements counts as text with #{driver}", %{driver: driver} do
         driver
         |> session()
-        |> expect(to_have_text(by_css("#inline"), "a b"))
-        |> expect(to_have_text(by_css("#inline"), ~r/^a b$/))
-        |> expect(not_(to_be_empty(by_css("#area-blank"))))
+        |> assert(text(by_css("#inline"), "a b"))
+        |> assert(text(by_css("#inline"), ~r/^a b$/))
+        |> refute(empty(by_css("#area-blank")))
       end
     end
 
@@ -66,12 +66,12 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
 
       driver
       |> session()
-      |> expect(to_have_text(spaced, ~r/Sleeping\n\s+dragon/))
-      |> expect(not_(to_have_text(spaced, ~r/Sleeping dragon/)))
-      |> expect(to_have_text(spaced, ~r/sleeping/, ignore_case: true))
-      |> expect(not_(to_have_text(spaced, ~r/sleeping/i, ignore_case: false)))
-      |> expect(to_contain_text(spaced, ~r/dragon/))
-      |> expect(not_(to_contain_text(spaced, ~r/Sleeping dragon/)))
+      |> assert(text(spaced, ~r/Sleeping\n\s+dragon/))
+      |> refute(text(spaced, ~r/Sleeping dragon/))
+      |> assert(text(spaced, ~r/sleeping/, ignore_case: true))
+      |> refute(text(spaced, ~r/sleeping/i, ignore_case: false))
+      |> assert(contain_text(spaced, ~r/dragon/))
+      |> refute(contain_text(spaced, ~r/Sleeping dragon/))
     end
 
     @tag driver: driver
@@ -81,9 +81,9 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
       # `[^]` is JS-only syntax.
       driver
       |> session()
-      |> expect(to_have_text(spaced, Playwright.RegExp.new("sleeping[^]+dragon", "i")))
-      |> expect(to_have_count(filter(by_css("p"), has_text: Playwright.RegExp.new("Sleeping[^]+dragon")), 1))
-      |> expect(to_have_count(by_role(:button, name: ~r/^Send$/), 1))
+      |> assert(text(spaced, Playwright.RegExp.new("sleeping[^]+dragon", "i")))
+      |> assert(count(filter(by_css("p"), has_text: Playwright.RegExp.new("Sleeping[^]+dragon")), 1))
+      |> assert(count(by_role(:button, name: ~r/^Send$/), 1))
     end
 
     @tag driver: driver
@@ -91,29 +91,29 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
       session = session(driver)
 
       for {expectation, message} <- [
-            {fn -> to_have_text(by_css("#spaced"), ~r/\ASleeping/) end, "\\A is not JS RegExp syntax: ~r/\\ASleeping/"},
-            {fn -> to_have_count(by_role(:button, name: ~r/Send\z/), 1) end, "\\z is not JS RegExp syntax: ~r/Send\\z/"},
-            {fn -> to_be_visible(filter(by_css("p"), has_text: ~r/(?i)dragon/)) end,
+            {fn -> text(by_css("#spaced"), ~r/\ASleeping/) end, "\\A is not JS RegExp syntax: ~r/\\ASleeping/"},
+            {fn -> count(by_role(:button, name: ~r/Send\z/), 1) end, "\\z is not JS RegExp syntax: ~r/Send\\z/"},
+            {fn -> visible(filter(by_css("p"), has_text: ~r/(?i)dragon/)) end,
              "an inline option group (?...) is not JS RegExp syntax: ~r/(?i)dragon/"},
-            {fn -> to_have_text(by_css("#spaced"), ~r/dragon/x) end,
+            {fn -> text(by_css("#spaced"), ~r/dragon/x) end,
              "Regex options [:extended] have no JS RegExp equivalent: ~r/dragon/x"}
           ] do
-        assert_raise ArgumentError, message, fn -> expect(session, expectation.()) end
+        assert_raise ArgumentError, message, fn -> assert(session, expectation.()) end
       end
     end
 
     @tag driver: driver
-    test "to_contain_text finds a normalized substring with #{driver}", %{driver: driver} do
+    test "contain_text finds a normalized substring with #{driver}", %{driver: driver} do
       spaced = by_css("#spaced")
 
       driver
       |> session()
-      |> expect(to_contain_text(spaced, "ing drag"))
-      |> expect(to_contain_text(spaced, " ing  \n drag "))
-      |> expect(not_(to_contain_text(spaced, "ING DRAG")))
-      |> expect(to_contain_text(spaced, "ING DRAG", ignore_case: true))
-      |> expect(to_contain_text(spaced, ""))
-      |> expect(not_(to_contain_text(spaced, "basilisk")))
+      |> assert(contain_text(spaced, "ing drag"))
+      |> assert(contain_text(spaced, " ing  \n drag "))
+      |> refute(contain_text(spaced, "ING DRAG"))
+      |> assert(contain_text(spaced, "ING DRAG", ignore_case: true))
+      |> assert(contain_text(spaced, ""))
+      |> refute(contain_text(spaced, "basilisk"))
     end
 
     @tag driver: driver
@@ -122,106 +122,106 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
 
       driver
       |> session()
-      |> expect(to_have_text(items, ["One", ~r/^Tw/, "Three"]))
-      |> expect(not_(to_have_text(items, ["One", "Two"])))
-      |> expect(not_(to_have_text(items, ["Three", "Two", "One"])))
-      |> expect(to_contain_text(items, ["Thr"]))
-      |> expect(to_contain_text(items, ["On", ~r/^Thr/]))
-      |> expect(not_(to_contain_text(items, ["Three", "One"])))
-      |> expect(to_have_text(@miss, []))
-      |> expect(to_contain_text(@miss, []))
-      |> expect(not_(to_have_text(@miss, ["One"])))
-      |> expect(not_(to_contain_text(@miss, ["One"])))
+      |> assert(text(items, ["One", ~r/^Tw/, "Three"]))
+      |> refute(text(items, ["One", "Two"]))
+      |> refute(text(items, ["Three", "Two", "One"]))
+      |> assert(contain_text(items, ["Thr"]))
+      |> assert(contain_text(items, ["On", ~r/^Thr/]))
+      |> refute(contain_text(items, ["Three", "One"]))
+      |> assert(text(@miss, []))
+      |> assert(contain_text(@miss, []))
+      |> refute(text(@miss, ["One"]))
+      |> refute(contain_text(@miss, ["One"]))
     end
 
     @tag driver: driver
-    test "to_have_attribute checks presence and raw values with #{driver}", %{driver: driver} do
+    test "attribute checks presence and raw values with #{driver}", %{driver: driver} do
       link = by_css("#link")
 
       driver
       |> session()
-      |> expect(to_have_attribute(link, "href"))
-      |> expect(to_have_attribute(link, "href", timeout: @timeout))
-      |> expect(to_have_attribute(link, "data-flag", ""))
-      |> expect(not_(to_have_attribute(link, "open")))
-      |> expect(not_(to_have_attribute(link, "open", "x")))
-      |> expect(to_have_attribute(link, "href", "/chamber"))
-      |> expect(to_have_attribute(link, "href", ~r/^\/ch/))
-      |> expect(to_have_attribute(link, "data-note", "Lumos  Maxima"))
-      |> expect(not_(to_have_attribute(link, "data-note", "Lumos Maxima")))
-      |> expect(not_(to_have_attribute(link, "href", "/CHAMBER")))
-      |> expect(to_have_attribute(by_css("#vector"), "viewBox", "0 0 10 10"))
-      |> expect(not_(to_have_attribute(by_css("#vector"), "viewbox")))
-      |> expect(to_have_attribute(link, "href", "/CHAMBER", ignore_case: true))
-      |> expect(to_have_attribute(link, "href", ~r/CHAMBER/, ignore_case: true))
+      |> assert(attribute(link, "href"))
+      |> assert(attribute(link, "href", timeout: @timeout))
+      |> assert(attribute(link, "data-flag", ""))
+      |> refute(attribute(link, "open"))
+      |> refute(attribute(link, "open", "x"))
+      |> assert(attribute(link, "href", "/chamber"))
+      |> assert(attribute(link, "href", ~r/^\/ch/))
+      |> assert(attribute(link, "data-note", "Lumos  Maxima"))
+      |> refute(attribute(link, "data-note", "Lumos Maxima"))
+      |> refute(attribute(link, "href", "/CHAMBER"))
+      |> assert(attribute(by_css("#vector"), "viewBox", "0 0 10 10"))
+      |> refute(attribute(by_css("#vector"), "viewbox"))
+      |> assert(attribute(link, "href", "/CHAMBER", ignore_case: true))
+      |> assert(attribute(link, "href", ~r/CHAMBER/, ignore_case: true))
     end
 
     @tag driver: driver
-    test "to_have_class matches the whole attribute with #{driver}", %{driver: driver} do
+    test "class matches the whole attribute with #{driver}", %{driver: driver} do
       classy = by_css("#classy")
 
       driver
       |> session()
-      |> expect(to_have_class(classy, "middle  selected row"))
-      |> expect(not_(to_have_class(classy, "middle selected row")))
-      |> expect(not_(to_have_class(classy, "selected")))
-      |> expect(to_have_class(classy, ~r/(^|\s)selected(\s|$)/))
-      |> expect(to_have_class(by_css("#plain"), ""))
-      |> expect(to_have_class(by_css(".item"), ["item first", ~r/^item$/, "item last"]))
-      |> expect(not_(to_have_class(by_css(".item"), ["item first", "item"])))
+      |> assert(class(classy, "middle  selected row"))
+      |> refute(class(classy, "middle selected row"))
+      |> refute(class(classy, "selected"))
+      |> assert(class(classy, ~r/(^|\s)selected(\s|$)/))
+      |> assert(class(by_css("#plain"), ""))
+      |> assert(class(by_css(".item"), ["item first", ~r/^item$/, "item last"]))
+      |> refute(class(by_css(".item"), ["item first", "item"]))
     end
 
     @tag driver: driver
-    test "to_contain_class checks individual classes with #{driver}", %{driver: driver} do
+    test "contain_class checks individual classes with #{driver}", %{driver: driver} do
       classy = by_css("#classy")
 
       driver
       |> session()
-      |> expect(to_contain_class(classy, "row"))
-      |> expect(to_contain_class(classy, " row   middle "))
-      |> expect(not_(to_contain_class(classy, "sele")))
-      |> expect(not_(to_contain_class(classy, "row absent")))
-      |> expect(to_contain_class(by_css(".item"), ["first", "item", "last"]))
-      |> expect(not_(to_contain_class(by_css(".item"), ["first", "last"])))
+      |> assert(contain_class(classy, "row"))
+      |> assert(contain_class(classy, " row   middle "))
+      |> refute(contain_class(classy, "sele"))
+      |> refute(contain_class(classy, "row absent"))
+      |> assert(contain_class(by_css(".item"), ["first", "item", "last"]))
+      |> refute(contain_class(by_css(".item"), ["first", "last"]))
     end
 
     @tag driver: driver
-    test "to_have_id reads the element id with #{driver}", %{driver: driver} do
+    test "id reads the element id with #{driver}", %{driver: driver} do
       driver
       |> session()
-      |> expect(to_have_id(by_css("#link"), "link"))
-      |> expect(to_have_id(by_css("#link"), ~r/^li/))
-      |> expect(not_(to_have_id(by_css("#link"), "LINK")))
-      |> expect(to_have_id(by_css(".first"), ""))
+      |> assert(id(by_css("#link"), "link"))
+      |> assert(id(by_css("#link"), ~r/^li/))
+      |> refute(id(by_css("#link"), "LINK"))
+      |> assert(id(by_css(".first"), ""))
     end
 
     @tag driver: driver
-    test "to_be_attached requires a matching element with #{driver}", %{driver: driver} do
+    test "attached requires a matching element with #{driver}", %{driver: driver} do
       concealed = by_css("#concealed")
 
       driver
       |> session()
-      |> expect(to_be_attached(concealed))
-      |> expect(not_(to_be_attached(@miss)))
-      |> expect(to_be_attached(@miss, attached: false))
-      |> expect(not_(to_be_attached(concealed, attached: false)))
-      |> refute_passes(not_(to_be_attached(concealed)))
-      |> refute_passes(to_be_attached(@miss))
-      |> refute_passes(to_be_attached(concealed, attached: false))
-      |> refute_passes(not_(to_be_attached(@miss, attached: false)))
+      |> assert(attached(concealed))
+      |> refute(attached(@miss))
+      |> assert(attached(@miss, attached: false))
+      |> refute(attached(concealed, attached: false))
+      |> refutation_fails(attached(concealed))
+      |> assertion_fails(attached(@miss))
+      |> assertion_fails(attached(concealed, attached: false))
+      |> refutation_fails(attached(@miss, attached: false))
     end
 
     @tag driver: driver
-    test "to_be_hidden passes when nothing matches with #{driver}", %{driver: driver} do
+    test "hidden passes when nothing matches with #{driver}", %{driver: driver} do
       driver
       |> session()
-      |> expect(to_be_hidden(by_css("#concealed")))
-      |> expect(to_be_hidden(@miss))
-      |> expect(not_(to_be_visible(@miss)))
-      |> expect(not_(to_be_hidden(by_css("#link"))))
-      |> refute_passes(to_be_hidden(by_css("#link")))
-      |> refute_passes(not_(to_be_hidden(@miss)))
-      |> refute_passes(not_(to_be_hidden(by_css("#concealed"))))
+      |> assert(hidden(by_css("#concealed")))
+      |> assert(hidden(@miss))
+      |> refute(visible(@miss))
+      |> refute(hidden(by_css("#link")))
+      |> assertion_fails(hidden(by_css("#link")))
+      |> refutation_fails(hidden(@miss))
+      |> refutation_fails(hidden(by_css("#concealed")))
     end
 
     @tag driver: driver
@@ -229,49 +229,49 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
       for hidden <- [by_css("#nested-concealed"), by_css("#hidden-input")] do
         driver
         |> session()
-        |> expect(to_be_hidden(hidden))
-        |> expect(not_(to_be_visible(hidden)))
-        |> expect(hidden |> filter(visible: true) |> to_have_count(0))
-        |> expect(hidden |> filter(visible: false) |> to_have_count(1))
+        |> assert(hidden(hidden))
+        |> refute(visible(hidden))
+        |> assert(hidden |> filter(visible: true) |> count(0))
+        |> assert(hidden |> filter(visible: false) |> count(1))
       end
     end
 
     @tag driver: driver
-    test "to_be_empty reads values and text with #{driver}", %{driver: driver} do
+    test "empty reads values and text with #{driver}", %{driver: driver} do
       session = session(driver)
 
       session
-      |> expect(to_be_empty(by_css("#plain")))
-      |> expect(to_be_empty(by_css("#blank")))
-      |> expect(to_be_empty(by_css("#comment")))
-      |> expect(to_be_empty(by_css("#buttons")))
-      |> expect(not_(to_be_empty(by_css("#script-only"))))
-      |> expect(not_(to_be_empty(by_css("#style-only"))))
-      |> expect(to_be_empty(by_css("#vacant")))
-      |> expect(to_be_empty(by_css("#area")))
-      |> expect(not_(to_be_empty(by_css("#filled"))))
-      |> expect(not_(to_be_empty(by_css("#area-filled"))))
-      |> expect(not_(to_be_empty(by_css("#link"))))
+      |> assert(empty(by_css("#plain")))
+      |> assert(empty(by_css("#blank")))
+      |> assert(empty(by_css("#comment")))
+      |> assert(empty(by_css("#buttons")))
+      |> refute(empty(by_css("#script-only")))
+      |> refute(empty(by_css("#style-only")))
+      |> assert(empty(by_css("#vacant")))
+      |> assert(empty(by_css("#area")))
+      |> refute(empty(by_css("#filled")))
+      |> refute(empty(by_css("#area-filled")))
+      |> refute(empty(by_css("#link")))
       |> fill(by_css("#vacant"), "typed")
-      |> expect(not_(to_be_empty(by_css("#vacant"))))
-      |> refute_passes(to_be_empty(by_css("#link")))
-      |> refute_passes(not_(to_be_empty(by_css("#plain"))))
+      |> refute(empty(by_css("#vacant")))
+      |> assertion_fails(empty(by_css("#link")))
+      |> refutation_fails(empty(by_css("#plain")))
     end
 
     @tag driver: driver
     test "neither a value matcher nor its negation passes without an element with #{driver}", %{driver: driver} do
       driver
       |> session()
-      |> refute_passes(to_have_text(@miss, "x"))
-      |> refute_passes(not_(to_have_text(@miss, "x")))
-      |> refute_passes(not_(to_contain_text(@miss, "x")))
-      |> refute_passes(not_(to_have_attribute(@miss, "href")))
-      |> refute_passes(not_(to_have_attribute(@miss, "href", "x")))
-      |> refute_passes(not_(to_have_class(@miss, "x")))
-      |> refute_passes(not_(to_contain_class(@miss, "x")))
-      |> refute_passes(not_(to_have_id(@miss, "x")))
-      |> refute_passes(not_(to_be_empty(@miss)))
-      |> refute_passes(to_be_empty(@miss))
+      |> assertion_fails(text(@miss, "x"))
+      |> refutation_fails(text(@miss, "x"))
+      |> refutation_fails(contain_text(@miss, "x"))
+      |> refutation_fails(attribute(@miss, "href"))
+      |> refutation_fails(attribute(@miss, "href", "x"))
+      |> refutation_fails(class(@miss, "x"))
+      |> refutation_fails(contain_class(@miss, "x"))
+      |> refutation_fails(id(@miss, "x"))
+      |> refutation_fails(empty(@miss))
+      |> assertion_fails(empty(@miss))
     end
 
     @tag driver: driver
@@ -279,29 +279,29 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
       items = by_css(".item")
 
       expectations = [
-        to_have_text(items, "One"),
-        to_contain_text(items, "One"),
-        to_have_attribute(items, "class"),
-        to_have_attribute(items, "class", "item"),
-        to_have_class(items, "item"),
-        to_contain_class(items, "item"),
-        to_have_id(items, ""),
-        to_be_attached(items),
-        to_be_enabled(items),
-        to_be_disabled(items),
-        to_be_editable(items),
-        to_be_checked(items),
-        to_have_value(items, ""),
-        to_have_values(items, []),
-        to_be_hidden(items),
-        to_be_empty(items)
+        text(items, "One"),
+        contain_text(items, "One"),
+        attribute(items, "class"),
+        attribute(items, "class", "item"),
+        class(items, "item"),
+        contain_class(items, "item"),
+        id(items, ""),
+        attached(items),
+        enabled(items),
+        disabled(items),
+        editable(items),
+        checked(items),
+        value(items, ""),
+        values(items, []),
+        hidden(items),
+        empty(items)
       ]
 
       session = session(driver)
 
-      for expectation <- expectations, expectation <- [expectation, not_(expectation)] do
+      for expectation <- expectations, run <- [&Fluffy.Assert.assert/3, &Fluffy.Assert.refute/3] do
         assert_raise ExUnit.AssertionError, ~r/strict mode violation|exactly one element/, fn ->
-          expect(session, expectation, timeout: 1_000)
+          run.(session, expectation, timeout: 1_000)
         end
       end
     end
@@ -314,16 +314,16 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
 
       session
       |> visit("/live/expectations?delay=25")
-      |> expect(to_have_text(by_test_id("text"), "ready"), timeout: @timeout)
-      |> expect(not_(to_contain_text(by_test_id("contain-text"), "waiting")), timeout: @timeout)
-      |> expect(to_contain_text(by_test_id("contain-text"), "now ready"), timeout: @timeout)
-      |> expect(to_have_attribute(by_test_id("attribute"), "data-state", "ready"), timeout: @timeout)
-      |> expect(to_have_class(by_test_id("class"), "ready"), timeout: @timeout)
-      |> expect(to_contain_class(by_test_id("contain-class"), "ready"), timeout: @timeout)
-      |> expect(to_have_id(by_test_id("id"), "ready"), timeout: @timeout)
-      |> expect(to_be_attached(by_test_id("attached")), timeout: @timeout)
-      |> expect(to_be_hidden(by_test_id("hidden")), timeout: @timeout)
-      |> expect(to_be_empty(by_test_id("empty")), timeout: @timeout)
+      |> assert(text(by_test_id("text"), "ready"), timeout: @timeout)
+      |> refute(contain_text(by_test_id("contain-text"), "waiting"), timeout: @timeout)
+      |> assert(contain_text(by_test_id("contain-text"), "now ready"), timeout: @timeout)
+      |> assert(attribute(by_test_id("attribute"), "data-state", "ready"), timeout: @timeout)
+      |> assert(class(by_test_id("class"), "ready"), timeout: @timeout)
+      |> assert(contain_class(by_test_id("contain-class"), "ready"), timeout: @timeout)
+      |> assert(id(by_test_id("id"), "ready"), timeout: @timeout)
+      |> assert(attached(by_test_id("attached")), timeout: @timeout)
+      |> assert(hidden(by_test_id("hidden")), timeout: @timeout)
+      |> assert(empty(by_test_id("empty")), timeout: @timeout)
     end
   end
 
@@ -333,13 +333,13 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
       session = session(driver)
       locator = by_role(by_css("#buttons"), :button, "Nox")
 
-      missing = assert_raise ExUnit.AssertionError, fn -> expect(session, to_be_attached(locator), timeout: :once) end
+      missing = assert_raise ExUnit.AssertionError, fn -> assert(session, attached(locator), timeout: :once) end
       assert missing.message =~ ~s(name: "Nox")
       assert missing.message =~ ~s(No element matched. Other button names in scope: "Send", "Clear")
 
       matched =
         assert_raise ExUnit.AssertionError, fn ->
-          expect(session, not_(to_be_attached(by_css("#concealed"))), timeout: :once)
+          refute(session, attached(by_css("#concealed")), timeout: :once)
         end
 
       assert matched.message =~ "Matched an element: <p"
@@ -353,8 +353,8 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
 
     :live
     |> session()
-    |> expect(item |> nth(1) |> within(by_css("ul")) |> to_have_text("Two"))
-    |> expect(to_have_count(within(item, by_css("ul")), 3))
+    |> assert(item |> nth(1) |> within(by_css("ul")) |> text("Two"))
+    |> assert(count(within(item, by_css("ul")), 3))
   end
 
   @tag driver: :live
@@ -363,7 +363,7 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
     started_at = System.monotonic_time(:millisecond)
 
     assert_raise ExUnit.AssertionError, ~r/to have text "x"/, fn ->
-      expect(session, to_have_text(by_css("#link"), "x"), timeout: 100)
+      assert(session, text(by_css("#link"), "x"), timeout: 100)
     end
 
     assert System.monotonic_time(:millisecond) - started_at >= 100
@@ -375,7 +375,7 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
     started_at = System.monotonic_time(:millisecond)
 
     assert_raise ExUnit.AssertionError, fn ->
-      expect(session, to_have_text(by_css("#link"), "x"), timeout: @timeout)
+      assert(session, text(by_css("#link"), "x"), timeout: @timeout)
     end
 
     assert System.monotonic_time(:millisecond) - started_at < @timeout
@@ -387,10 +387,10 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
 
     :playwright
     |> session()
-    |> expect(to_have_text(rendered, "Shown", use_inner_text: true))
-    |> expect(to_contain_text(rendered, "Shown", use_inner_text: true))
-    |> expect(not_(to_have_text(rendered, "Shown")))
-    |> expect(not_(to_contain_text(rendered, "Concealed", use_inner_text: true)))
+    |> assert(text(rendered, "Shown", use_inner_text: true))
+    |> assert(contain_text(rendered, "Shown", use_inner_text: true))
+    |> refute(text(rendered, "Shown"))
+    |> refute(contain_text(rendered, "Concealed", use_inner_text: true))
   end
 
   for driver <- Drivers.phoenix() do
@@ -399,19 +399,25 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
       session = session(driver)
 
       for expectation <- [
-            to_have_text(by_css("#link"), "Go", use_inner_text: true),
-            to_contain_text(by_css("#link"), "Go", use_inner_text: false)
+            text(by_css("#link"), "Go", use_inner_text: true),
+            contain_text(by_css("#link"), "Go", use_inner_text: false)
           ] do
-        error = assert_raise Fluffy.CapabilityError, fn -> expect(session, expectation) end
+        error = assert_raise Fluffy.CapabilityError, fn -> assert(session, expectation) end
         assert error.capability == :computed_browser_semantics
       end
     end
   end
 
   test "constructors reject values a matcher cannot compare" do
-    assert_raise ArgumentError, fn -> to_have_text(by_css("p"), ["One", 2]) end
-    assert_raise ArgumentError, fn -> to_contain_class(by_css("p"), [~r/row/]) end
-    assert_raise NimbleOptions.ValidationError, fn -> to_have_class(by_css("p"), "x", ignore_case: true) end
+    assert_raise ArgumentError, ~r/Fluffy\.Assert\.text: expected a list of strings or regular expressions/, fn ->
+      text(by_css("p"), ["One", 2])
+    end
+
+    assert_raise ArgumentError, ~r/Fluffy\.Assert\.contain_class\/3: expected a string of class names/, fn ->
+      contain_class(by_css("p"), [~r/row/])
+    end
+
+    assert_raise NimbleOptions.ValidationError, fn -> class(by_css("p"), "x", ignore_case: true) end
   end
 
   defp session(:live) do
@@ -422,8 +428,13 @@ defmodule Fluffy.Conformance.ElementExpectationTest do
 
   defp session(driver), do: session_for_html(driver, ExpectationsLive.markup())
 
-  defp refute_passes(session, expectation) do
-    assert_raise ExUnit.AssertionError, fn -> expect(session, expectation, timeout: 50) end
+  defp assertion_fails(session, expectation) do
+    assert_raise ExUnit.AssertionError, fn -> assert(session, expectation, timeout: 50) end
+    session
+  end
+
+  defp refutation_fails(session, expectation) do
+    assert_raise ExUnit.AssertionError, fn -> refute(session, expectation, timeout: 50) end
     session
   end
 end

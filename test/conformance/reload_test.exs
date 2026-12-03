@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ReloadTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -22,10 +22,10 @@ defmodule Fluffy.Conformance.ReloadTest do
 
       session
       |> visit(HTTPFixtures.path(fixture))
-      |> expect("First render" |> by_text() |> to_be_visible())
+      |> assert("First render" |> by_text() |> visible())
       |> reload()
-      |> expect("Second render" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture)))
+      |> assert("Second render" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture)))
 
       assert length(HTTPFixtures.requests(fixture)) == 2
     end
@@ -45,7 +45,7 @@ defmodule Fluffy.Conformance.ReloadTest do
       if driver == :phoenix do
         session
         |> reload(timeout: :once)
-        |> expect("Second render" |> by_text() |> to_be_visible())
+        |> assert("Second render" |> by_text() |> visible())
       else
         for {operation, call} <- [
               reload: &reload(&1, timeout: :once),
@@ -72,7 +72,7 @@ defmodule Fluffy.Conformance.ReloadTest do
 
     session
     |> reload(wait_until: :commit)
-    |> expect("Second render" |> by_text() |> to_be_visible())
+    |> assert("Second render" |> by_text() |> visible())
 
     for option <- [no_wait_after: true, signal: nil] do
       assert_raise NimbleOptions.ValidationError, fn -> reload(session, [option]) end
@@ -127,7 +127,7 @@ defmodule Fluffy.Conformance.ReloadTest do
       |> reload(wait_until: :commit, timeout: 500)
 
     :ok = Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, {:redirect_ready, "connected"})
-    expect(session, "Broadcast: connected" |> by_text(exact: true) |> Fluffy.Expect.to_have_count(2))
+    assert(session, "Broadcast: connected" |> by_text(exact: true) |> count(2))
   end
 
   @tag driver: :phoenix

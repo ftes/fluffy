@@ -1,7 +1,6 @@
 defmodule Fluffy.Expect.Internal do
   @moduledoc false
-  # Builds, matches and describes `Fluffy.Expect` values, outside the module that
-  # `import Fluffy.Expect` brings into tests.
+  # Builds, matches and describes `Fluffy.Expect` values for the assertion API and drivers.
 
   alias Fluffy.Expect
   alias Fluffy.Locator
@@ -40,7 +39,7 @@ defmodule Fluffy.Expect.Internal do
   def compile(expected), do: expected
 
   @doc """
-  Whether `url` matches a `page_to_have_url/2` expectation on the Phoenix drivers, as in
+  Whether `url` matches a `Fluffy.Assert.page_url/2` expectation on the Phoenix drivers, as in
   Playwright's `toHaveURL`: a string resolved against `base_url` equals the URL, a
   regular expression matches it, and a predicate gets it as a `%URI{}`. `ignore_case:` compares
   strings and predicate URLs in lower case and overrides a regular expression's `i` flag.

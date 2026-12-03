@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ComposedLocatorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   @tag driver: :playwright
@@ -11,7 +11,7 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
     locator = within(by_css(frame_locator("iframe"), "p"), by_css("section"))
 
     assert_raise ArgumentError, ~r/Fluffy.Locator.within\/2: cannot enter a frame/, fn ->
-      expect(session, to_have_count(locator, 1))
+      assert(session, count(locator, 1))
     end
   end
 
@@ -25,10 +25,10 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       <section id="form"><input id="email"><input aria-labelledby="name-label"></section>
       <section id="other"><input id="unlabelled"></section>
       """)
-      |> expect(to_have_count(by_label(by_css("#form"), "Email"), 1))
-      |> expect(to_have_count(by_label(by_css("#form"), "Name"), 1))
-      |> expect(to_have_count(by_label(by_css("#other"), "Email"), 0))
-      |> expect(to_have_attribute(filter(by_css("section"), has: by_label("Email")), "id", "form"))
+      |> assert(count(by_label(by_css("#form"), "Email"), 1))
+      |> assert(count(by_label(by_css("#form"), "Name"), 1))
+      |> assert(count(by_label(by_css("#other"), "Email"), 0))
+      |> assert(attribute(filter(by_css("section"), has: by_label("Email")), "id", "form"))
     end
 
     @tag driver: driver
@@ -42,16 +42,16 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
         <div id="inner" class="box"><p>Shared</p></div>
       </div>
       """)
-      |> expect(to_have_count(by_css(outer, "#outer"), 0))
-      |> expect(to_have_count(by_css(outer, ".box"), 1))
-      |> expect(outer |> by_css(".box") |> first() |> to_have_attribute("id", "inner"))
-      |> expect(to_have_count(by_role(outer, :region), 0))
-      |> expect(to_have_count(by_title(outer, "Hint"), 0))
-      |> expect(to_have_count(by_test_id(outer, "area"), 0))
-      |> expect(to_have_count(by_text(by_css("p"), "Shared"), 1))
-      |> expect(to_have_count(by_css(boxes, "p"), 1))
-      |> expect(to_have_count(filter(boxes, has: by_css(".box")), 1))
-      |> expect(to_have_attribute(filter(boxes, has: by_css(".box")), "id", "outer"))
+      |> assert(count(by_css(outer, "#outer"), 0))
+      |> assert(count(by_css(outer, ".box"), 1))
+      |> assert(outer |> by_css(".box") |> first() |> attribute("id", "inner"))
+      |> assert(count(by_role(outer, :region), 0))
+      |> assert(count(by_title(outer, "Hint"), 0))
+      |> assert(count(by_test_id(outer, "area"), 0))
+      |> assert(count(by_text(by_css("p"), "Shared"), 1))
+      |> assert(count(by_css(boxes, "p"), 1))
+      |> assert(count(filter(boxes, has: by_css(".box")), 1))
+      |> assert(attribute(filter(boxes, has: by_css(".box")), "id", "outer"))
     end
   end
 
@@ -70,12 +70,12 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
         </tbody>
       </table>
       """)
-      |> expect(cell |> nth(1) |> within(row) |> to_have_text(["a2", "b2"]))
-      |> expect(cell |> first() |> within(row) |> to_have_text(["a1", "b1"]))
-      |> expect(to_have_count(within(cell, row), 4))
-      |> expect(row |> by_css("td") |> nth(1) |> to_have_count(1))
-      |> expect(row |> first() |> then(&within(cell, &1)) |> last() |> to_have_text("a2"))
-      |> expect(to_have_count(within(cell, by_css("#missing")), 0))
+      |> assert(cell |> nth(1) |> within(row) |> text(["a2", "b2"]))
+      |> assert(cell |> first() |> within(row) |> text(["a1", "b1"]))
+      |> assert(count(within(cell, row), 4))
+      |> assert(row |> by_css("td") |> nth(1) |> count(1))
+      |> assert(row |> first() |> then(&within(cell, &1)) |> last() |> text("a2"))
+      |> assert(count(within(cell, by_css("#missing")), 0))
     end
 
     @tag driver: driver
@@ -84,14 +84,23 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       |> session_for_html("""
       <div id="outer" class="box"><div id="inner" class="box"><p>Shared</p></div></div>
       """)
-      |> expect(to_have_count(within(by_css(".box"), by_css(".box")), 1))
-      |> expect(to_have_attribute(within(by_css(".box"), by_css(".box")), "id", "inner"))
-      |> expect(to_have_count(within(by_css("p"), by_css(".box")), 1))
-      |> expect(".box" |> by_css() |> first() |> within(by_css("#outer")) |> to_have_attribute("id", "inner"))
+      |> assert(count(within(by_css(".box"), by_css(".box")), 1))
+      |> assert(attribute(within(by_css(".box"), by_css(".box")), "id", "inner"))
+      |> assert(count(within(by_css("p"), by_css(".box")), 1))
+      |> assert(".box" |> by_css() |> first() |> within(by_css("#outer")) |> attribute("id", "inner"))
     end
   end
 
   for driver <- Drivers.html() do
+    @tag driver: driver
+    test "or_ deduplicates matches and returns them in document order with #{driver}" do
+      locator = or_(by_text("Errol"), by_css("p"))
+
+      unquote(driver)
+      |> session_for_html("<p>Hedwig</p><p>Errol</p>")
+      |> assert(text(locator, ["Hedwig", "Errol"]))
+    end
+
     @tag driver: driver
     test "intersections and unions use current checked state on either side with #{driver}", %{driver: driver} do
       driver
@@ -101,19 +110,19 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       """)
       |> check(by_label("Enabled"))
       |> select_option(by_label("Plan"), "Pro")
-      |> expect(to_have_count(and_(by_label("Enabled"), by_css(":checked")), 1))
-      |> expect(to_have_count(and_(by_css(":checked"), by_label("Enabled")), 1))
-      |> expect(to_have_count(or_(by_css("#missing"), by_css("option:checked")), 1))
-      |> expect(to_have_count(or_(by_css("option:checked"), by_css("#missing")), 1))
-      |> expect(
+      |> assert(count(and_(by_label("Enabled"), by_css(":checked")), 1))
+      |> assert(count(and_(by_css(":checked"), by_label("Enabled")), 1))
+      |> assert(count(or_(by_css("#missing"), by_css("option:checked")), 1))
+      |> assert(count(or_(by_css("option:checked"), by_css("#missing")), 1))
+      |> assert(
         "option"
         |> by_css()
         |> and_(by_css(":checked"))
         |> filter(has_text: ~r/^Pro$/)
-        |> to_have_count(1)
+        |> count(1)
       )
       |> uncheck(and_(by_label("Enabled"), by_css(":checked")))
-      |> expect(to_have_count(and_(by_label("Enabled"), by_css(":checked")), 0))
+      |> assert(count(and_(by_label("Enabled"), by_css(":checked")), 0))
     end
 
     @tag driver: driver
@@ -128,10 +137,10 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
         """)
 
       session
-      |> expect(to_have_count(filter(by_css("[data-candidate]"), has_text: ~r/^\s*Day\s*$/), 2))
-      |> expect(to_have_count(filter(by_css("[data-candidate]"), has_not_text: ~r/^\s*Day\s*$/), 3))
-      |> expect(to_have_count(filter(by_css("[data-candidate]"), has_text: "Day"), 5))
-      |> expect(to_have_count(filter(by_css("[data-candidate]"), has_text: ~r/^Day type$/), 1))
+      |> assert(count(filter(by_css("[data-candidate]"), has_text: ~r/^\s*Day\s*$/), 2))
+      |> assert(count(filter(by_css("[data-candidate]"), has_not_text: ~r/^\s*Day\s*$/), 3))
+      |> assert(count(filter(by_css("[data-candidate]"), has_text: "Day"), 5))
+      |> assert(count(filter(by_css("[data-candidate]"), has_text: ~r/^Day type$/), 1))
     end
 
     @tag driver: driver
@@ -141,15 +150,15 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       <ul><li>Apple pie</li><li>Apple tart</li><li>Banana bread</li><li> Pro </li></ul>
       <section><button>  Save   draft </button></section>
       """)
-      |> expect(to_have_count(by_role(:button, name: ~r/^save/i), 1))
-      |> expect(to_have_count(by_role(:button, name: ~r/^save/), 0))
-      |> expect(to_have_count(by_role(:button, name: ~r/^Save draft$/), 1))
-      |> expect("li" |> by_css() |> filter(has_text: ~r/^Apple/) |> to_have_count(2))
-      |> expect("li" |> by_css() |> filter(has_text: ~r/pie$/) |> to_have_count(1))
-      |> expect("li" |> by_css() |> filter(has_not_text: ~r/^Apple/) |> to_have_count(2))
-      |> expect("li" |> by_css() |> filter(has_text: ~r/^Pro$/) |> to_have_count(0))
-      |> expect("li" |> by_css() |> filter(has_text: ~r/^ Pro $/) |> to_have_count(1))
-      |> expect("section" |> by_css() |> filter(has: by_role(:button, name: ~r/draft$/)) |> to_have_count(1))
+      |> assert(count(by_role(:button, name: ~r/^save/i), 1))
+      |> assert(count(by_role(:button, name: ~r/^save/), 0))
+      |> assert(count(by_role(:button, name: ~r/^Save draft$/), 1))
+      |> assert("li" |> by_css() |> filter(has_text: ~r/^Apple/) |> count(2))
+      |> assert("li" |> by_css() |> filter(has_text: ~r/pie$/) |> count(1))
+      |> assert("li" |> by_css() |> filter(has_not_text: ~r/^Apple/) |> count(2))
+      |> assert("li" |> by_css() |> filter(has_text: ~r/^Pro$/) |> count(0))
+      |> assert("li" |> by_css() |> filter(has_text: ~r/^ Pro $/) |> count(1))
+      |> assert("section" |> by_css() |> filter(has: by_role(:button, name: ~r/draft$/)) |> count(1))
     end
 
     @tag driver: driver
@@ -161,7 +170,7 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
 
       locator = "#vault" |> by_css() |> by_role(:button, name: "Save")
 
-      with_html(driver, html, fn session -> expect(session, to_have_count(locator, 1)) end)
+      with_html(driver, html, fn session -> assert(session, count(locator, 1)) end)
     end
 
     @tag driver: driver
@@ -169,7 +178,7 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       html = "<section id=empty></section><button>Outside</button>"
       locator = "#empty" |> by_css() |> by_role(:button, name: "Outside")
 
-      with_html(driver, html, fn session -> expect(session, to_have_count(locator, 0)) end)
+      with_html(driver, html, fn session -> assert(session, count(locator, 0)) end)
     end
 
     @tag driver: driver
@@ -177,7 +186,7 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       html = "<ul><li>Potion 1</li><li>Potion 2</li></ul>"
       locator = "li" |> by_css() |> filter(has_text: "Potion 2")
 
-      with_html(driver, html, fn session -> expect(session, to_have_count(locator, 1)) end)
+      with_html(driver, html, fn session -> assert(session, count(locator, 1)) end)
     end
 
     @tag driver: driver
@@ -189,7 +198,7 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
 
       locator = "article" |> by_css() |> filter(has: by_role(:button, name: "Buy"))
 
-      with_html(driver, html, fn session -> expect(session, to_have_count(locator, 1)) end)
+      with_html(driver, html, fn session -> assert(session, count(locator, 1)) end)
     end
 
     @tag driver: driver
@@ -198,10 +207,10 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
 
       with_html(driver, html, fn session ->
         session
-        |> expect("li" |> by_css() |> first() |> by_text("Zero", exact: true) |> to_have_count(1))
-        |> expect("li" |> by_css() |> nth(1) |> by_text("One", exact: true) |> to_have_count(1))
-        |> expect("li" |> by_css() |> last() |> by_text("Two", exact: true) |> to_have_count(1))
-        |> expect("li" |> by_css() |> nth(9) |> to_have_count(0))
+        |> assert("li" |> by_css() |> first() |> by_text("Zero", exact: true) |> count(1))
+        |> assert("li" |> by_css() |> nth(1) |> by_text("One", exact: true) |> count(1))
+        |> assert("li" |> by_css() |> last() |> by_text("Two", exact: true) |> count(1))
+        |> assert("li" |> by_css() |> nth(9) |> count(0))
       end)
     end
 
@@ -221,9 +230,9 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
 
       with_html(driver, html, fn session ->
         session
-        |> expect(to_have_count(shared_vault_row, 1))
-        |> expect(shared_vault_row |> by_text("Vault 713", exact: true) |> to_have_count(1))
-        |> expect(shared_vault_row |> by_text("Ledger 9", exact: true) |> to_have_count(0))
+        |> assert(count(shared_vault_row, 1))
+        |> assert(shared_vault_row |> by_text("Vault 713", exact: true) |> count(1))
+        |> assert(shared_vault_row |> by_text("Ledger 9", exact: true) |> count(0))
       end)
     end
   end
@@ -251,10 +260,10 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
 
       session
       |> fill(target, "luna@hogwarts.example")
-      |> expect(to_have_value(target, "luna@hogwarts.example"))
-      |> expect("label" |> by_css() |> and_(by_label("Email")) |> to_have_count(0))
+      |> assert(value(target, "luna@hogwarts.example"))
+      |> assert("label" |> by_css() |> and_(by_label("Email")) |> count(0))
       |> set_html("<label for='other'>Email</label><input id='other'>")
-      |> expect(to_have_count(target, 0))
+      |> assert(count(target, 0))
     end
 
     @tag driver: driver
@@ -264,11 +273,11 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       saves = and_(buttons, by_text("Save", exact: true))
 
       session
-      |> expect(to_have_count(saves, 2))
-      |> expect(saves |> first() |> and_(nth(buttons, 1)) |> to_have_count(0))
-      |> expect(saves |> last() |> and_(nth(buttons, 1)) |> to_have_count(1))
-      |> expect(buttons |> first() |> and_(nth(buttons, 1)) |> to_have_count(0))
-      |> expect(saves |> and_(by_text("Other")) |> to_have_count(0))
+      |> assert(count(saves, 2))
+      |> assert(saves |> first() |> and_(nth(buttons, 1)) |> count(0))
+      |> assert(saves |> last() |> and_(nth(buttons, 1)) |> count(1))
+      |> assert(buttons |> first() |> and_(nth(buttons, 1)) |> count(0))
+      |> assert(saves |> and_(by_text("Other")) |> count(0))
 
       error = assert_raise Fluffy.OperationError, fn -> click(session, saves, timeout: 1_000) end
       assert error.message =~ "and_(by_text"
@@ -284,21 +293,21 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
         """)
 
       session
-      |> expect("section" |> by_css() |> and_(by_role(:button)) |> to_have_count(0))
-      |> expect("#two button" |> by_css() |> and_(first(by_role(:button))) |> to_have_count(0))
-      |> expect(
+      |> assert("section" |> by_css() |> and_(by_role(:button)) |> count(0))
+      |> assert("#two button" |> by_css() |> and_(first(by_role(:button))) |> count(0))
+      |> assert(
         "section"
         |> by_css()
         |> filter(has: "button" |> by_css() |> and_(first(by_role(:button))))
-        |> to_have_count(2)
+        |> count(2)
       )
-      |> expect(
+      |> assert(
         "section"
         |> by_css()
         |> filter(has_not: "button" |> by_css() |> and_(by_text("Save")))
-        |> to_have_count(0)
+        |> count(0)
       )
-      |> expect("section" |> by_css() |> and_(by_css("#two")) |> by_role(:button) |> to_have_count(1))
+      |> assert("section" |> by_css() |> and_(by_css("#two")) |> by_role(:button) |> count(1))
     end
   end
 
@@ -311,9 +320,9 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       session
       |> visit("/live/three-heads")
       |> click(flute)
-      |> expect(to_be_visible(by_text("Sleeping heads: 1")))
+      |> assert(visible(by_text("Sleeping heads: 1")))
       |> click(flute)
-      |> expect(to_be_visible(by_text("Sleeping heads: 2")))
+      |> assert(visible(by_text("Sleeping heads: 2")))
     end
   end
 
@@ -324,7 +333,7 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       |> start_session()
       |> visit("/live/nested")
       |> click(by_role(:button, name: ~r/^Increment/))
-      |> expect("p" |> by_css() |> filter(has_text: ~r/^Child count: 1$/) |> to_be_visible())
+      |> assert("p" |> by_css() |> filter(has_text: ~r/^Child count: 1$/) |> visible())
     end
   end
 

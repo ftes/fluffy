@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.StaticHTTPErrorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -20,8 +20,8 @@ defmodule Fluffy.Conformance.StaticHTTPErrorTest do
 
       session
       |> visit(HTTPFixtures.path(fixture, "/missing"))
-      |> expect("Owl not found" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/missing")))
+      |> assert("Owl not found" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/missing")))
     end
 
     @tag driver: driver
@@ -36,8 +36,8 @@ defmodule Fluffy.Conformance.StaticHTTPErrorTest do
 
       session
       |> visit(HTTPFixtures.path(fixture, "/no-location"))
-      |> expect("No redirect target" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/no-location")))
+      |> assert("No redirect target" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/no-location")))
     end
   end
 

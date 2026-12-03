@@ -37,7 +37,7 @@ defmodule Fluffy.Driver.Playwright do
         {:error, error} -> OperationFailure.raise_playwright!(:open_browser, nil, error)
       end
 
-    url = Session.current_page(session).url
+    url = Frame.url(frame)
     resolver = fn path -> URI.to_string(URI.merge(url, path)) end
     Fluffy.OpenBrowser.write(LazyHTML.from_document(html), resolver, open_fun)
     session
@@ -533,7 +533,7 @@ defmodule Fluffy.Driver.Playwright do
 
   # The runtime may not have processed a close yet; report it as it would.
   defp open_page_probe!(session, state, timeout) do
-    Document.adopted_probe!(state, nil, timeout)
+    Document.probe!(state.frame, nil, timeout)
   rescue
     TargetClosedError -> raise ArgumentError, "page #{inspect(session.active_page)} is closed"
   end
@@ -549,7 +549,7 @@ defmodule Fluffy.Driver.Playwright do
   end
 
   defp reconcile_open_page_navigation(session, state, before, deadline) do
-    probe = Document.adopted_probe!(state, before.cursor, Deadline.remaining(deadline, 1))
+    probe = Document.probe!(state.frame, before.cursor, Deadline.remaining(deadline, 1))
 
     probe =
       if probe.document == state.document_identity and probe.kind in [:redirect, :patch] do
@@ -562,7 +562,6 @@ defmodule Fluffy.Driver.Playwright do
     cond do
       probe.document != state.document_identity -> adopt_probed_document(session, state, probe)
       probe.kind == :redirect -> adopt_document(session, state, probe.url, before.cursor)
-      probe.url != before.url -> Session.commit_page(session, :playwright, state, probe.url, same_document: true)
       true -> session
     end
   end
@@ -574,7 +573,7 @@ defmodule Fluffy.Driver.Playwright do
   """
   def adopt_navigated_document(session, state) do
     timeout = Document.bookkeeping_timeout(Timeouts.navigation(session))
-    adopt_probed_document(session, state, Document.adopted_probe!(state, nil, timeout))
+    adopt_probed_document(session, state, Document.probe!(state.frame, nil, timeout))
   end
 
   @doc "Adopts the document a probe of the main frame found."
@@ -589,7 +588,7 @@ defmodule Fluffy.Driver.Playwright do
     deadline = Deadline.new(Document.bookkeeping_timeout(Timeouts.navigation(session)))
     if cursor, do: Document.wait_for_redirect!(state.frame, url, cursor, Deadline.remaining(deadline, 1))
     :ok = Document.wait_for_live_view!(state.frame, url, Deadline.remaining(deadline, 1))
-    Session.commit_page(session, :playwright, state, url, live_redirect: cursor != nil)
+    Session.commit_page(session, :playwright, state, url)
   end
 
   defp files({:local_paths, paths}), do: paths

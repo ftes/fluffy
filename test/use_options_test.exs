@@ -1,9 +1,9 @@
 defmodule Fluffy.UseOptionsTest do
   use ExUnit.Case, async: true
   use Playwright.Test, locale: "en-GB", extra_http_headers: %{"x-house" => "hufflepuff"}
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
 
   alias Fluffy.Support.HTTPFixtures
 
@@ -100,7 +100,7 @@ defmodule Fluffy.UseOptionsTest do
 
     test "on Phoenix" do
       {session, _headers} = visit_page(:phoenix, [])
-      expect(session, page_to_have_url(~r|^http://hogwarts\.test/__fluffy__/.*/common-room$|))
+      assert(session, page_url(~r|^http://hogwarts\.test/__fluffy__/.*/common-room$|))
     end
 
     test "on Playwright" do
@@ -112,7 +112,7 @@ defmodule Fluffy.UseOptionsTest do
 
       session
       |> visit("/great-hall")
-      |> expect(page_to_have_url("http://hogwarts.test/great-hall"))
+      |> assert(page_url("http://hogwarts.test/great-hall"))
     end
   end
 

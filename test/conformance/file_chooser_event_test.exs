@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.FileChooserEventTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -116,7 +116,7 @@ defmodule Fluffy.Conformance.FileChooserEventTest do
 
     error =
       assert_raise Fluffy.CapabilityError, fn ->
-        expect_event(session, Event.file_chooser(), fn session ->
+        assert_event(session, Event.file_chooser(), fn session ->
           Process.put(:chooser_action_ran, true)
           session
         end)
@@ -157,9 +157,9 @@ defmodule Fluffy.Conformance.FileChooserEventTest do
       assert set_input_files(other, chooser, %FilePayload{name: "selected.txt", bytes: "selected"}) == other
       assert Fluffy.Page.url(current_page(other)) == "about:blank"
 
-      expect(
+      assert(
         original,
-        page_to_have_url(
+        page_url(
           if(unquote(navigation) == :patch,
             do: &(&1.fragment == "selected"),
             else: &(&1.path == "/chamber")

@@ -29,7 +29,7 @@ start_session(:phoenix)
 for the imports and session setup used above.
 
 Coming from PhoenixTest? The [migration guide](docs/migration-from-phoenix-test.md)
-shows how to rewrite tests or keep familiar helpers with the facade. For an existing
+maps common helpers to Fluffy's API. For an existing
 Fluffy suite, see [Upgrading to 0.9](docs/upgrading.md).
 
 ## Guides

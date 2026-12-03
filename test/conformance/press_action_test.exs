@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PressActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   @tag driver: :playwright
@@ -13,10 +13,10 @@ defmodule Fluffy.Conformance.PressActionTest do
     with_html(:playwright, html, fn session ->
       session
       |> press(checkbox, "Space")
-      |> expect(to_be_checked(checkbox))
-      |> expect(to_be_focused(checkbox))
+      |> assert(checked(checkbox))
+      |> assert(focused(checkbox))
       |> press(checkbox, "Space")
-      |> expect(not_(to_be_checked(checkbox)))
+      |> refute(checked(checkbox))
     end)
   end
 
@@ -29,8 +29,8 @@ defmodule Fluffy.Conformance.PressActionTest do
     with_html(:playwright, html, fn session ->
       session
       |> press(first, "Tab")
-      |> expect(not_(to_be_focused(first)))
-      |> expect(to_be_focused(second))
+      |> refute(focused(first))
+      |> assert(focused(second))
     end)
   end
 
@@ -48,8 +48,8 @@ defmodule Fluffy.Conformance.PressActionTest do
     with_html(:playwright, html, fn session ->
       session
       |> press(first, "Tab")
-      |> expect(not_(to_be_focused(first)))
-      |> expect(to_be_focused(third))
+      |> refute(focused(first))
+      |> assert(focused(third))
     end)
   end
 
@@ -72,13 +72,13 @@ defmodule Fluffy.Conformance.PressActionTest do
       |> fill(name, "abc")
       |> press(name, "End")
       |> press(name, "Backspace")
-      |> expect(to_have_value(name, "ab"))
+      |> assert(value(name, "ab"))
       |> press(name, "ArrowLeft")
       |> press(name, "Delete")
-      |> expect(to_have_value(name, "a"))
+      |> assert(value(name, "a"))
       |> press(name, "ControlOrMeta+A")
       |> press(name, "Z")
-      |> expect(to_have_value(name, "Z"))
+      |> assert(value(name, "Z"))
     end)
   end
 
@@ -95,7 +95,7 @@ defmodule Fluffy.Conformance.PressActionTest do
     with_html(:playwright, html, fn session ->
       session
       |> press(by_label("Name"), "Enter")
-      |> expect("Result" |> by_label() |> to_have_value("submitted"))
+      |> assert("Result" |> by_label() |> value("submitted"))
     end)
   end
 end

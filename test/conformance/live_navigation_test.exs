@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveNavigationTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   @down_tag Fluffy.Driver.Live.State.down_tag()
@@ -15,9 +15,9 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:link, name: "Reveal passage", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map?step=patched"))
-      |> expect(Fluffy.Expect.page_to_have_url(~r|/live/chamber-map\?step=patched$|))
-      |> expect("Map position: patched" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/chamber-map?step=patched"))
+      |> assert(page_url(~r|/live/chamber-map\?step=patched$|))
+      |> assert("Map position: patched" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -27,8 +27,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:link, name: "Secret chamber", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/secret-chamber"))
+      |> assert("The secret chamber is open" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -38,8 +38,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:link, name: "Sleeping chamber", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -51,8 +51,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:button, name: "Lull guardian", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -63,8 +63,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
 
       session
       |> visit("/live/chamber-map?async=true")
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible(), timeout: 1_000)
-      |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
+      |> assert("The secret chamber is open" |> by_text() |> visible(), timeout: 1_000)
+      |> assert(page_url("/live/secret-chamber"))
     end
 
     @tag driver: driver
@@ -72,8 +72,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       driver
       |> start_session()
       |> visit("/live/chamber-map?async=mount")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/secret-chamber"))
+      |> assert("The secret chamber is open" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -81,8 +81,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       driver
       |> start_session()
       |> visit("/live/chamber-map?redirect=live")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-      |> expect("The secret passage opened" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/secret-chamber"))
+      |> assert("The secret passage opened" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -90,8 +90,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       driver
       |> start_session()
       |> visit("/live/chamber-map?redirect=static")
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -103,7 +103,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> visit("/live/chamber-map?async=return")
       |> await_unread_navigation(driver, "/live/chamber-map?step=returned")
       |> click(by_role(:button, name: "Lull guardian", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
+      |> assert(page_url("/chamber"))
     end
 
     @tag driver: driver
@@ -115,8 +115,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> visit("/live/chamber-map?async=return")
       |> await_unread_navigation(driver, "/live/chamber-map?step=returned")
       |> fill(by_label("Map step"), "north")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map?step=north"))
-      |> expect("Map position: north" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/chamber-map?step=north"))
+      |> assert("Map position: north" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -128,7 +128,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> visit("/live/chamber-map?async=return")
       |> await_unread_navigation(driver, "/live/chamber-map?step=returned")
       |> click(by_role(:link, name: "Chamber from here", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber?from=returned"))
+      |> assert(page_url("/chamber?from=returned"))
     end
 
     @tag driver: driver
@@ -139,8 +139,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> visit("/live/chamber-map?async=return")
       |> await_unread_navigation(driver, "/live/chamber-map?step=returned")
       |> fill(by_label("Map note"), "north")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map?step=returned"))
-      |> expect("Map note" |> by_label() |> to_have_value("north"))
+      |> assert(page_url("/live/chamber-map?step=returned"))
+      |> assert("Map note" |> by_label() |> value("north"))
     end
 
     @tag driver: driver
@@ -151,8 +151,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> visit("/live/nested?async=return")
       |> await_unread_navigation(driver, "/live/nested?step=returned")
       |> click(by_role(:button, name: "Increment child", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/nested?step=returned"))
-      |> expect("Child count: 1" |> by_text(exact: true) |> to_be_visible())
+      |> assert(page_url("/live/nested?step=returned"))
+      |> assert("Child count: 1" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -167,8 +167,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
         Path.expand("../support/fixtures/fluffy-upload.txt", __DIR__)
       )
       |> click(by_role(:button, name: "Upload child attachment", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/nested?step=returned"))
-      |> expect("Child uploaded: fluffy-upload.txt" |> by_text(exact: true) |> to_be_visible())
+      |> assert(page_url("/live/nested?step=returned"))
+      |> assert("Child uploaded: fluffy-upload.txt" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -179,7 +179,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> visit("/live/chamber-map?async=return-late")
       |> await_unread_navigation(driver, "/live/chamber-map?step=returned&late=true")
       |> submit(by_css("#map-form"))
-      |> expect("Saved step: returned" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Saved step: returned" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -194,7 +194,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
         Path.expand("../support/fixtures/fluffy-upload.txt", __DIR__)
       )
       |> click(by_role(:button, name: "Upload child attachment", exact: true))
-      |> expect("Child uploaded: fluffy-upload.txt" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Child uploaded: fluffy-upload.txt" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -206,7 +206,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> visit("/live/chamber-map?async=patch")
       |> await_unread_patches(driver, 1, "/live/chamber-map?step=late-patched")
       |> click(by_role(:link, name: "Chamber from here", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber?from=late-patched"))
+      |> assert(page_url("/chamber?from=late-patched"))
     end
 
     @tag driver: driver
@@ -232,9 +232,9 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> start_session()
       |> visit("/live/keyboard")
       |> press(by_label("Leaving key", exact: true), "Enter")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/keyboard?step=left"))
-      |> expect("Step: left" |> by_text(exact: true) |> to_be_visible())
-      |> expect("Event count: 0" |> by_text(exact: true) |> to_be_visible())
+      |> assert(page_url("/live/keyboard?step=left"))
+      |> assert("Step: left" |> by_text(exact: true) |> visible())
+      |> assert("Event count: 0" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -245,8 +245,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> start_session()
       |> visit("/live/chamber-map")
       |> click(by_label("Enter chamber and save", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/secret-chamber"))
+      |> assert("The secret chamber is open" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -258,8 +258,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:button, name: "Enter chamber after event", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/secret-chamber"))
+      |> assert("The secret chamber is open" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -271,8 +271,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:button, name: "Reveal passage after event", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map?step=late-patched"))
-      |> expect("Map position: late-patched" |> by_text(exact: true) |> to_be_visible())
+      |> assert(page_url("/live/chamber-map?step=late-patched"))
+      |> assert("Map position: late-patched" |> by_text(exact: true) |> visible())
     end
   end
 
@@ -291,8 +291,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     assert_receive {:DOWN, ^proxy_reference, :process, ^proxy_pid, _reason}, 1_000
 
     session
-    |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-    |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
+    |> assert(page_url("/live/secret-chamber"))
+    |> assert("The secret chamber is open" |> by_text() |> visible())
   end
 
   @tag driver: :phoenix
@@ -322,7 +322,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     :phoenix
     |> start_session()
     |> visit("/live/chamber-map?redirect=chain-20")
-    |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map?redirect=chain-0"))
+    |> assert(page_url("/live/chamber-map?redirect=chain-0"))
 
     session =
       :phoenix
@@ -374,7 +374,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
 
     for _attempt <- 1..2 do
       assert_raise Fluffy.OperationError, ~r/exceeded 20 redirects at .*\/redirect\/loop/, fn ->
-        expect(session, Fluffy.Expect.to_be_visible(by_label("Map note")))
+        assert(session, visible(by_label("Map note")))
       end
     end
   end
@@ -409,7 +409,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     end
 
     assert_raise Fluffy.OperationError, ~r/exceeded 20 redirects at .*\/redirect\/loop/, fn ->
-      expect(session, "Step: initial" |> by_text(exact: true) |> to_be_visible())
+      assert(session, "Step: initial" |> by_text(exact: true) |> visible())
     end
   end
 
@@ -422,7 +422,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     assert await(pending).suggested_filename == "daily_prophet.csv"
 
     second = wait_for(session, Fluffy.Event.download(), timeout: 300)
-    expect(session, to_be_visible(by_label("Map note")))
+    assert(session, visible(by_label("Map note")))
 
     assert_raise ExUnit.AssertionError, ~r/no matching download event/, fn -> await(second) end
   end
@@ -455,7 +455,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     send(state.view.pid, {:navigate, "/live/keyboard"})
     assert_receive {:DOWN, ^proxy_reference, :process, ^proxy_pid, _reason}, 1_000
 
-    expect(session, Fluffy.Expect.page_to_have_url("/live/keyboard"))
+    assert(session, page_url("/live/keyboard"))
 
     {:messages, messages} = Process.info(self(), :messages)
     refute Enum.any?(messages, &match?({^reference, _message}, &1))
@@ -485,7 +485,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     session = :phoenix |> start_session() |> visit("/live/chamber-map?async=loop")
 
     assert_raise Fluffy.OperationError, ~r/exceeded 20 redirects/, fn ->
-      expect(session, Fluffy.Expect.page_to_have_url("/nowhere"), timeout: 5_000)
+      assert(session, page_url("/nowhere"), timeout: 5_000)
     end
   end
 
@@ -507,8 +507,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     assert Enum.any?(messages, &match?({^reference, {:redirect, _topic, %{to: "/live/chamber-map?step=returned"}}}, &1))
 
     session
-    |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map?step=returned"))
-    |> expect("Map position: returned" |> by_text(exact: true) |> to_be_visible())
+    |> assert(page_url("/live/chamber-map?step=returned"))
+    |> assert("Map position: returned" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :phoenix
@@ -534,7 +534,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     end
 
     # Clicking the button would have redirected to /chamber.
-    expect(session, Fluffy.Expect.page_to_have_url(~r{/live/chamber-map\?.*delay=600}))
+    assert(session, page_url(~r{/live/chamber-map\?.*delay=600}))
   end
 
   @tag driver: :phoenix
@@ -556,8 +556,8 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     end
 
     session
-    |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-    |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
+    |> assert(page_url("/live/secret-chamber"))
+    |> assert("The secret chamber is open" |> by_text() |> visible())
   end
 
   @tag driver: :phoenix
@@ -567,7 +567,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     |> visit("/live/chamber-map?async=patch-twice")
     |> await_unread_patches(:phoenix, 2, nil)
     |> click(by_role(:link, name: "Chamber from here", exact: true), timeout: :once)
-    |> expect(Fluffy.Expect.page_to_have_url("/chamber?from=late-patched"))
+    |> assert(page_url("/chamber?from=late-patched"))
   end
 
   # Waits until the view has navigated away without Fluffy reading it, so the
@@ -579,7 +579,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     session
   end
 
-  defp await_unread_navigation(session, :playwright, url), do: expect(session, Fluffy.Expect.page_to_have_url(url))
+  defp await_unread_navigation(session, :playwright, url), do: assert(session, page_url(url))
 
   # Waits until the view has pushed `count` patches without Fluffy reading
   # them, so the next action still targets the document Fluffy last saw.
@@ -589,7 +589,7 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
     session
   end
 
-  defp await_unread_patches(session, :playwright, _count, url), do: expect(session, Fluffy.Expect.page_to_have_url(url))
+  defp await_unread_patches(session, :playwright, _count, url), do: assert(session, page_url(url))
 
   defp await_patch_messages(reference, count, deadline) do
     {:messages, messages} = Process.info(self(), :messages)

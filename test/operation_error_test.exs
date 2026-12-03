@@ -1,8 +1,8 @@
 defmodule Fluffy.OperationErrorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.OperationError
@@ -67,7 +67,7 @@ defmodule Fluffy.OperationErrorTest do
 
     error =
       assert_raise ExUnit.AssertionError, fn ->
-        expect(session, to_have_count(by_css("section"), 2), timeout: 200)
+        assert(session, count(by_css("section"), 2), timeout: 200)
       end
 
     assert error.message =~ "to have count 2"
@@ -131,7 +131,7 @@ defmodule Fluffy.OperationErrorTest do
       end
 
       assert_raise NimbleOptions.ValidationError, fn -> click(session, button, unsupported: true) end
-      assert_raise ExUnit.AssertionError, fn -> expect(session, to_have_count(button, 2), timeout: 50) end
+      assert_raise ExUnit.AssertionError, fn -> assert(session, count(button, 2), timeout: 50) end
 
       original = RuntimeError.exception("user callback failed")
       assert ^original = assert_raise(RuntimeError, fn -> unwrap(session, fn _ -> raise original end) end)
@@ -144,7 +144,7 @@ defmodule Fluffy.OperationErrorTest do
     session = session_for_html(:static, "<button>Save</button><button>Save</button>")
 
     assert_raise ExUnit.AssertionError, ~r/matched 2/, fn ->
-      expect(session, to_be_enabled(by_role(:button, name: "Save")))
+      assert(session, enabled(by_role(:button, name: "Save")))
     end
   end
 
@@ -153,7 +153,7 @@ defmodule Fluffy.OperationErrorTest do
 
     for expected <- ["/diagon-alley", ~r/diagon-alley/, &(&1.path == "/diagon-alley")] do
       assert_raise ExUnit.AssertionError, ~r/to have URL/, fn ->
-        expect(session, page_to_have_url(expected, timeout: :once))
+        assert(session, page_url(expected, timeout: :once))
       end
     end
   end

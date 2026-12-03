@@ -57,9 +57,9 @@ defmodule Fluffy.ServerTraceTest do
   # lines (`config :logger, level: :warning` lets warnings and errors through).
   use ExUnit.Case, async: true
   use Fluffy.ServerTraceTest.TraceCase, trace: :on
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.Server
@@ -80,17 +80,17 @@ defmodule Fluffy.ServerTraceTest do
     :playwright
     |> start_session(base_url: Server.base_url(), endpoint: Endpoint)
     |> visit("/live/howler?topic=#{topic}")
-    |> expect("Reply: sorry, mum" |> by_text() |> to_be_visible())
+    |> assert("Reply: sorry, mum" |> by_text() |> visible())
     |> click(by_role(:button, name: "Open the Howler"))
-    |> expect("The Howler shouted" |> by_text() |> to_be_visible())
+    |> assert("The Howler shouted" |> by_text() |> visible())
     # The LiveView crashes and rejoins in a new process: the Howler is unopened again.
     |> click(by_role(:button, name: "Burn the Howler"))
-    |> expect("The Howler shouted" |> by_text() |> to_be_hidden())
+    |> assert("The Howler shouted" |> by_text() |> hidden())
     |> tap(fn _session -> Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, {:news, "Errol crashed"}) end)
-    |> expect("News: Errol crashed" |> by_text() |> to_be_visible())
+    |> assert("News: Errol crashed" |> by_text() |> visible())
     |> click(by_role(:link, name: "To Fluffy"))
     |> click(by_role(:button, name: "Play the flute"))
-    |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+    |> assert("Sleeping heads: 1" |> by_text() |> visible())
 
     check_trace(fn trace ->
       # The static render, in the request's process.
@@ -149,9 +149,9 @@ for owl <- ~w(Hedwig Pigwidgeon Errol) do
   defmodule Module.concat(Fluffy.ServerTraceTest, owl) do
     use ExUnit.Case, async: true
     use Fluffy.ServerTraceTest.TraceCase, trace: :on
+    use Fluffy.Assert
 
     import Fluffy
-    import Fluffy.Expect
     import Fluffy.Locator
 
     alias Fluffy.Support.Server
@@ -169,7 +169,7 @@ for owl <- ~w(Hedwig Pigwidgeon Errol) do
 
       for n <- 1..3 do
         Phoenix.PubSub.broadcast(Fluffy.TestPubSub, @owl, {:news, "#{@owl} #{n}"})
-        expect(session, "News: #{@owl} #{n}" |> by_text() |> to_be_visible())
+        assert(session, "News: #{@owl} #{n}" |> by_text() |> visible())
       end
 
       check_trace(fn trace ->

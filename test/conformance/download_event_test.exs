@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.DownloadEventTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Download
@@ -28,8 +28,8 @@ defmodule Fluffy.Conformance.DownloadEventTest do
       assert Download.save_as(download, destination) == :ok
 
       session
-      |> expect(page_to_have_url(&String.ends_with?(&1.path, "/start")))
-      |> expect("Source" |> by_text() |> to_be_visible())
+      |> assert(page_url(&String.ends_with?(&1.path, "/start")))
+      |> assert("Source" |> by_text() |> visible())
 
       if driver == :playwright do
         assert Download.page(download) == Fluffy.Playwright.current_page(session)
@@ -80,18 +80,18 @@ defmodule Fluffy.Conformance.DownloadEventTest do
     test "redirects resolve to the final download with #{driver}", %{driver: driver} do
       driver
       |> session()
-      |> expect_event(Event.download(), &click(&1, by_role(:link, name: "Redirect", exact: true)), fn download ->
+      |> assert_event(Event.download(), &click(&1, by_role(:link, name: "Redirect", exact: true)), fn download ->
         assert download.suggested_filename == "marauders_map.csv"
         assert Download.read(download) == "student,house\nHermione,Gryffindor\n"
       end)
-      |> expect("Source" |> by_text() |> to_be_visible())
+      |> assert("Source" |> by_text() |> visible())
     end
 
     @tag driver: driver
     test "the download attribute supplies the filename with #{driver}", %{driver: driver} do
       driver
       |> session()
-      |> expect_event(Event.download(), &click(&1, by_role(:link, name: "Renamed", exact: true)), fn download ->
+      |> assert_event(Event.download(), &click(&1, by_role(:link, name: "Renamed", exact: true)), fn download ->
         assert download.suggested_filename == "renamed.txt"
         assert Download.read(download) == "plain bytes"
       end)
@@ -101,7 +101,7 @@ defmodule Fluffy.Conformance.DownloadEventTest do
     test "size limits apply when reading, not when observing a download with #{driver}", %{driver: driver} do
       driver
       |> session()
-      |> expect_event(Event.download(), &click(&1, by_role(:link, name: "Marauder's Map", exact: true)), fn download ->
+      |> assert_event(Event.download(), &click(&1, by_role(:link, name: "Marauder's Map", exact: true)), fn download ->
         assert download.suggested_filename == "marauders_map.csv"
         assert_raise ExUnit.AssertionError, ~r/max_bytes/, fn -> Download.read(download, max_bytes: 1) end
         assert Download.read(download) == "student,house\nHermione,Gryffindor\n"
@@ -113,7 +113,7 @@ defmodule Fluffy.Conformance.DownloadEventTest do
       session = session(driver)
       pending = wait_for(session, Event.download(), timeout: :once)
       assert_raise ExUnit.AssertionError, ~r/timeout/, fn -> await(pending) end
-      expect_event(session, Event.download(), &click(&1, by_role(:link, name: "Marauder's Map", exact: true)))
+      assert_event(session, Event.download(), &click(&1, by_role(:link, name: "Marauder's Map", exact: true)))
     end
 
     @tag driver: driver
@@ -129,7 +129,7 @@ defmodule Fluffy.Conformance.DownloadEventTest do
       driver
       |> session()
       |> click(by_role(:link, name: "Marauder's Map", exact: true))
-      |> expect("Source" |> by_text() |> to_be_visible())
+      |> assert("Source" |> by_text() |> visible())
     end
   end
 
@@ -163,11 +163,11 @@ defmodule Fluffy.Conformance.DownloadEventTest do
   test "a target-blank attachment is a download" do
     :playwright
     |> session()
-    |> expect_event(Event.download(), &click(&1, by_role(:link, name: "New tab", exact: true)), fn download ->
+    |> assert_event(Event.download(), &click(&1, by_role(:link, name: "New tab", exact: true)), fn download ->
       assert %Fluffy.Page{} = Download.page(download)
       assert Download.read(download) == "student,house\nHermione,Gryffindor\n"
     end)
-    |> expect("Source" |> by_text() |> to_be_visible())
+    |> assert("Source" |> by_text() |> visible())
   end
 
   @tag driver: :playwright

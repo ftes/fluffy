@@ -14,6 +14,6 @@ defmodule Fluffy.Page.State do
             | Fluffy.Driver.Playwright.State.t(),
           url: String.t() | nil,
           opener: term() | nil,
-          document_id: reference() | {reference(), reference() | nil} | nil
+          document_id: reference() | nil
         }
 end

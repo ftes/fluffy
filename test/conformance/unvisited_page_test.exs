@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.UnvisitedPageTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   @owl by_role(:button, name: "Send the owl")
@@ -12,7 +12,7 @@ defmodule Fluffy.Conformance.UnvisitedPageTest do
   test "a Playwright session starts at about:blank" do
     session = start_session(:playwright)
 
-    expect(session, page_to_have_url("about:blank"))
+    assert(session, page_url("about:blank"))
 
     error = assert_raise Fluffy.OperationError, fn -> click(session, @owl, timeout: 100) end
     assert error.operation == :click
@@ -26,8 +26,8 @@ defmodule Fluffy.Conformance.UnvisitedPageTest do
           fn -> click(session, @owl) end,
           fn -> fill(session, by_label("Letter"), "Hogwarts") end,
           fn -> press(session, @owl, "Enter") end,
-          fn -> expect(session, to_be_visible(@owl)) end,
-          fn -> expect(session, page_to_have_url("/")) end,
+          fn -> assert(session, visible(@owl)) end,
+          fn -> assert(session, page_url("/")) end,
           fn -> reload(session) end,
           fn -> unwrap(session, fn _native -> flunk("callback ran") end) end,
           fn -> unwrap_and_return(session, fn _native -> flunk("callback ran") end) end,
@@ -41,6 +41,6 @@ defmodule Fluffy.Conformance.UnvisitedPageTest do
 
     session
     |> visit("/chamber")
-    |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+    |> assert("The guardian sleeps" |> by_text() |> visible())
   end
 end

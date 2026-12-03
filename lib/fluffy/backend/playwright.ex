@@ -10,14 +10,12 @@ defmodule Fluffy.Backend.Playwright do
   alias Fluffy.Driver.Playwright.Document
   alias Fluffy.Driver.Playwright.Internal
   alias Fluffy.Driver.Playwright.State
-  alias Fluffy.Internal.NavigationFailure
   alias Fluffy.Page
   alias Fluffy.Session
   alias Fluffy.SessionRuntime
   alias Fluffy.Timeouts
   alias Playwright.BrowserContext
   alias Playwright.Page, as: BrowserPage
-  alias Playwright.TargetClosedError
 
   @impl true
   def start_session(options) do
@@ -89,50 +87,17 @@ defmodule Fluffy.Backend.Playwright do
   end
 
   @impl true
-  def page_snapshot(_context, page) do
-    document_id = {document_identity(page.state), page.document_id}
-    %{page | url: BrowserPage.url(page.state.page), document_id: document_id}
-  end
-
-  # Reading metadata such as a page's URL must not wait out a page blocked by
-  # a dialog or a long script.
-  @snapshot_probe_timeout 300
-
-  # Actions adopt the document they find. One that page code navigated to
-  # since is read from the page; a closed or unresponsive page keeps the
-  # adopted identity. The probe raises a `NavigationFailure` when the page does not
-  # respond and Playwright's error when the page is closed or the read fails.
-  defp document_identity(state) do
-    if Document.navigated?(state),
-      do: Document.probe!(state.frame, nil, @snapshot_probe_timeout).document,
-      else: state.document_identity
-  rescue
-    _error in [NavigationFailure, Playwright.PlaywrightError, Playwright.TimeoutError, TargetClosedError] ->
-      state.document_identity
-  end
+  def page_url(page), do: BrowserPage.url(page.state.page)
 
   @impl true
-  def commit_page(page, driver, state, _url, options) do
-    options = Keyword.validate!(options, same_document: false, live_redirect: false)
-
-    # The browser owns document identity. Only LiveView redirects need a local
-    # identity because they replace the view inside the same HTML document.
-    document_id =
-      cond do
-        options[:same_document] -> page.document_id
-        options[:live_redirect] -> make_ref()
-        true -> nil
-      end
-
-    %{page | driver: driver, state: state, url: nil, document_id: document_id}
-  end
+  def commit_page(page, driver, state, _url, _options), do: %{page | driver: driver, state: state}
 
   @impl true
   def prepare_page(_context, page) do
     browser_page = page.state.page
 
     case BrowserPage.opener(browser_page) do
-      {:ok, opener} -> {:ok, {%{page | url: nil, document_id: nil}, browser_page.guid, opener && opener.guid}}
+      {:ok, opener} -> {:ok, {page, browser_page.guid, opener && opener.guid}}
       {:error, _error} -> {:error, "page #{inspect(page.id)} is closed"}
     end
   end
@@ -141,14 +106,11 @@ defmodule Fluffy.Backend.Playwright do
   def subscribe_page(_context, page, runtime) do
     browser_page = page.state.page
     listener = fn closed -> send(runtime, {:fluffy_playwright, :page_close, closed}) end
-    navigated = Document.navigation_listener(page.state)
     # Listening first misses no close; a page closed before keeps no listener.
     BrowserPage.on(browser_page, :close, listener)
-    BrowserPage.on(browser_page, :frame_navigated, navigated)
 
     if BrowserPage.is_closed(browser_page) do
       BrowserPage.off(browser_page, :close, listener)
-      BrowserPage.off(browser_page, :frame_navigated, navigated)
       {:error, "page #{inspect(page.id)} is closed"}
     else
       :ok
@@ -226,11 +188,11 @@ defmodule Fluffy.Backend.Playwright do
   def history(session, direction, options) do
     state = Session.page_state(session)
     timeout = Document.bookkeeping_timeout(Timeouts.navigation(session))
-    previous_url = Session.current_page(session).url
+    previous_url = BrowserPage.url(state.page)
     native = navigation_options(session, direction, options)
 
     response = navigate!(direction, [state.page, native])
-    probe = Document.adopted_probe!(state, nil, timeout)
+    probe = Document.probe!(state.frame, nil, timeout)
 
     if is_nil(response) and probe.url == previous_url and probe.document == state.document_identity,
       do: session,

@@ -70,7 +70,7 @@ defmodule Fluffy.Backend.Phoenix do
   defp conn_header(conn, name), do: conn |> Plug.Conn.get_req_header(name) |> List.first()
 
   @impl true
-  def page_snapshot(_context, page), do: page
+  def page_url(page), do: page.url
 
   @impl true
   def commit_page(page, driver, state, url, options) do

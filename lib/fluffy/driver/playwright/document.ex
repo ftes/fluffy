@@ -82,33 +82,6 @@ defmodule Fluffy.Driver.Playwright.Document do
   def bookkeeping_timeout(:once), do: @min_bookkeeping_timeout
   def bookkeeping_timeout(timeout) when is_integer(timeout), do: max(timeout, @min_bookkeeping_timeout)
 
-  @doc "A page listener that flags the state when its main frame navigates."
-  def navigation_listener(state) do
-    guid = state.frame.guid
-    navigated = state.navigated
-    fn frame -> if frame.guid == guid, do: :atomics.put(navigated, 1, 1) end
-  end
-
-  @doc "Whether the main frame may have navigated since Fluffy last read the document it adopted."
-  def navigated?(state), do: :atomics.get(state.navigated, 1) == 1
-
-  @doc """
-  Like `probe!/3`, for a read whose document Fluffy then adopts. Clearing the
-  flag first misses no navigation that commits after the read; a failed read
-  adopts nothing, so the flag stays set.
-  """
-  def adopted_probe!(state, cursor, timeout) do
-    navigated = :atomics.exchange(state.navigated, 1, 0)
-
-    try do
-      probe!(state.frame, cursor, timeout)
-    catch
-      kind, reason ->
-        if navigated == 1, do: :atomics.put(state.navigated, 1, 1)
-        :erlang.raise(kind, reason, __STACKTRACE__)
-    end
-  end
-
   @doc """
   Reads the frame's document identity, URL and LiveView navigations since `cursor`.
 
