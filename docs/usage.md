@@ -162,6 +162,28 @@ Cookies added before `visit/2` go with the first request, as in a browser. A Pho
 alternative is `start_session(:phoenix, conn: log_in_user(build_conn(), wizard))`: the
 prepared conn's test session goes with the first request.
 
+## Testing two users in one LiveView
+
+Start a Phoenix session for each user and visit the same LiveView route in both.
+Each visit mounts a separate LiveView. For example, if a duel broadcasts score
+changes via PubSub, you can score a point as Harry and check that Ron sees it
+without reloading:
+
+```elixir
+test "Ron sees Harry's point without reloading", %{harry: harry, ron: ron, duel: duel} do
+  player = start_session(:phoenix) |> log_in(harry) |> visit(~p"/duels/#{duel}")
+  spectator = start_session(:phoenix) |> log_in(ron) |> visit(~p"/duels/#{duel}")
+
+  expect(spectator, "Harry: 0" |> by_text() |> to_be_visible())
+  click(player, by_role(:button, name: "Score a point"))
+  expect(spectator, "Harry: 1" |> by_text() |> to_be_visible())
+end
+```
+
+To exercise two LiveView connections for the same user, log both sessions in as
+that user. Each session has its own cookie jar, so later cookie changes aren't
+shared as they would be between tabs in one browser context.
+
 ## Accessibility testing
 
 Follow PlaywrightEx's
