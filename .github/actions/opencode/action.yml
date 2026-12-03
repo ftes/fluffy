@@ -24,9 +24,9 @@ runs:
           echo "::error::Set the OPENCODE_CLIENT_ID repository Actions variable."
           exit 1
         fi
-    - uses: ftes/ci/opencode-install@07b1a482d7b8fb1a8985a017112be74e7388bf05 # v1.0.29
+    - uses: ftes/ci/opencode-install@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
     - id: auth
-      uses: ftes/ci/opencode-auth@07b1a482d7b8fb1a8985a017112be74e7388bf05 # v1.0.29
+      uses: ftes/ci/opencode-auth@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
       with:
         client-id: ${{ inputs.client-id }}
         model: ${{ inputs.model }}
