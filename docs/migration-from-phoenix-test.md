@@ -41,12 +41,12 @@ need `import Fluffy.Locator.Roles`):
 | `click_button("Brew")` | `click(button("Brew"))` |
 | `click_link("Potions")` | `click(link("Potions"))` |
 | `refute_has("#notice")` | `refute_has(by_css("#notice"))` |
-| `assert_has("#notice", count: 0)` | `assert(count(by_css("#notice") \|> filter(visible: true), 0))` |
+| `assert_has("#notice", count: 0)` for DOM absence | `assert(count(by_css("#notice"), 0))` |
 | `assert_has("#name", value: "Polyjuice")` | `assert(value(by_css("#name"), "Polyjuice"))` |
 | `assert_has("#ready", checked: true)` | `assert(checked(by_css("#ready")))` |
-| `assert_has("#house", selected: "Ravenclaw")` | `assert(text(by_role(by_css("#house"), :option, selected: true), "Ravenclaw"))`, or [name the check](actions.md#selects-and-options), for a single select; use `values` for a multiple one |
+| `assert_has("#house", selected: "Ravenclaw")` | `refute(count(by_text(by_css("#house option:checked"), "Ravenclaw", exact: true), 0))` |
 | `assert_path("/potions")` / `refute_path("/potions")` | `assert(page_path("/potions"))` / `refute(page_path("/potions"))` |
-| `assert_path("/potions", query_params: params)` | `assert(page_path("/potions", params: params))` for a flat parameter subset |
+| `assert_path("/potions", query_params: %{page: 2})` | `assert(page_path("/potions", params: &(&1 == %{"page" => "2"})))` |
 | `assert_has("title", text: "Potions", exact: true)` | `assert(page_title("Potions"))` |
 | `reload_page()` | `reload()` |
 | `upload("Recipe", path)` | `set_input_files(by_label("Recipe", exact: true), path)` |
@@ -64,18 +64,25 @@ When rewriting, preserve the original assertion's intent:
   [options in a closed dropdown](actions.md#selects-and-options): assert the option
   is present to test availability, or assert the select's value or selected option text
   to test the selection.
+- The `selected:` replacement checks whether any selected option has the given
+  text, including in a multi-select. Use `values` to check the entire ordered
+  list of selected values.
 - Text, role-name, and label locators default to substring matching; use `exact: true`
   to retain an exact field label. Use `text` for exact normalized text or `contain_text`
   for a substring. Pass `ignore_case: true` to retain a case-insensitive assertion.
   To require both text and visibility, use a text locator with `assert_has`, or add
   `filter(visible: true)` to the locator passed to the text assertion.
-- `nth` is zero-based. To replace a one-based `at: n` that counts only visible matches,
-  use `filter(visible: true) |> nth(n - 1)`. `count` includes hidden matches unless
-  you apply the same filter. See [Locators](locators.md#locators).
+- `nth` is zero-based. Fluffy 0.8's facade included hidden elements in `count:` and
+  `at:`. Use `count(locator, n)` and `nth(locator, n - 1)` on the unfiltered
+  locator. For `at:` with `text:`, apply the text and visibility checks after
+  choosing the position. If the original check counted only visible matches,
+  apply `filter(visible: true)` before `count` or `nth`. See [Locators](locators.md#locators).
 - `page_title("Potions")` is an exact normalized match. Use a regex
   for an intentional substring title assertion. `page_path` matches only the path
-  and optionally a subset of flat decoded query parameters. Use a `params:` predicate
-  for full decoded map equality, or `page_url` to check the full URL or raw query.
+  and ignores the query unless you pass `params:`. For exact `query_params:` checks,
+  use a predicate that compares the decoded map, with string keys and values.
+  Pass a map when you intend to check only those parameters, or use `page_url`
+  to check the full URL or raw query.
   For a path wildcard, pass a `page_url` predicate that checks the URI's `path`.
   See [Page assertions](assertions.md#page-assertions).
 - Select a form explicitly for `submit`, or click the intended submitter.

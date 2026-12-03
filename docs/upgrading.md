@@ -41,8 +41,10 @@ before `visit` when passing a prepared connection. Where a helper matched
 instead of accessing `.session`. Replace `within` scopes with scoped locators,
 and replace bare `submit()` with an explicit form locator or a click on its submit button.
 See [Coming from PhoenixTest](migration-from-phoenix-test.md) for action and assertion
-mappings, including `assert_has` options and `assert_path`. `Fluffy.Session.private`,
-which held the facade's per-handle scope and form state, is also removed.
+mappings. In 0.8, `count:` and `at:` include hidden matches, and `query_params:`
+requires an exact query match; keep those semantics when replacing the helpers.
+`Fluffy.Session.private`, which held the facade's per-handle scope and form state,
+is also removed.
 
 ## Setup
 
