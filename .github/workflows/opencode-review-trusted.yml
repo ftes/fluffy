@@ -38,7 +38,7 @@ jobs:
       issues: read
       id-token: write
     outputs:
-      number: ${{ steps.reconcile.outputs.number }}
+      allowed: ${{ steps.gate.outputs.allowed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,13 +47,21 @@ jobs:
           persist-credentials: false
       - name: Verify the request and dismiss superseded verdicts
         id: reconcile
+        uses: ftes/ci/opencode-review@f036a75dcd9e4201e372e6f250f174889674ab83 # ftes/ci#42
+        with:
+          stage: reconcile
+      - name: Keep Playwright release changes in manual review
+        id: gate
+        if: steps.reconcile.outputs.number != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B .github/opencode/review.py reconcile
+          HEAD: ${{ steps.reconcile.outputs.head }}
+          HEAD_BRANCH: ${{ steps.reconcile.outputs.branch }}
+        run: python3 -B .github/opencode/run.py setup-gate
 
   infer:
     needs: reconcile
-    if: needs.reconcile.outputs.number != ''
+    if: needs.reconcile.outputs.allowed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -70,25 +78,23 @@ jobs:
           persist-credentials: false
       - name: Read the exact PR snapshot as text
         id: prepare
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 -B .github/opencode/review.py prepare
+        uses: ftes/ci/opencode-review@f036a75dcd9e4201e372e6f250f174889674ab83 # ftes/ci#42
+        with:
+          stage: prepare
       - name: Install pinned OpenCode and Claude Code
         if: steps.prepare.outputs.ready == 'true'
-        run: | # zizmor: ignore[adhoc-packages] (exact CLI versions)
-          npm install --prefix "$RUNNER_TEMP/review-tools" --no-audit --no-fund \
-            @opencode/cli@2.4.2 @anthropic-ai/claude-code@2.1.332
-      - id: opencode-output
-        if: steps.prepare.outputs.ready == 'true'
-        uses: ftes/ci/opencode-output@b6d718c5c39904a091b3ed60445076c749ed765e # ftes/ci#40
+        uses: ftes/ci/opencode-install@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
       # No OIDC here: a Go selection falls back to the default Claude model.
       - name: Review with the repository's Claude model
         if: steps.prepare.outputs.ready == 'true'
-        env:
-          PYTHONPATH: ${{ steps.opencode-output.outputs.python-path }}
-          OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: PATH="$RUNNER_TEMP/review-tools/node_modules/.bin:$PATH" python3 -B .github/opencode/review.py infer
+        uses: ftes/ci/opencode-review@f036a75dcd9e4201e372e6f250f174889674ab83 # ftes/ci#42
+        with:
+          stage: infer
+          model: ${{ vars.OPENCODE_MODEL }}
+          claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          guidance: |
+            CI handles formatting, lint, compilation, Dialyzer, docs and tests.
+            User-visible changes need a CHANGELOG.md entry.
       - id: upload
         if: steps.prepare.outputs.ready == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -119,6 +125,6 @@ jobs:
           artifact-ids: ${{ needs.infer.outputs.artifact }}
           path: ${{ runner.temp }}/review-output
       - name: Validate and publish the review
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 -B .github/opencode/review.py publish
+        uses: ftes/ci/opencode-review@f036a75dcd9e4201e372e6f250f174889674ab83 # ftes/ci#42
+        with:
+          stage: publish

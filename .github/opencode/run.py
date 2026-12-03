@@ -1,8 +1,7 @@
-"""Run a read-only OpenCode PR review and publish its validated verdict."""
+"""Utilities for Fluffy's OpenCode commands and Playwright release updates."""
 
 import base64
 import contextlib
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,8 +19,7 @@ REVIEW_BOTS = (BOT, LEGACY_BOT)
 MAINTAINERS = ("OWNER", "MEMBER", "COLLABORATOR")
 REPO = os.environ.get("GITHUB_REPOSITORY")
 CONTEXT = Path("tmp/opencode")
-TEXT_DIFF_ARGS = ("diff", "--no-ext-diff", "--no-textconv")
-DIFF_ARGS = (*TEXT_DIFF_ARGS, "--binary")
+DIFF_ARGS = ("diff", "--no-ext-diff", "--no-textconv", "--binary")
 READ_TOOLS = ("read", "glob", "grep")
 SAFE_ENV = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "TMPDIR")
 DEFAULT_MODEL = "claude-agent/claude-opus-5-5"
@@ -226,27 +224,6 @@ def text(value, limit):
     return value.strip()
 
 
-def patch_lines(patch):
-    left = right = 0
-    valid = set()
-    for line in patch.split("\n"):
-        if line.startswith("@@"):
-            match = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
-            if match:
-                left, right = map(int, match.groups())
-        elif line.startswith("-"):
-            valid.add(("LEFT", left))
-            left += 1
-        elif line.startswith("+"):
-            valid.add(("RIGHT", right))
-            right += 1
-        elif line.startswith(" "):
-            valid.add(("RIGHT", right))
-            left += 1
-            right += 1
-    return valid
-
-
 def snapshot(pr):
     return pr["head"]["sha"], pr["base"]["ref"], pr["base"]["sha"]
 
@@ -285,243 +262,6 @@ def snapshot_diff(pr):
     return merge_base, git(*DIFF_ARGS, merge_base, head, raw=True)
 
 
-def reviewed_diff(marker):
-    head, merge_base, _, _ = marker
-    ensure_commit(head)
-    ensure_commit(merge_base)
-    return git(*DIFF_ARGS, merge_base, head, raw=True)
-
-
-def review_marker(body):
-    match = re.search(
-        r"<!-- (?:claude|opencode)-review: ([0-9a-f]{40}) ([0-9a-f]{40})"
-        r"(?: ([0-9a-f]{64}) ([0-9a-f]{40}))? -->\s*$", body or "",
-    )
-    return match.groups() if match else None
-
-
-def previous_review(number):
-    # New reviews carry the marker themselves; continue to recognize historical summary comments.
-    items = api(f"issues/{number}/comments", paginate=True) + api(f"pulls/{number}/reviews", paginate=True)
-    for item in sorted(items, key=lambda entry: entry.get("submitted_at") or entry.get("created_at") or "", reverse=True):
-        if item.get("state") == "PENDING" or not item["user"]:
-            continue
-        if item["user"]["type"] == "Bot" and item["user"]["login"] in REVIEW_BOTS:
-            marker = review_marker(item["body"])
-            if marker:
-                return marker, item.get("state") != "DISMISSED"
-    return None, False
-
-
-def active_review(pr, expected):
-    user = pr["user"]
-    return (local_pr(pr) and pr["state"] == "open" and not pr["draft"] and snapshot(pr) == expected
-            and (user["type"] != "Bot" or user["login"] in REVIEW_BOTS))
-
-
-def dismiss_review(number, review_id, token, message):
-    path = f"pulls/{number}/reviews/{review_id}"
-    if api(path)["state"] not in ("APPROVED", "CHANGES_REQUESTED"):
-        return
-    try:
-        api(f"{path}/dismissals", token=token, method="PUT", payload={"message": message})
-    except subprocess.CalledProcessError:
-        if api(path)["state"] != "DISMISSED":  # GitHub may dismiss it concurrently.
-            raise
-
-
-STALE_VERDICT = "The PR snapshot changed. This verdict applies only to the previous snapshot."
-REPLACED_VERDICT = "OpenCode approved the current snapshot. Existing review threads still need resolution."
-
-
-def legacy_verdict(item):
-    user = item["user"] or {}
-    if user.get("type") != "Bot" or user.get("login") != LEGACY_BOT:
-        return False
-    body = (item["body"] or "").strip()
-    if item["state"] == "APPROVED":
-        return body == "Verdict: OK to merge."
-    return item["state"] == "CHANGES_REQUESTED" and bool(re.fullmatch(
-        r"Verdict: Issues found: \d+ blocking, \d+ non-blocking\.", body,
-    ))
-
-
-def last_retarget(number, ref):
-    # Read the timeline when needed. A base edit on a draft has no review job of its own.
-    event = json.loads(gh(
-        "api", "graphql", "-f", f"owner={REPO.split('/')[0]}", "-f", f"name={REPO.split('/')[1]}",
-        "-F", f"pr={number}", "-f",
-        """query=query($owner: String!, $name: String!, $pr: Int!) {
-          repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
-            timelineItems(last: 1, itemTypes: [BASE_REF_CHANGED_EVENT]) {
-              nodes { ... on BaseRefChangedEvent { createdAt currentRefName } }
-            }
-          } }
-        }""",
-        "--jq", ".data.repository.pullRequest.timelineItems.nodes[0] // null",
-    ))
-    return event["createdAt"] if event and event["currentRefName"] == ref else None
-
-
-def reconcile_reviews(number, token=None):
-    pr = api(f"pulls/{number}")
-    expected = snapshot(pr)
-    if not active_review(pr, expected):
-        return
-    head, ref, base = expected
-    target = hashlib.sha256(ref.encode()).hexdigest()
-    items = api(f"pulls/{number}/reviews", paginate=True)
-    stale = {}
-    current_verdict = None
-    current_diff = None
-    # GitHub lists reviews chronologically; the last verdict for this diff wins.
-    for item in items:
-        user = item["user"] or {}
-        if item["state"] not in ("APPROVED", "CHANGES_REQUESTED") or user.get("login") != BOT:
-            continue
-        marker = review_marker(item["body"])
-        if marker and marker[2]:
-            if (marker[0], *marker[2:]) == (head, target, base):
-                current_verdict = item["state"]
-                continue
-            if marker[2:] == (target, base):
-                try:
-                    if current_diff is None:
-                        current_diff = snapshot_diff(pr)[1]
-                    if reviewed_diff(marker) == current_diff:
-                        current_verdict = item["state"]
-                        continue
-                except subprocess.CalledProcessError:
-                    print("Could not verify unchanged diff for the previous review.")
-            stale[item["id"]] = STALE_VERDICT
-    # Main's ruleset dismisses approvals when the diff changes. A retarget can keep
-    # a legacy approval, whose verdict did not identify the base.
-    legacy = [item for item in items if legacy_verdict(item)]
-    legacy_approvals = [item for item in legacy if item["state"] == "APPROVED"]
-    retargeted_at = last_retarget(number, ref) if legacy_approvals else None
-    for item in legacy:
-        if current_verdict == "APPROVED" and item["state"] == "CHANGES_REQUESTED":
-            stale[item["id"]] = REPLACED_VERDICT
-    for item in legacy_approvals:
-        if retargeted_at and item.get("submitted_at") and retargeted_at >= item["submitted_at"]:
-            stale[item["id"]] = STALE_VERDICT
-    if stale:
-        with (contextlib.nullcontext(token) if token else app_token()) as credential:
-            if active_review(api(f"pulls/{number}"), expected):
-                for review_id, message in stale.items():
-                    dismiss_review(number, review_id, credential, message)
-
-
-def snapshot_marker(expected, merge_base):
-    head, ref, base = expected
-    return head, merge_base, hashlib.sha256(ref.encode()).hexdigest(), base
-
-
-def review_candidate_allowed(pr):
-    head = pr["head"]
-    allowed = privileged_setup_allowed(git("rev-parse", "HEAD"), head["sha"], head["ref"])
-    if not allowed:
-        print(PLAYWRIGHT_MANUAL_REVIEW)
-    return allowed
-
-
-def prepare_review(number, head, retargeted=False):
-    pr = api(f"pulls/{number}")
-    expected = snapshot(pr)
-    if expected[0] != head or not active_review(pr, expected):
-        return
-    if not review_candidate_allowed(pr):
-        return
-    base, full = snapshot_diff(pr)
-    marker = snapshot_marker(expected, base)
-    previous, previous_active = previous_review(number)
-    if previous_active and previous == marker:
-        return
-    if previous_active and not retargeted and previous[2:] == marker[2:]:
-        try:
-            if reviewed_diff(previous) == full:
-                print("Same changes as the previous review; skipping.")
-                return
-        except subprocess.CalledProcessError:
-            print("Could not verify unchanged diff for the previous review.")
-    if not active_review(context(number), expected):
-        return
-    resolved = gh(
-        "api", "graphql", "--paginate", "-f", f"owner={REPO.split('/')[0]}", "-f", f"name={REPO.split('/')[1]}",
-        "-F", f"pr={number}", "-f",
-        """query=query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
-          repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
-            reviewThreads(first: 100, after: $endCursor) {
-              pageInfo { hasNextPage endCursor }
-              nodes { isResolved path line originalLine comments(first: 1) { nodes { databaseId } } }
-            }
-          } }
-        }""",
-        "--jq", '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved)',
-    )
-    save("resolved.jsonl", resolved)
-    save("pr.diff", git(*TEXT_DIFF_ARGS, base, head, raw=True))
-    return expected, base
-
-
-def publish_review(number, expected, marker, result):
-    pr = api(f"pulls/{number}")
-    if not active_review(pr, expected):
-        return
-    if previous_review(number) == (marker, True):
-        reconcile_reviews(number)
-        return
-    if not review_candidate_allowed(pr):
-        return
-    fields(result, "summary", "open_blocking", "open_non_blocking", "findings")
-    summary = text(result["summary"], 12000)
-    blocking, non_blocking = result["open_blocking"], result["open_non_blocking"]
-    check(all(type(n) is int and 0 <= n <= 100 for n in (blocking, non_blocking)), "Invalid finding counts")
-    findings = result["findings"]
-    check(type(findings) is list and len(findings) <= 30, "Invalid findings array")
-    patches = {item["filename"]: patch_lines(item.get("patch", ""))
-               for item in api(f"pulls/{number}/files", paginate=True)}
-    counts = {"blocking": 0, "non-blocking": 0}
-    seen = set()
-    comments = []
-    for finding in findings:
-        fields(finding, "path", "line", "side", "body")
-        path, line, side = text(finding["path"], 4096), finding["line"], finding["side"]
-        if finding["path"] in patches:
-            path = finding["path"]
-        check(type(line) is int and side in ("LEFT", "RIGHT") and (side, line) in patches.get(path, ()),
-              "Finding does not refer to a commentable line of the current PR")
-        check((path, line, side) not in seen, "Duplicate inline finding location")
-        seen.add((path, line, side))
-        body = text(finding["body"], 3000)
-        match = re.match(r"(?:issue|suggestion|question|nitpick|todo|thought|note) \((blocking|non-blocking)\): \S", body)
-        check(match, "Invalid Conventional Comments finding")
-        counts[match[1]] += 1
-        comments.append(dict(path=path, line=line, side=side, body=body))
-    check(blocking >= counts["blocking"] and non_blocking >= counts["non-blocking"], "Inconsistent finding counts")
-    verdict = ("OK to merge." if not non_blocking else f"OK to merge ({non_blocking} non-blocking suggestions).")
-    if blocking:
-        verdict = f"Issues found: {blocking} blocking, {non_blocking} non-blocking."
-    with app_token() as token:
-        current = api(f"pulls/{number}")
-        if not active_review(current, expected) or current["head"]["ref"] != pr["head"]["ref"]:
-            print("PR changed; discarding review.")
-            return
-        own_pr = pr["user"]["login"] == BOT
-        event = "COMMENT" if own_pr else ("REQUEST_CHANGES" if blocking else "APPROVE")
-        note = "\n\nNo approval or change request was submitted on the app's own PR." if own_pr else ""
-        body = f"**Verdict: {verdict}**\n\n{summary}{note}\n\n<!-- opencode-review: {' '.join(marker)} -->"
-        # GitHub persists the summary, inline comments, verdict and retry marker together.
-        submitted = api(f"pulls/{number}/reviews", token=token, payload={
-            "commit_id": expected[0], "event": event, "body": body, "comments": comments,
-        })
-        if not own_pr:
-            if not active_review(api(f"pulls/{number}"), expected):
-                dismiss_review(number, submitted["id"], token, STALE_VERDICT)
-            elif event == "APPROVE":
-                reconcile_reviews(number, token=token)
-
-
 def git_http_env(token):
     auth = base64.b64encode(f"x-access-token:{token}".encode()).decode()
     print(f"::add-mask::{auth}", flush=True)
@@ -530,18 +270,13 @@ def git_http_env(token):
 
 
 def main(mode):
-    if mode in ("setup-gate", "require-safe-setup"):
-        allowed = privileged_setup_allowed(git("rev-parse", "HEAD"), os.environ["HEAD"], os.environ["HEAD_BRANCH"])
-        if not allowed:
-            print(PLAYWRIGHT_MANUAL_REVIEW)
-        if mode == "require-safe-setup":
-            check(allowed, "Candidate setup declined")
-        elif allowed:
-            with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
-                print("allowed=true", file=stream)
+    check(mode == "setup-gate", "Expected setup-gate")
+    allowed = privileged_setup_allowed(git("rev-parse", "HEAD"), os.environ["HEAD"], os.environ["HEAD_BRANCH"])
+    if not allowed:
+        print(PLAYWRIGHT_MANUAL_REVIEW)
         return
-    check(mode == "reconcile-reviews", "Expected setup-gate, require-safe-setup or reconcile-reviews")
-    reconcile_reviews(int(os.environ["NUMBER"]))
+    with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
+        print("allowed=true", file=stream)
 
 
 if __name__ == "__main__":
