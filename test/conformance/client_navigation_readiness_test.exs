@@ -1,12 +1,11 @@
 defmodule Fluffy.Conformance.ClientNavigationReadinessTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
-  alias Fluffy.Expect
   alias Fluffy.Support.HTTPFixtures
 
   for {operation, button} <- [assign: "Assign ready", replace: "Replace ready"] do
@@ -21,11 +20,11 @@ defmodule Fluffy.Conformance.ClientNavigationReadinessTest do
         |> start_session()
         |> visit("/actions/client-navigation?topic=#{topic}")
         |> click(by_role(:button, name: unquote(button)))
-        |> expect(Expect.page_to_have_url(destination))
+        |> assert(page_url(destination))
 
       :ok = Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, {:redirect_ready, message})
 
-      expect(session, "Broadcast: #{message}" |> by_text(exact: true) |> Expect.to_be_visible())
+      assert(session, "Broadcast: #{message}" |> by_text(exact: true) |> visible())
     end
   end
 
@@ -35,10 +34,10 @@ defmodule Fluffy.Conformance.ClientNavigationReadinessTest do
     |> start_session()
     |> visit("/actions/history-source")
     |> click(by_role(:button, name: "Open secret passage"))
-    |> expect(Expect.page_to_have_url("/actions/history-target"))
+    |> assert(page_url("/actions/history-target"))
     |> click(by_role(:button, name: "Back to chamber entrance"))
-    |> expect(Expect.page_to_have_url("/actions/history-source"))
-    |> expect(:button |> by_role(name: "Open secret passage") |> Expect.to_be_visible())
+    |> assert(page_url("/actions/history-source"))
+    |> assert(:button |> by_role(name: "Open secret passage") |> visible())
   end
 
   @tag driver: :playwright
@@ -47,7 +46,7 @@ defmodule Fluffy.Conformance.ClientNavigationReadinessTest do
     |> start_session()
     |> visit("/actions/history-push-state")
     |> click(by_role(:button, name: "Reveal secret passage"))
-    |> expect(Expect.page_to_have_url("/actions/history-push-state?step=pushed"))
+    |> assert(page_url("/actions/history-push-state?step=pushed"))
   end
 
   @tag driver: :playwright
@@ -66,15 +65,13 @@ defmodule Fluffy.Conformance.ClientNavigationReadinessTest do
       |> visit(HTTPFixtures.path(fixture))
 
     first = current_page(session)
-    expect(session, "Attempt 1" |> by_text(exact: true) |> Expect.to_be_visible())
+    assert(session, "Attempt 1" |> by_text(exact: true) |> visible())
     initial_url = Fluffy.Page.url(first)
-    initial_document = Fluffy.Page.snapshot(first).document_id
     session = click(session, by_role(:button, name: "Reload"))
     reloaded = current_page(session)
     assert reloaded == first
     assert Fluffy.Page.url(first) == initial_url
-    expect(session, "Attempt 2" |> by_text(exact: true) |> Expect.to_be_visible())
-    refute Fluffy.Page.snapshot(first).document_id == initial_document
+    assert(session, "Attempt 2" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :playwright
@@ -95,8 +92,8 @@ defmodule Fluffy.Conformance.ClientNavigationReadinessTest do
     |> start_session()
     |> visit(HTTPFixtures.path(fixture, "/start"))
     |> click(by_role(:button, name: "Enter"))
-    |> expect(Expect.page_to_have_url(HTTPFixtures.path(fixture, "/arrived")))
-    |> expect("Arrived" |> by_text(exact: true) |> Expect.to_be_visible())
+    |> assert(page_url(HTTPFixtures.path(fixture, "/arrived")))
+    |> assert("Arrived" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :playwright
@@ -110,6 +107,6 @@ defmodule Fluffy.Conformance.ClientNavigationReadinessTest do
       |> click(by_role(:link, name: "Blank"))
 
     assert Fluffy.Page.url(current_page(session)) == "about:blank"
-    expect(session, :link |> by_role(name: "Blank") |> Expect.to_have_count(0))
+    assert(session, :link |> by_role(name: "Blank") |> count(0))
   end
 end

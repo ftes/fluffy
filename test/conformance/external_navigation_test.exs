@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ExternalNavigationTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -33,7 +33,7 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
       |> hogsmeade_session()
       |> visit(HTTPFixtures.path(fixture, "/source"))
       |> click(by_role(:link, name: "The Three Broomsticks"))
-      |> expect(page_to_have_url(@three_broomsticks <> "?from=link"))
+      |> assert(page_url(@three_broomsticks <> "?from=link"))
     end
 
     @tag driver: driver
@@ -45,7 +45,7 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
       driver
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/auth"))
-      |> expect(page_to_have_url(ministry_url))
+      |> assert(page_url(ministry_url))
     end
 
     @tag driver: driver
@@ -61,7 +61,7 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/start"))
       |> click(by_role(:button, name: "Floo to the Ministry"))
-      |> expect(page_to_have_url(ministry_url))
+      |> assert(page_url(ministry_url))
     end
 
     @tag driver: driver
@@ -79,7 +79,7 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/start"))
       |> click(by_role(:button, name: "Floo to the Ministry"))
-      |> expect(page_to_have_url(ministry_url))
+      |> assert(page_url(ministry_url))
     end
 
     @tag driver: driver
@@ -89,16 +89,16 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:link, name: "The Three Broomsticks"))
-      |> expect(page_to_have_url(@three_broomsticks <> "?from=link"))
+      |> assert(page_url(@three_broomsticks <> "?from=link"))
 
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:button, name: "Visit Hogsmeade"))
-      |> expect(page_to_have_url(@three_broomsticks <> "?from=event"))
+      |> assert(page_url(@three_broomsticks <> "?from=event"))
 
       session
       |> visit("/live/chamber-map?redirect=external")
-      |> expect(page_to_have_url(@three_broomsticks <> "?from=mount"))
+      |> assert(page_url(@three_broomsticks <> "?from=mount"))
     end
   end
 
@@ -110,9 +110,9 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
       |> hogsmeade_session()
       |> visit("/live/chamber-map")
       |> click(by_role(:button, name: "Send news to Hogsmeade"))
-      |> expect(page_to_have_url("https://hogsmeade.example/?from=flash"))
+      |> assert(page_url("https://hogsmeade.example/?from=flash"))
       |> visit("/live/secret-chamber")
-      |> expect("Off to Hogsmeade" |> by_text() |> to_be_visible())
+      |> assert("Off to Hogsmeade" |> by_text() |> visible())
     end
   end
 
@@ -127,7 +127,7 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
     |> start_session(base_url: URI.to_string(base_url))
     |> visit(HTTPFixtures.path(source))
     |> click(by_role(:link, name: "Next"))
-    |> expect("Next page" |> by_text() |> to_be_visible())
+    |> assert("Next page" |> by_text() |> visible())
   end
 
   describe "on Phoenix, the external page" do
@@ -158,8 +158,8 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
             fn -> press(session, heading, "Enter") end,
             fn -> reload(session) end,
             fn -> open_browser(session, fn _path -> :ok end) end,
-            fn -> expect(session, page_to_have_title("Hogsmeade")) end,
-            fn -> expect(session, heading |> to_be_visible() |> not_()) end,
+            fn -> assert(session, page_title("Hogsmeade")) end,
+            fn -> refute(session, visible(heading)) end,
             fn -> Fluffy.Assert.refute_has(session, heading) end,
             fn -> unwrap(session, & &1) end,
             fn -> unwrap_and_return(session, & &1) end
@@ -176,7 +176,7 @@ defmodule Fluffy.Conformance.ExternalNavigationTest do
     test "visits back into the app", %{fixture: fixture, session: session} do
       session
       |> visit(HTTPFixtures.path(fixture, "/home"))
-      |> expect("Back home" |> by_text() |> to_be_visible())
+      |> assert("Back home" |> by_text() |> visible())
     end
   end
 

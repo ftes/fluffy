@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveFormTest do
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -16,10 +16,10 @@ defmodule Fluffy.Conformance.LiveFormTest do
     |> fill(by_label("Reset name"), "changed")
     |> uncheck(by_label("Reset choice"))
     |> click(by_role(:button, name: "Native reset", exact: true))
-    |> expect(to_have_value(by_label("Reset name"), "changed"))
-    |> expect(not_(to_be_checked(by_label("Reset choice"))))
+    |> assert(value(by_label("Reset name"), "changed"))
+    |> refute(checked(by_label("Reset choice")))
     |> click(by_role(:button, name: "Reset with server event", exact: true))
-    |> expect("#drafts > div:first-child input" |> by_css() |> to_have_value("B"))
+    |> assert("#drafts > div:first-child input" |> by_css() |> value("B"))
   end
 
   for driver <- Drivers.backends() do
@@ -29,11 +29,11 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/potions")
       |> fill(by_label("First ingredient"), ~D[2026-09-30])
-      |> expect("Last first: 2026-09-30" |> by_text() |> to_be_visible())
-      |> Fluffy.PhoenixTest.fill_in("Final ingredient", with: %Fluffy.Support.FormValue{value: "<tag>&"})
-      |> expect("Last last: custom:<tag>&" |> by_text() |> to_be_visible())
+      |> assert("Last first: 2026-09-30" |> by_text() |> visible())
+      |> fill(by_label("Final ingredient"), %Fluffy.Support.FormValue{value: "<tag>&"})
+      |> assert("Last last: custom:<tag>&" |> by_text() |> visible())
       |> select_option(by_label("Potion colours"), [%{value: :blue}, %{value: :green}])
-      |> expect("Potion colours" |> by_label() |> to_have_values(["green", "blue"]))
+      |> assert("Potion colours" |> by_label() |> values(["green", "blue"]))
     end
 
     @tag driver: driver
@@ -43,8 +43,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/potions?sticky=true")
       |> fill(by_label("Uncontrolled email"), "hermione@hogwarts.example")
       |> fill(by_label("Uncontrolled name"), "Hermione")
-      |> expect("Uncontrolled email" |> by_label() |> to_have_value("hermione@hogwarts.example"))
-      |> expect("Uncontrolled name" |> by_label() |> to_have_value("Hermione"))
+      |> assert("Uncontrolled email" |> by_label() |> value("hermione@hogwarts.example"))
+      |> assert("Uncontrolled name" |> by_label() |> value("Hermione"))
     end
 
     @tag driver: driver
@@ -60,24 +60,24 @@ defmodule Fluffy.Conformance.LiveFormTest do
       session
       |> visit("/live/potions")
       |> fill(first, "moonstone")
-      |> expect(to_have_value(first, "moonstone"))
-      |> expect("#hidden-version" |> by_css() |> to_have_value("version-2"))
-      |> expect("Last target: wizard/first" |> by_text() |> to_be_visible())
-      |> expect("Unused first: false" |> by_text() |> to_be_visible())
-      |> expect("Unused last: true" |> by_text() |> to_be_visible())
+      |> assert(value(first, "moonstone"))
+      |> assert("#hidden-version" |> by_css() |> value("version-2"))
+      |> assert("Last target: wizard/first" |> by_text() |> visible())
+      |> assert("Unused first: false" |> by_text() |> visible())
+      |> assert("Unused last: true" |> by_text() |> visible())
       |> fill(last, "phoenix feather")
-      |> expect(to_have_value(last, "phoenix feather"))
-      |> expect("#hidden-version" |> by_css() |> to_have_value("version-3"))
-      |> expect("Last target: wizard/last" |> by_text() |> to_be_visible())
-      |> expect("Unused first: false" |> by_text() |> to_be_visible())
-      |> expect("Unused last: false" |> by_text() |> to_be_visible())
+      |> assert(value(last, "phoenix feather"))
+      |> assert("#hidden-version" |> by_css() |> value("version-3"))
+      |> assert("Last target: wizard/last" |> by_text() |> visible())
+      |> assert("Unused first: false" |> by_text() |> visible())
+      |> assert("Unused last: false" |> by_text() |> visible())
       |> fill(stubborn, "silver dust")
-      |> expect(to_have_value(stubborn, if(driver == :playwright, do: "silver dust", else: "server-4")))
+      |> assert(value(stubborn, if(driver == :playwright, do: "silver dust", else: "server-4")))
       |> fill(last, "dragon scale")
-      |> expect(to_have_value(stubborn, "server-5"))
-      |> expect("Last first: moonstone" |> by_text() |> to_be_visible())
-      |> expect("Last last: dragon scale" |> by_text() |> to_be_visible())
-      |> expect("Last version: version-4" |> by_text() |> to_be_visible())
+      |> assert(value(stubborn, "server-5"))
+      |> assert("Last first: moonstone" |> by_text() |> visible())
+      |> assert("Last last: dragon scale" |> by_text() |> visible())
+      |> assert("Last version: version-4" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -88,11 +88,11 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/used-shift")
       |> click(by_role(:radio, name: "c"))
-      |> expect("Changed: true" |> by_text() |> to_be_visible())
+      |> assert("Changed: true" |> by_text() |> visible())
       |> fill(by_label("Other"), "x")
-      |> expect("key:other" |> by_text(exact: true) |> to_be_visible())
-      |> expect("key:_unused_note" |> by_text(exact: true) |> to_be_visible())
-      |> expect("key:_unused_choice" |> by_text(exact: true) |> to_have_count(0))
+      |> assert("key:other" |> by_text(exact: true) |> visible())
+      |> assert("key:_unused_note" |> by_text(exact: true) |> visible())
+      |> assert("key:_unused_choice" |> by_text(exact: true) |> count(0))
     end
 
     @tag driver: driver
@@ -101,13 +101,13 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/submit-used")
       |> fill(by_label("Name"), "Hermione")
-      |> expect("Email is required" |> by_text() |> to_have_count(0))
+      |> assert("Email is required" |> by_text() |> count(0))
       |> click(by_role(:button, name: "Save"))
-      |> expect("Submits: 1" |> by_text() |> to_be_visible())
-      |> expect("Email is required" |> by_text() |> to_be_visible())
+      |> assert("Submits: 1" |> by_text() |> visible())
+      |> assert("Email is required" |> by_text() |> visible())
       |> fill(by_label("Name"), "Hermione Granger")
-      |> expect(to_have_value(by_label("Name"), "Hermione Granger"))
-      |> expect("Email is required" |> by_text() |> to_be_visible())
+      |> assert(value(by_label("Name"), "Hermione Granger"))
+      |> assert("Email is required" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -117,12 +117,12 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/submit-used?upload=oversized")
       |> fill(by_label("Name"), "Hermione")
       |> set_input_files(by_label("Attachment"), Path.expand("../support/fixtures/fluffy-upload.txt", __DIR__))
-      |> expect("Upload errors: 1" |> by_text() |> to_be_visible())
+      |> assert("Upload errors: 1" |> by_text() |> visible())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Submits: 0" |> by_text() |> to_be_visible())
+      |> assert("Submits: 0" |> by_text() |> visible())
       |> fill(by_label("Name"), "Hermione Granger")
-      |> expect(to_have_value(by_label("Name"), "Hermione Granger"))
-      |> expect("Email is required" |> by_text() |> to_be_visible())
+      |> assert(value(by_label("Name"), "Hermione Granger"))
+      |> assert("Email is required" |> by_text() |> visible())
     end
 
     # The form also has an HTTP action, which a cancelled submit never reaches.
@@ -133,8 +133,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/potions")
       |> fill(by_label("Row 0"), "aconite")
       |> submit(by_css("#wizard-form"), timeout: 2_000)
-      |> expect("Saved rows: aconite, belladonna, cinder" |> by_text() |> to_be_visible())
-      |> expect(page_to_have_url(&(&1.path == "/live/potions")))
+      |> assert("Saved rows: aconite, belladonna, cinder" |> by_text() |> visible())
+      |> assert(page_url(&(&1.path == "/live/potions")))
     end
 
     for status <- [204, 205] do
@@ -149,13 +149,13 @@ defmodule Fluffy.Conformance.LiveFormTest do
         |> start_session()
         |> visit("/live/no-content?" <> URI.encode_query(to: HTTPFixtures.path(fixture, "/save")))
         |> click(by_role(:button, name: "Increment"))
-        |> expect("Count: 1" |> by_text() |> to_be_visible())
+        |> assert("Count: 1" |> by_text() |> visible())
         |> fill(by_label("Note"), "edited")
         |> submit(by_css("#http-form"), timeout: 2_000)
-        |> expect("Note" |> by_label() |> to_have_value("edited"))
-        |> expect(page_to_have_url(&(&1.path == "/live/no-content")))
+        |> assert("Note" |> by_label() |> value("edited"))
+        |> assert(page_url(&(&1.path == "/live/no-content")))
         |> click(by_role(:button, name: "Increment"))
-        |> expect("Count: 1" |> by_text() |> to_be_visible())
+        |> assert("Count: 1" |> by_text() |> visible())
 
         assert [%{method: "POST", body: "note=edited"}] = HTTPFixtures.requests(fixture)
       end
@@ -172,14 +172,14 @@ defmodule Fluffy.Conformance.LiveFormTest do
         |> fill(by_label("Row 1"), "bezoar")
         |> fill(by_label("Row 2"), "cinder")
         |> click(by_role(:button, name: "Remove row 1"))
-        |> expect("Row 1" |> by_label() |> to_have_count(0))
+        |> assert("Row 1" |> by_label() |> count(0))
         |> click(by_role(:button, name: "Bottle potion", exact: true))
 
       session
-      |> expect("Saved rows: aconite, cinder" |> by_text() |> to_be_visible())
-      |> expect("Saved drop is only empty: true" |> by_text() |> to_be_visible())
-      |> expect("Saved external: outside" |> by_text() |> to_be_visible())
-      |> expect("Saved commit: save" |> by_text() |> to_be_visible())
+      |> assert("Saved rows: aconite, cinder" |> by_text() |> visible())
+      |> assert("Saved drop is only empty: true" |> by_text() |> visible())
+      |> assert("Saved external: outside" |> by_text() |> visible())
+      |> assert("Saved commit: save" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -194,11 +194,11 @@ defmodule Fluffy.Conformance.LiveFormTest do
       session
       |> visit("/live/potions")
       |> check(enabled)
-      |> expect(to_be_checked(enabled))
+      |> assert(checked(enabled))
       |> select_option(colours, ["blue", "green"])
-      |> expect(to_have_values(colours, ["green", "blue"]))
+      |> assert(values(colours, ["green", "blue"]))
       |> uncheck(enabled)
-      |> expect(not_(to_be_checked(enabled)))
+      |> refute(checked(enabled))
     end
 
     @tag driver: driver
@@ -211,13 +211,13 @@ defmodule Fluffy.Conformance.LiveFormTest do
       session
       |> visit("/live/potions")
       |> check(checkbox)
-      |> expect("Checkbox clicks: 1" |> by_text() |> to_be_visible())
-      |> expect("Event targets: wizard/enabled" |> by_text() |> to_be_visible())
+      |> assert("Checkbox clicks: 1" |> by_text() |> visible())
+      |> assert("Event targets: wizard/enabled" |> by_text() |> visible())
       |> check(checkbox)
-      |> expect("Checkbox clicks: 1" |> by_text() |> to_be_visible())
+      |> assert("Checkbox clicks: 1" |> by_text() |> visible())
       |> uncheck(checkbox)
-      |> expect("Checkbox clicks: 2" |> by_text() |> to_be_visible())
-      |> expect("Event targets: wizard/enabled, wizard/enabled" |> by_text() |> to_be_visible())
+      |> assert("Checkbox clicks: 2" |> by_text() |> visible())
+      |> assert("Event targets: wizard/enabled, wizard/enabled" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -230,9 +230,9 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/potions")
       |> fill(by_label("First ingredient"), "moonstone")
       |> click(by_role(:button, name: "Change recipe and add ingredient"))
-      |> expect("First ingredient" |> by_label() |> to_have_value("moonstone"))
+      |> assert("First ingredient" |> by_label() |> value("moonstone"))
       |> click(by_role(:button, name: "Bottle potion", exact: true))
-      |> expect("Saved dynamic controls: true" |> by_text() |> to_be_visible())
+      |> assert("Saved dynamic controls: true" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -244,11 +244,11 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/potions")
       |> fill(draft, "client draft")
       |> click(by_role(:button, name: "Reorder potion drafts"))
-      |> expect("#drafts > div:first-child input" |> by_css() |> to_have_value("B"))
-      |> expect(to_have_value(draft, "A"))
+      |> assert("#drafts > div:first-child input" |> by_css() |> value("B"))
+      |> assert(value(draft, "A"))
       |> fill(draft, "client draft")
       |> click(by_role(:button, name: "Replace potion draft A"))
-      |> expect(to_have_value(draft, "A"))
+      |> assert(value(draft, "A"))
     end
 
     @tag driver: driver
@@ -260,8 +260,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/potions")
       |> fill(draft, "client draft")
       |> press(draft, "Enter")
-      |> expect("#drafts > div:first-child input" |> by_css() |> to_have_value("B"))
-      |> expect(to_have_value(draft, if(driver == :playwright, do: "client draft", else: "A")))
+      |> assert("#drafts > div:first-child input" |> by_css() |> value("B"))
+      |> assert(value(draft, if(driver == :playwright, do: "client draft", else: "A")))
     end
 
     @tag driver: driver
@@ -275,8 +275,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/potions")
       |> fill(draft, "client draft")
       |> click(by_role(:button, name: "Disable first ingredient"))
-      |> expect("First ingredient" |> by_label() |> to_be_disabled())
-      |> expect(to_have_value(draft, "A"))
+      |> assert("First ingredient" |> by_label() |> disabled())
+      |> assert(value(draft, "A"))
     end
 
     @tag driver: driver
@@ -286,9 +286,9 @@ defmodule Fluffy.Conformance.LiveFormTest do
       session
       |> visit("/live/potions")
       |> fill(by_label("Direct"), "only me")
-      |> expect("Input event direct: only me" |> by_text() |> to_be_visible())
-      |> expect("Input event has first: false" |> by_text() |> to_be_visible())
-      |> expect("Input event target: wizard/direct" |> by_text() |> to_be_visible())
+      |> assert("Input event direct: only me" |> by_text() |> visible())
+      |> assert("Input event has first: false" |> by_text() |> visible())
+      |> assert("Input event target: wizard/direct" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -298,7 +298,7 @@ defmodule Fluffy.Conformance.LiveFormTest do
       session
       |> visit("/live/potions")
       |> fill(by_label("Encoded target"), "value")
-      |> expect("Last target: wizard/target key" |> by_text() |> to_be_visible())
+      |> assert("Last target: wizard/target key" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -312,7 +312,7 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> fill(by_label("First ingredient"), "moonstone")
       |> click(by_role(:button, name: "Disable first ingredient"))
       |> click(by_role(:button, name: "Bottle potion", exact: true))
-      |> expect("Saved first present: false" |> by_text() |> to_be_visible())
+      |> assert("Saved first present: false" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -324,8 +324,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       session
       |> visit("/live/potions")
       |> click(by_role(:button, name: "Bottle and enter chamber"))
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/live/secret-chamber"))
+      |> assert("The secret chamber is open" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/live/secret-chamber"))
     end
 
     @tag driver: driver
@@ -337,8 +337,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       session
       |> visit("/live/potions")
       |> click(by_role(:button, name: "Leave potion lab"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=live-form"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=live-form"))
     end
 
     @tag driver: driver
@@ -351,9 +351,9 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/potions")
       |> fill(by_label("Cauldron controlled"), "silver dust")
       |> click(by_role(:button, name: "Send potion over HTTP"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(
-        Fluffy.Expect.page_to_have_url(fn url ->
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(
+        page_url(fn url ->
           URI.decode_query(url.query)["wizard[stubborn]"] ==
             if(driver == :playwright, do: "silver dust", else: "server-2")
         end)
@@ -371,9 +371,9 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> fill(by_label("Password"), "alohomora")
       |> fill(by_label("Motto"), "Mischief managed")
       |> click(by_role(:button, name: "Enrol at Hogwarts"))
-      |> expect("Enrolled harry@hogwarts.example" |> by_text(exact: true) |> to_be_visible())
-      |> expect("Password: alohomora" |> by_text() |> to_be_visible())
-      |> expect("Motto: Mischief managed" |> by_text() |> to_be_visible())
+      |> assert("Enrolled harry@hogwarts.example" |> by_text(exact: true) |> visible())
+      |> assert("Password: alohomora" |> by_text() |> visible())
+      |> assert("Motto: Mischief managed" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -384,8 +384,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/potions")
       |> click(by_role(:button, name: "Trigger from elsewhere", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=external-trigger"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=external-trigger"))
     end
 
     @tag driver: driver
@@ -394,8 +394,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/potions")
       |> click(by_role(:button, name: "Patch and trigger", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=external-trigger"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=external-trigger"))
     end
 
     @tag driver: driver
@@ -404,8 +404,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/potions")
       |> click(by_role(:button, name: "Redirect and trigger", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=trigger-redirect"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=trigger-redirect"))
     end
 
     @tag driver: driver
@@ -414,8 +414,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/potions")
       |> click(by_role(:button, name: "Navigate and trigger", exact: true))
-      |> expect("The secret chamber is open" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/live/secret-chamber"))
+      |> assert("The secret chamber is open" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/live/secret-chamber"))
     end
 
     @tag driver: driver
@@ -424,8 +424,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/potions")
       |> click(by_role(:button, name: "Trigger multiple", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=second-trigger"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=second-trigger"))
     end
 
     @tag driver: driver
@@ -434,8 +434,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/potions")
       |> click(by_role(:button, name: "Show trigger form", exact: true))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/chamber?from=dynamic-trigger"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(Server.base_url() <> "/chamber?from=dynamic-trigger"))
     end
 
     @tag driver: driver
@@ -443,8 +443,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       driver
       |> start_session()
       |> visit("/live/trigger-on-connect?identity=hermione")
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/session/show"))
-      |> expect("Static identity: hermione" |> by_text() |> to_be_visible())
+      |> assert(page_url(Server.base_url() <> "/session/show"))
+      |> assert("Static identity: hermione" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -453,8 +453,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       driver
       |> start_session()
       |> visit("/live/trigger-on-connect?identity=hermione&then=navigate")
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/session/show"))
-      |> expect("Static identity: hermione" |> by_text() |> to_be_visible())
+      |> assert(page_url(Server.base_url() <> "/session/show"))
+      |> assert("Static identity: hermione" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -470,7 +470,7 @@ defmodule Fluffy.Conformance.LiveFormTest do
 
       session
       |> visit("/live/trigger-on-connect?identity=hermione&trigger=ministry")
-      |> expect(Fluffy.Expect.page_to_have_url("https://ministry.example/floo"))
+      |> assert(page_url("https://ministry.example/floo"))
     end
 
     @tag driver: driver
@@ -478,12 +478,12 @@ defmodule Fluffy.Conformance.LiveFormTest do
       driver
       |> start_session()
       |> visit("/live/trigger-on-connect?identity=hermione&trigger=dead")
-      |> expect("Floo powder for hermione" |> by_text() |> to_be_visible())
+      |> assert("Floo powder for hermione" |> by_text() |> visible())
       # The LiveView client disconnects before it submits a triggered form, so
       # the view only answers if it was not submitted.
       |> click(by_role(:button, name: "Lumos"))
-      |> expect("Wand lit" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(~r|/live/trigger-on-connect\?|))
+      |> assert("Wand lit" |> by_text() |> visible())
+      |> assert(page_url(~r|/live/trigger-on-connect\?|))
     end
 
     # An action waits for its target through the form's navigation.
@@ -494,7 +494,7 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> visit("/live/trigger-on-connect?identity=hermione&trigger=later")
       |> click(by_role(:button, name: "Trigger later"))
       |> click(by_text("Static identity: hermione"))
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/session/show"))
+      |> assert(page_url(Server.base_url() <> "/session/show"))
     end
 
     # The form's relative action resolves from the patched URL.
@@ -504,8 +504,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
       |> start_session()
       |> visit("/live/trigger-on-connect?identity=hermione&trigger=later&form=relative")
       |> click(by_role(:button, name: "Patch later"))
-      |> expect(Fluffy.Expect.page_to_have_url(Server.base_url() <> "/session/show"))
-      |> expect("Static identity: hermione" |> by_text() |> to_be_visible())
+      |> assert(page_url(Server.base_url() <> "/session/show"))
+      |> assert("Static identity: hermione" |> by_text() |> visible())
     end
 
     # LiveView's client unloads before it submits a triggered form, so a
@@ -520,18 +520,18 @@ defmodule Fluffy.Conformance.LiveFormTest do
         |> visit("/live/trigger-on-connect?identity=hermione&trigger=later&form=map")
         |> click(by_role(:button, name: "Trigger later"))
         # Phoenix reads the pushed render as the expectation waits for it.
-        |> expect("I solemnly swear that I am up to no good" |> by_text() |> to_be_visible())
+        |> assert("I solemnly swear that I am up to no good" |> by_text() |> visible())
 
       download = await(pending)
       assert download.suggested_filename == "marauders_map.csv"
       assert Fluffy.Download.read(download) == "student\nhermione\n"
 
-      session = expect(session, "Floo powder for hermione" |> by_text() |> to_be_visible())
+      session = assert(session, "Floo powder for hermione" |> by_text() |> visible())
 
       if driver == :phoenix do
         session
         |> click(by_role(:button, name: "Lumos"))
-        |> expect("Wand lit" |> by_text() |> to_have_count(0))
+        |> assert("Wand lit" |> by_text() |> count(0))
       end
     end
   end
@@ -552,7 +552,7 @@ defmodule Fluffy.Conformance.LiveFormTest do
     # Returns once the view handled the message.
     :sys.get_state(view)
 
-    expect(session, Fluffy.Expect.page_to_have_url(Server.base_url() <> "/session/show"), timeout: :once)
+    assert(session, page_url(Server.base_url() <> "/session/show"), timeout: :once)
   end
 
   test "the Phoenix driver eagerly synchronizes a blur-debounced form mutation" do
@@ -562,8 +562,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
     |> start_session()
     |> visit("/live/potions")
     |> fill(debounced, "sent by fill")
-    |> expect("Last debounced: sent by fill" |> by_text() |> to_be_visible())
-    |> expect("Event targets: wizard/debounced" |> by_text(exact: true) |> to_be_visible())
+    |> assert("Last debounced: sent by fill" |> by_text() |> visible())
+    |> assert("Event targets: wizard/debounced" |> by_text(exact: true) |> visible())
   end
 
   test "the Phoenix driver eagerly synchronizes a numeric-debounced form mutation" do
@@ -571,8 +571,8 @@ defmodule Fluffy.Conformance.LiveFormTest do
     |> start_session()
     |> visit("/live/potions")
     |> fill(by_label("Timed", exact: true), "sent by fill")
-    |> expect("Last target: wizard/timed" |> by_text() |> to_be_visible(), timeout: :once)
-    |> expect("Event targets: wizard/timed" |> by_text() |> to_be_visible(), timeout: :once)
+    |> assert("Last target: wizard/timed" |> by_text() |> visible(), timeout: :once)
+    |> assert("Event targets: wizard/timed" |> by_text() |> visible(), timeout: :once)
   end
 
   @tag driver: :playwright
@@ -583,9 +583,9 @@ defmodule Fluffy.Conformance.LiveFormTest do
     |> start_session()
     |> visit("/live/potions")
     |> fill(debounced, "sent on blur")
-    |> expect("Last debounced: none" |> by_text(exact: true) |> to_be_visible(), timeout: :once)
+    |> assert("Last debounced: none" |> by_text(exact: true) |> visible(), timeout: :once)
     |> blur(debounced)
-    |> expect("Last debounced: sent on blur" |> by_text(exact: true) |> to_be_visible())
+    |> assert("Last debounced: sent on blur" |> by_text(exact: true) |> visible())
   end
 
   test "the Live driver rejects browser-owned indeterminate checkbox state" do
@@ -593,9 +593,9 @@ defmodule Fluffy.Conformance.LiveFormTest do
 
     error =
       assert_raise Fluffy.CapabilityError, fn ->
-        expect(
+        assert(
           session,
-          :checkbox |> by_role(name: "Enabled") |> to_be_checked(indeterminate: true)
+          :checkbox |> by_role(name: "Enabled") |> checked(indeterminate: true)
         )
       end
 

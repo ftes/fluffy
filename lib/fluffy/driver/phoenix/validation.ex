@@ -1,8 +1,8 @@
 defmodule Fluffy.Driver.Phoenix.Validation do
   @moduledoc false
 
+  alias Fluffy.Assertion
   alias Fluffy.CapabilityError
-  alias Fluffy.Expect
   alias Fluffy.Locator
   alias Fluffy.Session
 
@@ -13,7 +13,7 @@ defmodule Fluffy.Driver.Phoenix.Validation do
     :ok
   end
 
-  defp validate_argument!(driver, operation, %Expect{target: {:locator, locator}} = expectation) do
+  defp validate_argument!(driver, operation, %Assertion{target: {:locator, locator}} = expectation) do
     validate_argument!(driver, operation, locator)
 
     if expectation.kind == :focused do
@@ -51,7 +51,7 @@ defmodule Fluffy.Driver.Phoenix.Validation do
     end
   end
 
-  defp validate_argument!(driver, operation, %Expect{target: :page, kind: kind})
+  defp validate_argument!(driver, operation, %Assertion{target: :page, kind: kind})
        when kind in [:screenshot, :aria_snapshot], do: browser_only_expectation!(driver, operation)
 
   defp validate_argument!(driver, operation, %Locator{} = locator) do

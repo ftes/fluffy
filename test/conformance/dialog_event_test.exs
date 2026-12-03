@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.DialogEventTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -20,13 +20,13 @@ defmodule Fluffy.Conformance.DialogEventTest do
       assert Dialog.default_value(dialog) == ""
       Dialog.accept!(dialog)
     end)
-    |> expect_event(Event.dialog(), &click(&1, by_role(:button, name: "Confirm")), fn dialog ->
+    |> assert_event(Event.dialog(), &click(&1, by_role(:button, name: "Confirm")), fn dialog ->
       assert %Dialog{} = dialog
       assert Dialog.message(dialog) == "Proceed?"
     end)
-    |> expect("accepted" |> by_text(exact: true) |> to_be_visible())
+    |> assert("accepted" |> by_text(exact: true) |> visible())
     |> click(by_role(:button, name: "Confirm"))
-    |> expect("dismissed" |> by_text(exact: true) |> to_be_visible())
+    |> assert("dismissed" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :playwright
@@ -36,12 +36,12 @@ defmodule Fluffy.Conformance.DialogEventTest do
     session()
     |> on(Event.dialog(), accept)
     |> click(by_role(:button, name: "Confirm"))
-    |> expect("accepted" |> by_text(exact: true) |> to_be_visible())
+    |> assert("accepted" |> by_text(exact: true) |> visible())
     |> click(by_role(:button, name: "Confirm"))
-    |> expect("accepted" |> by_text(exact: true) |> to_be_visible())
+    |> assert("accepted" |> by_text(exact: true) |> visible())
     |> off(Event.dialog(), accept)
     |> click(by_role(:button, name: "Confirm"))
-    |> expect("dismissed" |> by_text(exact: true) |> to_be_visible())
+    |> assert("dismissed" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :playwright
@@ -54,15 +54,15 @@ defmodule Fluffy.Conformance.DialogEventTest do
     dialog = await(pending)
 
     assert page(session, Dialog.page(dialog)) == current_page(session)
-    expect(session, "dismissed" |> by_text(exact: true) |> to_be_visible())
+    assert(session, "dismissed" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :playwright
   test "dismisses a dialog explicitly" do
     session()
     |> once(Event.dialog(), &Dialog.dismiss!/1)
-    |> expect_event(Event.dialog(), &click(&1, by_role(:button, name: "Confirm")))
-    |> expect("dismissed" |> by_text(exact: true) |> to_be_visible())
+    |> assert_event(Event.dialog(), &click(&1, by_role(:button, name: "Confirm")))
+    |> assert("dismissed" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :playwright
@@ -74,8 +74,8 @@ defmodule Fluffy.Conformance.DialogEventTest do
       assert Dialog.default_value(dialog) == "Anonymous"
       Dialog.accept!(dialog, "Fluffy")
     end)
-    |> expect_event(Event.dialog(), &click(&1, by_role(:button, name: "Prompt")))
-    |> expect("Fluffy" |> by_text(exact: true) |> to_be_visible())
+    |> assert_event(Event.dialog(), &click(&1, by_role(:button, name: "Prompt")))
+    |> assert("Fluffy" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :playwright
@@ -110,7 +110,7 @@ defmodule Fluffy.Conformance.DialogEventTest do
     other = switch_page(original, new_page(original))
     off(other, Event.dialog(), handler)
     assert Fluffy.Playwright.evaluate(other, "confirm('Other')") == false
-    original |> click(by_role(:button, name: "Confirm")) |> expect("accepted" |> by_text(exact: true) |> to_be_visible())
+    original |> click(by_role(:button, name: "Confirm")) |> assert("accepted" |> by_text(exact: true) |> visible())
     off(original, Event.dialog(), handler)
   end
 
@@ -119,7 +119,7 @@ defmodule Fluffy.Conformance.DialogEventTest do
 
     error =
       assert_raise Fluffy.CapabilityError, fn ->
-        expect_event(session, Event.dialog(), fn _ -> flunk("unsupported action ran") end)
+        assert_event(session, Event.dialog(), fn _ -> flunk("unsupported action ran") end)
       end
 
     assert error.capability == :browser_events

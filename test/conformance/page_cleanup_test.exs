@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PageCleanupTest do
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -30,7 +30,7 @@ defmodule Fluffy.Conformance.PageCleanupTest do
       :playwright
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/start"))
-      |> expect_event(Event.popup(), &click(&1, by_role(:link, name: "Open child")))
+      |> assert_event(Event.popup(), &click(&1, by_role(:link, name: "Open child")))
 
     assert map_size(Session.pages(session)) == 2
     browser_context = Session.context(session).browser_context
@@ -47,7 +47,7 @@ defmodule Fluffy.Conformance.PageCleanupTest do
 
     assert_raise FunctionClauseError, fn -> apply(Fluffy.Playwright, :switch_page, [session, :main]) end
     assert_raise FunctionClauseError, fn -> apply(Fluffy.Playwright, :close_page, [session, :main]) end
-    assert_raise FunctionClauseError, fn -> apply(Fluffy.Expect, :page_to_have_opener, [:main]) end
+    assert_raise FunctionClauseError, fn -> apply(Fluffy.Assert, :page_opener, [:main]) end
 
     assert current_page(session) == main
     assert pages(session) == [main]

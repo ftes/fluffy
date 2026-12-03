@@ -57,7 +57,7 @@ defmodule Fluffy.Support.PlaywrightMembers do
 
   @doc "Fluffy modules searched for a `:wrapped` member."
   def counterparts(Playwright.Locator), do: [Fluffy.Locator, Fluffy, Fluffy.Playwright]
-  def counterparts(Playwright.Expect), do: [Fluffy.Expect]
+  def counterparts(Playwright.Expect), do: [Fluffy.Assert]
   def counterparts(Playwright.Page), do: [Fluffy, Fluffy.Playwright, Fluffy.Page]
   def counterparts(Playwright.FrameLocator), do: [Fluffy.FrameLocator]
   def counterparts(Playwright.BrowserContext), do: [Fluffy, Fluffy.Playwright]
@@ -94,21 +94,46 @@ defmodule Fluffy.Support.PlaywrightMembers do
           {[:type], @discouraged}
         ] ++ by(3),
       Playwright.Expect =>
-        expect([
-          {~w(to_have_count to_be_visible to_be_disabled to_be_editable to_be_enabled to_be_focused to_be_checked
-              to_have_value to_have_values to_have_text to_contain_text to_have_attribute to_have_class
-              to_contain_class to_have_id to_be_attached to_be_hidden to_be_empty to_be_in_viewport to_have_css
-              to_have_js_property to_have_screenshot to_have_role to_have_accessible_name
-              to_have_accessible_description to_have_accessible_error_message to_match_aria_snapshot)a, :wrapped},
-          {[:to_have_title], {:renamed, {Fluffy.Expect, :page_to_have_title, 2}}},
-          {[:to_have_url], {:renamed, {Fluffy.Expect, :page_to_have_url, 2}}},
-          {[:to_be_ok], {:na, "APIResponse assertion"}},
-          {[:to_match_snapshot], {:na, "value assertion: call it on the value"}},
-          {[:soft], {:unwrap, "gap: soft matchers on the native locator of Fluffy.Playwright.unwrap/3"}},
-          {[:message], {:unwrap, "gap: custom expect messages on the native locator of Fluffy.Playwright.unwrap/3"}},
-          {[:to_pass], :wrapped},
-          {[:poll], :wrapped}
-        ]),
+        expectations([
+          {:to_have_count, :count, 3},
+          {:to_be_visible, :visible, 2},
+          {:to_be_disabled, :disabled, 2},
+          {:to_be_editable, :editable, 2},
+          {:to_be_enabled, :enabled, 2},
+          {:to_be_focused, :focused, 2},
+          {:to_be_checked, :checked, 2},
+          {:to_have_value, :value, 3},
+          {:to_have_values, :values, 3},
+          {:to_have_text, :text, 3},
+          {:to_contain_text, :contain_text, 3},
+          {:to_have_attribute, :attribute, 4},
+          {:to_have_class, :class, 3},
+          {:to_contain_class, :contain_class, 3},
+          {:to_have_id, :id, 3},
+          {:to_be_attached, :attached, 2},
+          {:to_be_hidden, :hidden, 2},
+          {:to_be_empty, :empty, 2},
+          {:to_be_in_viewport, :in_viewport, 2},
+          {:to_have_css, :css, 4},
+          {:to_have_js_property, :js_property, 4},
+          {:to_have_screenshot, :match_screenshot, 2},
+          {:to_have_role, :role, 3},
+          {:to_have_accessible_name, :accessible_name, 3},
+          {:to_have_accessible_description, :accessible_description, 3},
+          {:to_have_accessible_error_message, :accessible_error_message, 3},
+          {:to_match_aria_snapshot, :match_aria_snapshot, 3},
+          {:to_have_title, :page_title, 2},
+          {:to_have_url, :page_url, 2},
+          {:to_pass, :pass, 2}
+        ]) ++
+          [
+            {[:not_], {:renamed, {Fluffy.Assert, :refute, 2}}},
+            {[:poll], :wrapped},
+            {~w(to_be_ok not_to_be_ok)a, {:na, "APIResponse assertion"}},
+            {~w(to_match_snapshot not_to_match_snapshot)a, {:na, "value assertion: call it on the value"}},
+            {[:soft], {:unwrap, "gap: soft matchers on the native locator of Fluffy.Playwright.unwrap/3"}},
+            {[:message], {:unwrap, "gap: custom expect messages on the native locator of Fluffy.Playwright.unwrap/3"}}
+          ],
       Playwright.Page =>
         [
           {~w(reload go_back go_forward url opener evaluate screenshot on once off)a, :wrapped},
@@ -121,7 +146,7 @@ defmodule Fluffy.Support.PlaywrightMembers do
           {[:add_listener], {:renamed, {Fluffy, :on, 4}}},
           {[:remove_listener], {:renamed, {Fluffy, :off, 4}}},
           {[:wait_for_event], {:renamed, {Fluffy, :wait_for, 3}}},
-          {[:expect_event], {:renamed, {Fluffy.Expect, :expect_event, 3}}},
+          {[:expect_event], {:renamed, {Fluffy.Assert, :assert_event, 3}}},
           {[:expect_download], {:renamed, {Fluffy.Event, :download, 1}}},
           {[:expect_popup], {:renamed, {Fluffy.Event, :popup, 1}}},
           {[:expect_file_chooser], {:renamed, {Fluffy.Event, :file_chooser, 1}}},
@@ -174,7 +199,7 @@ defmodule Fluffy.Support.PlaywrightMembers do
         {[:add_listener], {:renamed, {Fluffy, :on, 4}}},
         {[:remove_listener], {:renamed, {Fluffy, :off, 4}}},
         {[:wait_for_event], {:renamed, {Fluffy, :wait_for, 3}}},
-        {[:expect_event], {:renamed, {Fluffy.Expect, :expect_event, 3}}},
+        {[:expect_event], {:renamed, {Fluffy.Assert, :assert_event, 3}}},
         {[:expect_page], {:renamed, {Fluffy.Event, :page, 1}}},
         {[:expect_console_message], @native_event},
         {~w(grant_permissions clear_permissions set_geolocation set_offline set_http_credentials)a, :wrapped},
@@ -313,16 +338,10 @@ defmodule Fluffy.Support.PlaywrightMembers do
     }
   end
 
-  # A negated matcher is covered by `Fluffy.Expect.not_/1` when its positive one is wrapped.
-  defp expect(groups) do
-    negated =
-      for {funs, classification} <- groups,
-          fun = Atom.to_string(hd(funs)),
-          String.starts_with?(fun, "to_") do
-        negated = classification in [:wrapped] or match?({:renamed, _}, classification)
-        {Enum.map(funs, &:"not_#{&1}"), if(negated, do: {:renamed, {Fluffy.Expect, :not_, 1}}, else: classification)}
-      end
-
-    [{[:not_], :wrapped} | groups] ++ negated
+  # Apply the same constructor with `Fluffy.Assert.refute/2` for a negated matcher.
+  defp expectations(matchers) do
+    for {upstream, fluffy, arity} <- matchers do
+      {[upstream, :"not_#{upstream}"], {:renamed, {Fluffy.Assert, fluffy, arity}}}
+    end
   end
 end

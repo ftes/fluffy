@@ -95,7 +95,7 @@ defmodule Fluffy.Support.Web.Router do
       live("/clock", ClockLive)
       live("/expectations", ExpectationsLive)
       live("/owlery", OwleryLive)
-      live("/facade-locators/:markup", FacadeLocatorsLive)
+      live("/locator-fixtures/:markup", LocatorFixturesLive)
       live("/lumos", LumosLive)
       live("/notice-board", NoticeBoardLive)
     end

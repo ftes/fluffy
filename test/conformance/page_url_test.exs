@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PageURLTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
 
   alias Fluffy.Support.Server
 
@@ -15,15 +15,15 @@ defmodule Fluffy.Conformance.PageURLTest do
         driver
         |> start_session()
         |> visit("/chamber")
-        |> expect(page_to_have_url("/chamber"), timeout: :once)
+        |> assert(page_url("/chamber"), timeout: :once)
 
       error =
         assert_raise ExUnit.AssertionError, fn ->
-          expect(session, page_to_have_url("/missing"), timeout: :once)
+          assert(session, page_url("/missing"), timeout: :once)
         end
 
       assert error.message =~ "/chamber"
-      expect(session, not_(page_to_have_url("/missing")), timeout: :once)
+      refute(session, page_url("/missing"), timeout: :once)
     end
 
     @tag driver: driver
@@ -33,11 +33,11 @@ defmodule Fluffy.Conformance.PageURLTest do
       driver
       |> start_session()
       |> visit("/chamber?#{@query}#summary")
-      |> expect(Fluffy.Expect.page_to_have_url(exact))
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber?#{@query}#summary"))
-      |> expect(Fluffy.Expect.page_to_have_url(~r{/chamber\?b=2&a=1&tag=a&tag=b&}))
-      |> expect(not_(Fluffy.Expect.page_to_have_url("/chamber")))
-      |> expect(not_(Fluffy.Expect.page_to_have_url("/chamber?a=1&b=2")))
+      |> assert(page_url(exact))
+      |> assert(page_url("/chamber?#{@query}#summary"))
+      |> assert(page_url(~r{/chamber\?b=2&a=1&tag=a&tag=b&}))
+      |> refute(page_url("/chamber"))
+      |> refute(page_url("/chamber?a=1&b=2"))
     end
 
     @tag driver: driver
@@ -46,12 +46,12 @@ defmodule Fluffy.Conformance.PageURLTest do
         driver
         |> start_session()
         |> visit("/chamber")
-        |> expect(page_to_have_url(Playwright.RegExp.new("/CHAMBER$", "i")))
-        |> expect(page_to_have_url(~r{/CHAMBER$}, ignore_case: true))
-        |> expect(not_(page_to_have_url(~r{/CHAMBER$}i, ignore_case: false)))
+        |> assert(page_url(Playwright.RegExp.new("/CHAMBER$", "i")))
+        |> assert(page_url(~r{/CHAMBER$}, ignore_case: true))
+        |> refute(page_url(~r{/CHAMBER$}i, ignore_case: false))
 
       assert_raise ArgumentError, "\\z is not JS RegExp syntax: ~r/\\/chamber\\z/", fn ->
-        expect(session, page_to_have_url(~r{/chamber\z}))
+        assert(session, page_url(~r{/chamber\z}))
       end
     end
 
@@ -60,7 +60,7 @@ defmodule Fluffy.Conformance.PageURLTest do
       driver
       |> start_session()
       |> visit("/live/chamber-map?b=2&a=1&tag=a&tag=b#summary")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map?b=2&a=1&tag=a&tag=b#summary"))
+      |> assert(page_url("/live/chamber-map?b=2&a=1&tag=a&tag=b#summary"))
     end
   end
 
@@ -73,17 +73,17 @@ defmodule Fluffy.Conformance.PageURLTest do
         driver
         |> start_session()
         |> visit(path <> "?answer=42#summary")
-        |> expect(
-          page_to_have_url(fn %URI{path: actual, query: query, fragment: fragment} ->
+        |> assert(
+          page_url(fn %URI{path: actual, query: query, fragment: fragment} ->
             actual == path and URI.decode_query(query)["answer"] == "42" and fragment == "summary"
           end),
           timeout: :once
         )
-        |> expect(not_(page_to_have_url(&(&1.path == "/missing"))), timeout: :once)
+        |> refute(page_url(&(&1.path == "/missing")), timeout: :once)
 
       error =
         assert_raise ExUnit.AssertionError, fn ->
-          expect(session, page_to_have_url(&(&1.path == "/missing")), timeout: :once)
+          assert(session, page_url(&(&1.path == "/missing")), timeout: :once)
         end
 
       assert error.message =~ path
@@ -102,10 +102,10 @@ defmodule Fluffy.Conformance.PageURLTest do
       url.path == "/chamber"
     end
 
-    expect(session, page_to_have_url(predicate), timeout: :once)
+    assert(session, page_url(predicate), timeout: :once)
 
     assert_raise ExUnit.AssertionError, fn ->
-      expect(session, not_(page_to_have_url(predicate)), timeout: :once)
+      refute(session, page_url(predicate), timeout: :once)
     end
   end
 
@@ -113,8 +113,8 @@ defmodule Fluffy.Conformance.PageURLTest do
   test "waits for a future same-document URL change with a URL predicate" do
     session = session_for_html(:playwright, "<h1>URL changes</h1>")
     Fluffy.Playwright.evaluate(session, "setTimeout(() => location.hash = 'ready', 100)")
-    expect(session, page_to_have_url(&(&1.fragment == "ready")), timeout: 1_000)
+    assert(session, page_url(&(&1.fragment == "ready")), timeout: 1_000)
     Fluffy.Playwright.evaluate(session, "setTimeout(() => location.hash = 'finished', 100)")
-    expect(session, not_(page_to_have_url(&(&1.fragment == "ready"))), timeout: 1_000)
+    refute(session, page_url(&(&1.fragment == "ready")), timeout: 1_000)
   end
 end

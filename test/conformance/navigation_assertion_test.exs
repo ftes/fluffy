@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.NavigationAssertionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -24,8 +24,8 @@ defmodule Fluffy.Conformance.NavigationAssertionTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/start"))
       |> click(by_role(:link, name: "Continue"))
-      |> expect(page_to_have_url(destination))
-      |> expect("Arrived" |> by_text() |> to_be_visible())
+      |> assert(page_url(destination))
+      |> assert("Arrived" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -56,8 +56,8 @@ defmodule Fluffy.Conformance.NavigationAssertionTest do
       |> visit(HTTPFixtures.path(fixture, "/start"))
       |> fill(by_label("Query"), "fluffy")
       |> click(by_role(:button, name: "Search"))
-      |> expect(page_to_have_url(destination))
-      |> expect("Submitted" |> by_text() |> to_be_visible())
+      |> assert(page_url(destination))
+      |> assert("Submitted" |> by_text() |> visible())
 
       [request] =
         fixture
@@ -85,8 +85,8 @@ defmodule Fluffy.Conformance.NavigationAssertionTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/start"))
       |> click(by_role(:link, name: "Continue"))
-      |> expect(page_to_have_url(destination))
-      |> expect("Final" |> by_text() |> to_be_visible())
+      |> assert(page_url(destination))
+      |> assert("Final" |> by_text() |> visible())
     end
   end
 
@@ -113,11 +113,11 @@ defmodule Fluffy.Conformance.NavigationAssertionTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/start"))
       |> click(by_role(:link, name: "First"))
-      |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/first")))
-      |> expect(:link |> by_role(name: "First") |> to_have_count(0))
+      |> assert(page_url(HTTPFixtures.url(fixture, "/first")))
+      |> assert(:link |> by_role(name: "First") |> count(0))
       |> click(by_role(:link, name: "Second"))
-      |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/second")))
-      |> expect(:heading |> by_role(name: "Second document") |> to_be_visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/second")))
+      |> assert(:heading |> by_role(name: "Second document") |> visible())
     end
   end
 
@@ -142,11 +142,11 @@ defmodule Fluffy.Conformance.NavigationAssertionTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/start"))
       |> click(by_role(:link, name: "Section", exact: true))
-      |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/start#section")))
-      |> expect("Section content" |> by_text() |> to_be_visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/start#section")))
+      |> assert("Section content" |> by_text() |> visible())
       |> click(by_role(:link, name: "Second"))
-      |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/second")))
-      |> expect(:heading |> by_role(name: "Second document") |> to_be_visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/second")))
+      |> assert(:heading |> by_role(name: "Second document") |> visible())
     end
   end
 
@@ -163,11 +163,11 @@ defmodule Fluffy.Conformance.NavigationAssertionTest do
       |> start_session()
       |> visit("/live/chamber-map")
       |> click(by_role(:link, name: link, exact: true))
-      |> expect(page_to_have_url(destination))
-      |> expect(content |> by_text(exact: true) |> to_be_visible())
+      |> assert(page_url(destination))
+      |> assert(content |> by_text(exact: true) |> visible())
       |> visit("/chamber")
-      |> expect(page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
   end
 
@@ -178,10 +178,10 @@ defmodule Fluffy.Conformance.NavigationAssertionTest do
       |> start_session()
       |> visit("/chamber")
       |> reload()
-      |> expect(page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
       |> visit("/live/chamber-map")
-      |> expect(page_to_have_url("/live/chamber-map"))
+      |> assert(page_url("/live/chamber-map"))
     end
 
     @tag driver: driver
@@ -190,7 +190,7 @@ defmodule Fluffy.Conformance.NavigationAssertionTest do
 
       session
       |> click(by_role(:link, name: "Reveal passage", exact: true))
-      |> expect(page_to_have_url("/live/chamber-map?step=patched"))
+      |> assert(page_url("/live/chamber-map?step=patched"))
     end
   end
 end

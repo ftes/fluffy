@@ -5,8 +5,8 @@ defmodule Fluffy.Driver.Static do
 
   import Fluffy.Driver.Phoenix.HTML.Semantics, only: [attribute: 2]
 
+  alias Fluffy.Assertion
   alias Fluffy.Driver.Phoenix.ClientDOM
-  alias Fluffy.Expect
   alias Fluffy.Expectation
   alias Fluffy.Internal.Navigation
   alias Fluffy.Locator
@@ -25,22 +25,22 @@ defmodule Fluffy.Driver.Static do
     do: Fluffy.Driver.Phoenix.Validation.validate_operation!(session, operation, arguments)
 
   @impl true
-  def expect(%Session{} = session, %Expect{} = expectation) do
+  def expect(%Session{} = session, %Assertion{} = expectation) do
     case expectation do
-      %Expect{target: {:locator, locator}, kind: :count, expected: expected} ->
+      %Assertion{target: {:locator, locator}, kind: :count, expected: expected} ->
         candidates =
           session |> client_dom() |> ClientDOM.resolve(locator)
 
         assert_count_expectation!(expectation, locator, expected, candidates)
 
-      %Expect{target: :page, kind: :url, expected: expected} ->
+      %Assertion{target: :page, kind: :url, expected: expected} ->
         actual = Session.current_page(session).url
         base_url = Session.context(session).base_url
-        Expect.Internal.assert!(expectation, Expect.Internal.url_matches?(expected, base_url, actual), actual)
+        Assertion.Internal.assert!(expectation, Assertion.Internal.url_matches?(expected, base_url, actual), actual)
 
-      %Expect{} ->
+      %Assertion{} ->
         {passed?, actual} = ClientDOM.Expectation.evaluate(client_dom(session), expectation)
-        Expect.Internal.assert!(expectation, passed?, actual)
+        Assertion.Internal.assert!(expectation, passed?, actual)
     end
 
     session
@@ -212,12 +212,12 @@ defmodule Fluffy.Driver.Static do
 
   defp client_dom(session), do: session |> Session.page_state() |> Map.fetch!(:client_dom)
 
-  defp assert_count_expectation!(%Expect{negated?: false}, locator, expected, candidates) do
+  defp assert_count_expectation!(%Assertion{negated?: false}, locator, expected, candidates) do
     Expectation.assert_count!(locator, expected, candidates)
   end
 
-  defp assert_count_expectation!(%Expect{} = expectation, _locator, expected, candidates) do
+  defp assert_count_expectation!(%Assertion{} = expectation, _locator, expected, candidates) do
     actual = length(candidates)
-    Expect.Internal.assert!(expectation, actual == expected, actual)
+    Assertion.Internal.assert!(expectation, actual == expected, actual)
   end
 end

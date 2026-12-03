@@ -3,11 +3,11 @@ defmodule Fluffy.Driver.Playwright do
 
   @behaviour Fluffy.Driver.Contract
 
+  alias Fluffy.Assertion
   alias Fluffy.Deadline
   alias Fluffy.Driver.Playwright.Document
   alias Fluffy.Driver.Playwright.Listeners
   alias Fluffy.Driver.Playwright.Locator, as: PlaywrightLocator
-  alias Fluffy.Expect
   alias Fluffy.FileChooser
   alias Fluffy.Internal.NavigationFailure
   alias Fluffy.Internal.OperationFailure
@@ -47,7 +47,7 @@ defmodule Fluffy.Driver.Playwright do
   def validate_operation!(_session, _operation, _arguments), do: :ok
 
   @impl true
-  def expect(%Session{} = session, %Expect{} = expectation) do
+  def expect(%Session{} = session, %Assertion{} = expectation) do
     action = fn ->
       execute_expectation(session, expectation)
       {:ok, :expectation}
@@ -59,7 +59,7 @@ defmodule Fluffy.Driver.Playwright do
     end
   end
 
-  defp execute_expectation(session, %Expect{} = expectation) do
+  defp execute_expectation(session, %Assertion{} = expectation) do
     {target, assertion, arguments, options} = native_expectation(session, expectation)
     target = if expectation.negated?, do: BrowserExpect.not_(target), else: target
 
@@ -76,7 +76,7 @@ defmodule Fluffy.Driver.Playwright do
 
   # Upstream's expectScreenshot takes each screenshot under the expect timeout, so a
   # screenshot assertion can't check once at 1ms, as an action can't.
-  defp expect_timeout(%Expect{kind: :screenshot, options: options}),
+  defp expect_timeout(%Assertion{kind: :screenshot, options: options}),
     do: Deadline.playwright_operation!(:to_have_screenshot, Timeouts.get(options, &Timeouts.expect/0))
 
   defp expect_timeout(expectation), do: Timeouts.playwright_expect(expectation.options)
@@ -85,28 +85,28 @@ defmodule Fluffy.Driver.Playwright do
   # (timeouts, closed targets and aborts included) into a failed matcher, any
   # Playwright error fails the expectation, a close while Fluffy adopts the page
   # too. Other errors, such as a bad argument, pass through.
-  @spec expectation_failed!(Expect.t(), Exception.t(), String.t()) :: no_return()
+  @spec expectation_failed!(Assertion.t(), Exception.t(), String.t()) :: no_return()
   defp expectation_failed!(expectation, error, received) do
     if is_struct(error, ExpectError) or Errors.is_playwright_error(error) do
       raise ExUnit.AssertionError,
-        message: "Expected #{Expect.Internal.describe(expectation)}#{received}\n" <> Exception.message(error)
+        message: "Expected #{Assertion.Internal.describe(expectation)}#{received}\n" <> Exception.message(error)
     else
       raise error
     end
   end
 
-  defp native_expectation(session, %Expect{target: :page, kind: :title, expected: expected}),
+  defp native_expectation(session, %Assertion{target: :page, kind: :title, expected: expected}),
     do: {Session.page_state(session).page, :to_have_title, [expected], []}
 
-  defp native_expectation(session, %Expect{target: :page, kind: :url, expected: {expected, options}}),
+  defp native_expectation(session, %Assertion{target: :page, kind: :url, expected: {expected, options}}),
     do: {Session.page_state(session).page, :to_have_url, [expected], options}
 
-  defp native_expectation(session, %Expect{target: :page, kind: :aria_snapshot, expected: expected}) do
+  defp native_expectation(session, %Assertion{target: :page, kind: :aria_snapshot, expected: expected}) do
     {assertion, arguments, options} = locator_assertion(:aria_snapshot, expected)
     {Session.page_state(session).page, assertion, arguments, options}
   end
 
-  defp native_expectation(session, %Expect{target: target, kind: :screenshot, expected: options}) do
+  defp native_expectation(session, %Assertion{target: target, kind: :screenshot, expected: options}) do
     native =
       case target do
         :page -> Session.page_state(session).page
@@ -138,7 +138,7 @@ defmodule Fluffy.Driver.Playwright do
     values: :to_have_values
   }
 
-  defp native_expectation(session, %Expect{target: {:locator, locator}, kind: kind, expected: expected}) do
+  defp native_expectation(session, %Assertion{target: {:locator, locator}, kind: kind, expected: expected}) do
     {assertion, arguments, options} = locator_assertion(kind, expected)
     {locator(session, locator), assertion, arguments, options}
   end
@@ -533,7 +533,7 @@ defmodule Fluffy.Driver.Playwright do
 
   # The runtime may not have processed a close yet; report it as it would.
   defp open_page_probe!(session, state, timeout) do
-    Document.adopted_probe!(state, nil, timeout)
+    Document.probe!(state.frame, nil, timeout)
   rescue
     TargetClosedError -> raise ArgumentError, "page #{inspect(session.active_page)} is closed"
   end
@@ -549,7 +549,7 @@ defmodule Fluffy.Driver.Playwright do
   end
 
   defp reconcile_open_page_navigation(session, state, before, deadline) do
-    probe = Document.adopted_probe!(state, before.cursor, Deadline.remaining(deadline, 1))
+    probe = Document.probe!(state.frame, before.cursor, Deadline.remaining(deadline, 1))
 
     probe =
       if probe.document == state.document_identity and probe.kind in [:redirect, :patch] do
@@ -562,7 +562,6 @@ defmodule Fluffy.Driver.Playwright do
     cond do
       probe.document != state.document_identity -> adopt_probed_document(session, state, probe)
       probe.kind == :redirect -> adopt_document(session, state, probe.url, before.cursor)
-      probe.url != before.url -> Session.commit_page(session, :playwright, state, probe.url, same_document: true)
       true -> session
     end
   end
@@ -574,7 +573,7 @@ defmodule Fluffy.Driver.Playwright do
   """
   def adopt_navigated_document(session, state) do
     timeout = Document.bookkeeping_timeout(Timeouts.navigation(session))
-    adopt_probed_document(session, state, Document.adopted_probe!(state, nil, timeout))
+    adopt_probed_document(session, state, Document.probe!(state.frame, nil, timeout))
   end
 
   @doc "Adopts the document a probe of the main frame found."
@@ -589,7 +588,7 @@ defmodule Fluffy.Driver.Playwright do
     deadline = Deadline.new(Document.bookkeeping_timeout(Timeouts.navigation(session)))
     if cursor, do: Document.wait_for_redirect!(state.frame, url, cursor, Deadline.remaining(deadline, 1))
     :ok = Document.wait_for_live_view!(state.frame, url, Deadline.remaining(deadline, 1))
-    Session.commit_page(session, :playwright, state, url, live_redirect: cursor != nil)
+    Session.commit_page(session, :playwright, state, url)
   end
 
   defp files({:local_paths, paths}), do: paths

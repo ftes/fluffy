@@ -2,9 +2,9 @@ defmodule Fluffy.PlaywrightDriverLossTest do
   # Kills the test's own driver, which Playwright.Test's pool replaces.
   use ExUnit.Case, async: true
   use Playwright.Test
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Support.Case, only: [monitor_running: 1, session_for_html: 2]
 
@@ -29,7 +29,7 @@ defmodule Fluffy.PlaywrightDriverLossTest do
     :playwright
     |> session_for_html("<button>Save</button>")
     |> click(by_role(:button, name: "Save"))
-    |> expect(:button |> by_role(name: "Save") |> to_be_visible())
+    |> assert(:button |> by_role(name: "Save") |> visible())
   end
 
   # The lost driver closes the action's page too; that is no page closing itself.

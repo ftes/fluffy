@@ -47,9 +47,9 @@ defmodule Fluffy.PlaywrightArtifactsTest do
   # the test's, and steps are its test steps.
   use ExUnit.Case, async: true
   use Fluffy.PlaywrightArtifactsTest.TraceCase
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -93,7 +93,7 @@ defmodule Fluffy.PlaywrightArtifactsTest do
       click(session, by_role(:button, name: "Open popup"))
       switch_page(session, await(pending))
     end)
-    |> expect("Traced popup" |> by_text() |> to_be_visible())
+    |> assert("Traced popup" |> by_text() |> visible())
 
     :playwright |> start_session(base_url: Server.base_url()) |> visit("/stage")
   end
@@ -106,7 +106,7 @@ defmodule Fluffy.PlaywrightArtifactsTest do
     |> start_session(base_url: Server.base_url())
     |> visit("/live/three-heads")
     |> click(by_role(:button, name: "Play the flute"))
-    |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+    |> assert("Sleeping heads: 1" |> by_text() |> visible())
   end
 
   @tag trace_has: ["Outer workflow", "Inner operation", Path.absname(__ENV__.file)]
@@ -125,6 +125,7 @@ defmodule Fluffy.PlaywrightArtifactsTest do
   @tag trace_has: ["Approach Fluffy", "Tiptoe in", ~s("subtitle":"#{@subtitle}"), Path.absname(__ENV__.file)]
   test "records a Phoenix session's steps with Playwright.Test.step's options" do
     :phoenix
+    # `use Playwright.Test, trace: :on`, forwarded from a template's `using`, records with no tag.
     |> start_session(endpoint: Fluffy.Support.Web.Endpoint)
     |> step("Approach Fluffy", fn session ->
       step(session, "Tiptoe in", &visit(&1, "/chamber"), subtitle: @subtitle)
@@ -140,6 +141,8 @@ defmodule Fluffy.PlaywrightArtifactsTest do
     |> set_input_files(by_label("Attachment"), %FilePayload{
       name: "private.txt",
       bytes: @secret,
+      # `use Fluffy.Assert` after a template's `use Playwright.Test`: its assertions record steps,
+      # ExUnit's and Fluffy's own with a message, and typed expectations still run.
       content_type: "text/plain"
     })
   end
@@ -148,7 +151,6 @@ defmodule Fluffy.PlaywrightArtifactsTest do
 end
 
 defmodule Fluffy.PlaywrightArtifactsTest.UseOptionsTest do
-  # `use Playwright.Test, trace: :on`, forwarded from a template's `using`, records with no tag.
   use Fluffy.PlaywrightArtifactsTest.TraceCase, async: true, trace: :on
 
   import Fluffy
@@ -165,8 +167,6 @@ defmodule Fluffy.PlaywrightArtifactsTest.UseOptionsTest do
 end
 
 defmodule Fluffy.PlaywrightArtifactsTest.AssertStepsTest do
-  # `use Fluffy.Assert` after a template's `use Playwright.Test`: its assertions record steps,
-  # ExUnit's and Fluffy's own with a message, and typed expectations still run.
   use Fluffy.PlaywrightArtifactsTest.TraceCase, async: true, trace: :on
   use Fluffy.Assert
 

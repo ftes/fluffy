@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ImplicitSubmissionTest do
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -33,7 +33,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       |> visit(HTTPFixtures.path(fixture, "/start"))
       |> fill(by_label("Name"), "Hermione")
       |> press(by_label("Name"), "Enter")
-      |> expect("Submitted" |> by_text() |> to_be_visible())
+      |> assert("Submitted" |> by_text() |> visible())
 
     assert Fluffy.Session.current_page(session).url == destination
 
@@ -62,7 +62,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
     |> start_session()
     |> visit(HTTPFixtures.path(fixture, "/start"))
     |> press(by_label("Name"), "Enter")
-    |> expect("Submitted invalid type" |> by_text() |> to_be_visible())
+    |> assert("Submitted invalid type" |> by_text() |> visible())
 
     [_source, submission] = HTTPFixtures.requests(fixture)
     assert submission.body == "name=Hermione"
@@ -76,8 +76,8 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
     |> visit("/live/potions")
     |> fill(by_label("First"), "Hermione")
     |> press(by_label("First"), "Enter")
-    |> expect("Saved commit: save" |> by_text() |> to_be_visible())
-    |> expect("Last first: Hermione" |> by_text() |> to_be_visible())
+    |> assert("Saved commit: save" |> by_text() |> visible())
+    |> assert("Last first: Hermione" |> by_text() |> visible())
   end
 
   @tag driver: :playwright
@@ -88,9 +88,9 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
     |> visit("/live/potions")
     |> fill(by_label("Debounced", exact: true), "before Enter")
     |> press(by_label("First"), "Enter")
-    |> expect("Last debounced: before Enter" |> by_text() |> to_be_visible())
-    |> expect("Event targets: wizard/debounced" |> by_text() |> to_be_visible())
-    |> expect("Saved commit: save" |> by_text() |> to_be_visible())
+    |> assert("Last debounced: before Enter" |> by_text() |> visible())
+    |> assert("Event targets: wizard/debounced" |> by_text() |> visible())
+    |> assert("Saved commit: save" |> by_text() |> visible())
   end
 
   @tag driver: :playwright
@@ -116,7 +116,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
     |> visit(HTTPFixtures.path(fixture, "/start"))
     |> fill(by_label("Name"), "Hermione")
     |> press(by_label("Name"), "Enter")
-    |> expect("Submitted" |> by_text() |> to_be_visible())
+    |> assert("Submitted" |> by_text() |> visible())
 
     [_source, submission] = HTTPFixtures.requests(fixture)
     assert submission.body == "name=Hermione"
@@ -144,7 +144,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
     session
     |> visit(HTTPFixtures.path(fixture, "/start"))
     |> press(by_label("Name"), "Enter")
-    |> expect("Still here" |> by_text() |> to_be_visible())
+    |> assert("Still here" |> by_text() |> visible())
 
     assert [_source] = HTTPFixtures.requests(fixture)
   end
@@ -174,7 +174,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
     |> visit(HTTPFixtures.path(fixture, "/start"))
     |> fill(by_label("Name"), "Hermione")
     |> press(by_label("Name"), "Enter")
-    |> expect("Submitted" |> by_text() |> to_be_visible())
+    |> assert("Submitted" |> by_text() |> visible())
 
     [_source, submission] = HTTPFixtures.requests(fixture)
     assert submission.body == "commit=external&name=Hermione"
@@ -201,7 +201,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
     session
     |> visit(HTTPFixtures.path(fixture, "/start"))
     |> press(by_label("First"), "Enter")
-    |> expect("Still here" |> by_text() |> to_be_visible())
+    |> assert("Still here" |> by_text() |> visible())
 
     assert [_source] = HTTPFixtures.requests(fixture)
   end
@@ -225,7 +225,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
     session
     |> visit(HTTPFixtures.path(fixture, "/start"))
     |> press(by_label("Notes"), "Enter")
-    |> expect("Still here" |> by_text() |> to_be_visible())
+    |> assert("Still here" |> by_text() |> visible())
 
     assert [_source] = HTTPFixtures.requests(fixture)
   end
@@ -243,7 +243,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       fn session ->
         session
         |> press(by_label("Name"), "Enter")
-        |> expect("Result" |> by_label() |> to_have_value("none"))
+        |> assert("Result" |> by_label() |> value("none"))
       end
     )
   end
@@ -263,7 +263,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       fn session ->
         session
         |> press(by_label("Name"), "Enter")
-        |> expect("Result" |> by_label() |> to_have_value("first"))
+        |> assert("Result" |> by_label() |> value("first"))
       end
     )
   end
@@ -283,7 +283,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       fn session ->
         session
         |> press(by_label("Name"), "Enter")
-        |> expect("Result" |> by_label() |> to_have_value("waiting"))
+        |> assert("Result" |> by_label() |> value("waiting"))
       end
     )
   end
@@ -303,7 +303,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       fn session ->
         session
         |> press(by_label("Name"), "Enter")
-        |> expect("Result" |> by_label() |> to_have_value("external"))
+        |> assert("Result" |> by_label() |> value("external"))
       end
     )
   end
@@ -322,7 +322,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       fn session ->
         session
         |> press(by_label("First"), "Enter")
-        |> expect("Result" |> by_label() |> to_have_value("waiting"))
+        |> assert("Result" |> by_label() |> value("waiting"))
       end
     )
   end
@@ -341,7 +341,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       fn session ->
         session
         |> press(by_label("Notes"), "Enter")
-        |> expect("Result" |> by_label() |> to_have_value("waiting"))
+        |> assert("Result" |> by_label() |> value("waiting"))
       end
     )
   end
@@ -360,7 +360,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       fn session ->
         session
         |> press(by_label("Name"), "Enter")
-        |> expect("Result" |> by_label() |> to_have_value("waiting"))
+        |> assert("Result" |> by_label() |> value("waiting"))
       end
     )
   end
@@ -379,7 +379,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       fn session ->
         session
         |> press(by_label("Name"), "Enter")
-        |> expect("Result" |> by_label() |> to_have_value("waiting"))
+        |> assert("Result" |> by_label() |> value("waiting"))
       end
     )
   end

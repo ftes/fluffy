@@ -7,9 +7,9 @@ defmodule Fluffy.EctoSandboxStressCase do
   using do
     quote do
       use Playwright.Test
+      use Fluffy.Assert
 
       import Fluffy
-      import Fluffy.Expect
       import Fluffy.Locator
     end
   end
@@ -38,7 +38,7 @@ defmodule Fluffy.EctoSandboxStressOneTest do
       endpoint: Fluffy.Support.Web.Endpoint
     )
     |> visit("/database")
-    |> expect("Static values: #{value}" |> by_text(exact: true) |> to_have_count(1))
+    |> assert("Static values: #{value}" |> by_text(exact: true) |> count(1))
   end
 end
 
@@ -54,7 +54,7 @@ defmodule Fluffy.EctoSandboxStressTwoTest do
       endpoint: Fluffy.Support.Web.Endpoint
     )
     |> visit("/database")
-    |> expect("Static values: #{value}" |> by_text(exact: true) |> to_have_count(1))
+    |> assert("Static values: #{value}" |> by_text(exact: true) |> count(1))
   end
 end
 
@@ -70,7 +70,7 @@ defmodule Fluffy.EctoSandboxStressThreeTest do
       endpoint: Fluffy.Support.Web.Endpoint
     )
     |> visit("/database")
-    |> expect("Static values: #{value}" |> by_text(exact: true) |> to_have_count(1))
+    |> assert("Static values: #{value}" |> by_text(exact: true) |> count(1))
   end
 end
 
@@ -86,6 +86,6 @@ defmodule Fluffy.EctoSandboxStressFourTest do
       endpoint: Fluffy.Support.Web.Endpoint
     )
     |> visit("/database")
-    |> expect("Static values: #{value}" |> by_text(exact: true) |> to_have_count(1))
+    |> assert("Static values: #{value}" |> by_text(exact: true) |> count(1))
   end
 end

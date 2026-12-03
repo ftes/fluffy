@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.OpenBrowserTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -14,7 +14,7 @@ defmodule Fluffy.Conformance.OpenBrowserTest do
       html = snapshot(session)
       assert html =~ "The guardian sleeps"
       refute html =~ "<script"
-      expect(session, "The guardian sleeps" |> by_text() |> to_be_visible())
+      assert(session, "The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag backend: backend
@@ -24,7 +24,7 @@ defmodule Fluffy.Conformance.OpenBrowserTest do
         |> start_session()
         |> visit("/live/three-heads")
         |> click(by_role(:button, name: "Play the flute"))
-        |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+        |> assert("Sleeping heads: 1" |> by_text() |> visible())
 
       assert snapshot(session) =~ "Sleeping heads: 1"
       refute snapshot(session) =~ "<script"

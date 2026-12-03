@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PhoenixSessionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Session
@@ -14,15 +14,15 @@ defmodule Fluffy.Conformance.PhoenixSessionTest do
 
     session = visit(session, "/chamber")
     assert Session.current_driver(session) == :static
-    expect(session, "The guardian sleeps" |> by_text() |> to_be_visible())
+    assert(session, "The guardian sleeps" |> by_text() |> visible())
 
     session = visit(session, "/live/three-heads")
     assert Session.current_driver(session) == :live
-    expect(session, "Sleeping heads: 0" |> by_text() |> to_be_visible())
+    assert(session, "Sleeping heads: 0" |> by_text() |> visible())
 
     session = click(session, by_role(:button, name: "Play the flute"))
     assert Session.current_driver(session) == :live
-    expect(session, "Sleeping heads: 1" |> by_text() |> to_be_visible())
+    assert(session, "Sleeping heads: 1" |> by_text() |> visible())
 
     session = visit(session, "/chamber")
     assert Session.current_driver(session) == :static

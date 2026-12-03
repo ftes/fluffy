@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.FileInputActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.FilePayload
@@ -37,7 +37,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> fill(by_label("Title"), "Release notes")
       |> set_input_files(by_label("Attachment"), file)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -75,7 +75,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_label("Attachment"), payload)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -94,7 +94,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_text("Attachment"), fixture_path())
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body =~ ~s(name="attachment"; filename="fluffy-upload.txt")
@@ -109,7 +109,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_label("Attachment"), payload)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body =~ "Content-Type: text/csv\r\n"
@@ -129,7 +129,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_label("Attachment"), payload)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body =~ "Content-Type: text/plain\r\n"
@@ -150,7 +150,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_label("Attachment"), payload)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body =~ "Content-Type: application/octet-stream\r\n"
@@ -171,7 +171,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_label("Attachment"), payload)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert submission.body =~ ~s(filename="homework%22%0D%0Anext.txt")
@@ -187,7 +187,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_label("Attachments"), files)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -207,7 +207,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_label("Attachments"), payloads)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       first = :binary.match(submission.body, ~s(filename="first.txt"))
@@ -227,7 +227,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> set_input_files(by_label("Attachments"), files)
       |> set_input_files(by_label("Attachments"), [])
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -261,7 +261,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> set_input_files(by_label("Attachment"), file)
       |> click(by_role(:button, name: "Reset"))
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -297,7 +297,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
 
       session
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
       assert_file_parts_in_order(submission.body, [file])
@@ -315,7 +315,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> set_input_files(by_label("Attachment"), file)
       |> mutate_file_control(unquote(driver), :disable)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       assert_file_omitted(HTTPFixtures.requests(fixture), file)
     end
@@ -343,7 +343,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> visit(HTTPFixtures.path(fixture, "/upload/start"))
       |> set_input_files(by_label("Attachment"), file)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       assert_file_omitted(HTTPFixtures.requests(fixture), file)
     end
@@ -360,7 +360,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> set_input_files(by_label("Attachment"), file)
       |> mutate_file_control(unquote(driver), :remove)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       assert_file_omitted(HTTPFixtures.requests(fixture), file)
     end
@@ -377,7 +377,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
       |> set_input_files(by_label("Attachment"), file)
       |> mutate_file_control(unquote(driver), :replace)
       |> click(by_role(:button, name: "Save"))
-      |> expect("Uploaded" |> by_text() |> to_be_visible())
+      |> assert("Uploaded" |> by_text() |> visible())
 
       [_source, submission] = HTTPFixtures.requests(fixture)
 
@@ -407,7 +407,7 @@ defmodule Fluffy.Conformance.FileInputActionTest do
         |> visit(HTTPFixtures.path(fixture, "/upload/start"))
         |> set_input_files(by_label("Attachment"), file)
         |> click(by_role(:button, name: "Save"))
-        |> expect("Redirected upload" |> by_text() |> to_be_visible())
+        |> assert("Redirected upload" |> by_text() |> visible())
 
         [_source, submission, redirected] = HTTPFixtures.requests(fixture)
         assert submission.method == "POST"

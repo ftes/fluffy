@@ -1,7 +1,7 @@
 defmodule Fluffy.Driver.Contract do
   @moduledoc false
 
-  alias Fluffy.Expect
+  alias Fluffy.Assertion
   alias Fluffy.Internal.Navigation
   alias Fluffy.Locator
   alias Fluffy.Session
@@ -20,7 +20,7 @@ defmodule Fluffy.Driver.Contract do
 
   @callback validate_operation!(Session.t(), atom(), list()) :: :ok
 
-  @callback expect(Session.t(), Expect.t()) :: result()
+  @callback expect(Session.t(), Assertion.t()) :: result()
   @callback click(Session.t(), Locator.t(), keyword()) :: result()
   @callback submit(Session.t(), Locator.t(), keyword()) :: result()
   @callback fill(Session.t(), Locator.t(), String.t(), keyword()) :: result()

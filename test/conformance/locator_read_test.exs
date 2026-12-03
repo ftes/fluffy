@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LocatorReadTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   # Playwright's locator reads (textContent, getAttribute, inputValue and allTextContents in
@@ -95,7 +95,7 @@ defmodule Fluffy.Conformance.LocatorReadTest do
       with_html(unquote(driver), html, fn session ->
         for name <- ["Owl post", "Floo powder", "Gryffindor", "Hufflepuff"] do
           assert input_value(session, by_label(name)) == "on"
-          expect(session, to_have_value(by_label(name), "on"))
+          assert(session, value(by_label(name), "on"))
         end
 
         assert input_value(session, by_label("Portkey")) == ""
@@ -167,11 +167,11 @@ defmodule Fluffy.Conformance.LocatorReadTest do
         driver
         |> start_session()
         |> visit("/live/action-retries")
-        |> expect(to_have_value(tonic, "on"))
+        |> assert(value(tonic, "on"))
 
       assert input_value(session, tonic) == "on"
 
-      session = session |> check(tonic) |> expect(to_have_value(tonic, "on"))
+      session = session |> check(tonic) |> assert(value(tonic, "on"))
       assert input_value(session, tonic) == "on"
     end
 
@@ -182,7 +182,7 @@ defmodule Fluffy.Conformance.LocatorReadTest do
         |> start_session()
         |> visit("/live/potions")
         |> fill(by_label("First ingredient"), "ash")
-        |> expect(to_be_visible(by_text("Last first: ash")))
+        |> assert(visible(by_text("Last first: ash")))
 
       assert input_value(session, by_label("First ingredient")) == "ash"
     end

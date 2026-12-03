@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveCounterTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.backends() do
@@ -14,7 +14,7 @@ defmodule Fluffy.Conformance.LiveCounterTest do
       session
       |> visit("/live/three-heads")
       |> click(by_role(:button, name: "Play the flute"))
-      |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+      |> assert("Sleeping heads: 1" |> by_text() |> visible())
     end
   end
 end

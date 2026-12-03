@@ -2,8 +2,8 @@ defmodule Fluffy.Conformance.TestIdAttributeTest do
   # Playwright Test's `testIdAttribute` is global config, on every driver: the Phoenix drivers
   # read it, and each pooled Playwright driver gets it as it starts.
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright, only: [unwrap_and_return: 3]
 
@@ -19,9 +19,9 @@ defmodule Fluffy.Conformance.TestIdAttributeTest do
 
       driver
       |> session_for_html(@owlery)
-      |> expect("hedwig" |> by_test_id() |> to_have_text("Hedwig"))
-      |> expect("errol" |> by_test_id() |> to_have_count(0))
-      |> expect("#owlery" |> by_css() |> by_test_id("hedwig") |> to_have_count(1))
+      |> assert("hedwig" |> by_test_id() |> text("Hedwig"))
+      |> assert("errol" |> by_test_id() |> count(0))
+      |> assert("#owlery" |> by_css() |> by_test_id("hedwig") |> count(1))
     end
 
     # As upstream's test id engine, a comma-separated list matches any of its attributes.
@@ -31,9 +31,9 @@ defmodule Fluffy.Conformance.TestIdAttributeTest do
 
       driver
       |> session_for_html(@owlery)
-      |> expect("hedwig" |> by_test_id() |> to_have_text("Hedwig"))
-      |> expect("errol" |> by_test_id() |> to_have_text("Errol"))
-      |> expect(~r/^(hedwig|errol)?$/ |> by_test_id() |> to_have_count(2))
+      |> assert("hedwig" |> by_test_id() |> text("Hedwig"))
+      |> assert("errol" |> by_test_id() |> text("Errol"))
+      |> assert(~r/^(hedwig|errol)?$/ |> by_test_id() |> count(2))
     end
 
     # A name is any CSS identifier, non-ASCII characters included.
@@ -43,7 +43,7 @@ defmodule Fluffy.Conformance.TestIdAttributeTest do
 
       driver
       |> session_for_html(~s(<p data-élève="hermione">Hermione</p>))
-      |> expect("hermione" |> by_test_id() |> to_have_text("Hermione"))
+      |> assert("hermione" |> by_test_id() |> text("Hermione"))
     end
 
     # As upstream's `if (testIdAttribute)`, an empty one sets none: the default stays.
@@ -53,8 +53,8 @@ defmodule Fluffy.Conformance.TestIdAttributeTest do
 
       driver
       |> session_for_html(@owlery)
-      |> expect("errol" |> by_test_id() |> to_have_text("Errol"))
-      |> expect("hedwig" |> by_test_id() |> to_have_count(0))
+      |> assert("errol" |> by_test_id() |> text("Errol"))
+      |> assert("hedwig" |> by_test_id() |> count(0))
     end
   end
 

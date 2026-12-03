@@ -1,8 +1,8 @@
 defmodule Fluffy.EventTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
 
   alias Fluffy.Event
   alias Fluffy.SessionRuntime
@@ -56,18 +56,15 @@ defmodule Fluffy.EventTest do
     assert_raise ExUnit.AssertionError, ~r/session is closed/, fn -> await(pending) end
   end
 
-  for helper <- [&Fluffy.Expect.expect_event/3, &Fluffy.Assert.assert_event/3] do
-    test "#{inspect(helper)} registers before the action and ignores its return", %{session: session} do
-      helper = unquote(helper)
-      owner = self()
+  test "assert_event registers before the action and ignores its return", %{session: session} do
+    owner = self()
 
-      assert helper.(session, Event.download(), fn input ->
-               assert self() == owner
-               assert input == session
-               emit(input, :value)
-               :ignored
-             end) == session
-    end
+    assert assert_event(session, Event.download(), fn input ->
+             assert self() == owner
+             assert input == session
+             emit(input, :value)
+             :ignored
+           end) == session
   end
 
   test "all assertion/options forms run callbacks once in the caller", %{session: session} do
@@ -87,23 +84,21 @@ defmodule Fluffy.EventTest do
       :ignored
     end
 
-    for {module, function} <- [{Fluffy.Expect, :expect_event}, {Fluffy.Assert, :assert_event}] do
-      assert apply(module, function, [session, Event.download(), action, [timeout: 100]]) == session
-      assert_receive :action
-      assert apply(module, function, [session, Event.download(), action, assertion]) == session
-      assert_receive :action
-      assert_receive :assertion
-      assert apply(module, function, [session, Event.download(), action, assertion, [timeout: 100]]) == session
-      assert_receive :action
-      assert_receive :assertion
-    end
+    assert assert_event(session, Event.download(), action, timeout: 100) == session
+    assert_receive :action
+    assert assert_event(session, Event.download(), action, assertion) == session
+    assert_receive :action
+    assert_receive :assertion
+    assert assert_event(session, Event.download(), action, assertion, timeout: 100) == session
+    assert_receive :action
+    assert_receive :assertion
 
     refute_receive :action
     refute_receive :assertion
   end
 
   test "events may arrive after the action returns", %{session: session} do
-    expect_event(
+    assert_event(
       session,
       Event.download(),
       fn input ->
@@ -115,19 +110,19 @@ defmodule Fluffy.EventTest do
 
   test "callback failures preserve their exception and release registrations", %{session: session} do
     assert_raise RuntimeError, "action failed", fn ->
-      expect_event(session, Event.download(), fn _ -> raise "action failed" end)
+      assert_event(session, Event.download(), fn _ -> raise "action failed" end)
     end
 
     assert :sys.get_state(session.runtime).subscriptions == []
 
     assert_raise RuntimeError, "assertion failed", fn ->
-      expect_event(session, Event.download(), &emit(&1, :value), fn _ -> raise "assertion failed" end)
+      assert_event(session, Event.download(), &emit(&1, :value), fn _ -> raise "assertion failed" end)
     end
 
     assert :sys.get_state(session.runtime).subscriptions == []
 
     assert_raise RuntimeError, "closed", fn ->
-      expect_event(session, Event.download(), fn input ->
+      assert_event(session, Event.download(), fn input ->
         close_session(input)
         raise "closed"
       end)
@@ -265,13 +260,13 @@ defmodule Fluffy.EventTest do
   test "scoped events preserve in-process changes despite ignored action returns" do
     session = session_for_html(:static, "<input aria-label='Name'>")
 
-    expect_event(session, Event.download(), fn input ->
+    assert_event(session, Event.download(), fn input ->
       Fluffy.fill(input, Fluffy.Locator.by_label("Name"), "Hermione")
       emit(input, :value)
       :ignored
     end)
 
-    expect(session, "Name" |> Fluffy.Locator.by_label() |> to_have_value("Hermione"))
+    assert(session, "Name" |> Fluffy.Locator.by_label() |> value("Hermione"))
   end
 
   defp emit(session, value), do: SessionRuntime.emit_event(session.runtime, session.active_page, :download, value)

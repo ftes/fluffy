@@ -60,6 +60,9 @@ In docs, a *backend* is what `start_session` picks, Phoenix or Playwright; a *dr
 page: Static and LiveView (the Phoenix drivers) or Playwright. What only a browser can do is
 *Playwright only*, as ex_doc's annotation says.
 
+Use Fluffy's `assert` and `refute` terminology for assertions. Use Playwright's matcher
+names when referring to the upstream API.
+
 ## Reviewing
 
 Besides correctness, review a change for simplicity, consistency and scope. This applies to

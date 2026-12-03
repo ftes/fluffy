@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PageCloseTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -22,7 +22,7 @@ defmodule Fluffy.Conformance.PageCloseTest do
 
     session
     |> switch_page(main)
-    |> expect("done" |> by_text(exact: true) |> to_be_visible())
+    |> assert("done" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :playwright
@@ -42,7 +42,7 @@ defmodule Fluffy.Conformance.PageCloseTest do
     {session, popup} = popup_session(:after_click)
     closed = current_page(popup)
 
-    expect_event(popup, Event.close(), &click(&1, by_role(:button, name: "Sign permission slip")), fn page ->
+    assert_event(popup, Event.close(), &click(&1, by_role(:button, name: "Sign permission slip")), fn page ->
       assert page == closed
     end)
 
@@ -67,7 +67,7 @@ defmodule Fluffy.Conformance.PageCloseTest do
 
     error =
       assert_raise Fluffy.CapabilityError, fn ->
-        expect_event(session, Event.close(), fn _ -> flunk("unsupported action ran") end)
+        assert_event(session, Event.close(), fn _ -> flunk("unsupported action ran") end)
       end
 
     assert error.capability == :pages

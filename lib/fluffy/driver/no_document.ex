@@ -8,8 +8,8 @@ defmodule Fluffy.Driver.NoDocument do
   # passing or failing vacuously. Playwright starts at `about:blank`, where an action
   # waits for an element that never comes; Phoenix has no page to wait on.
 
+  alias Fluffy.Assertion
   alias Fluffy.Driver.Static
-  alias Fluffy.Expect
   alias Fluffy.Internal.OperationFailure
   alias Fluffy.Session
 
@@ -19,7 +19,7 @@ defmodule Fluffy.Driver.NoDocument do
       else: unsupported!(session, OperationFailure.public_operation(operation, arguments))
   end
 
-  defp url_expectation?(:expect, [%Expect{target: :page, kind: :url}]), do: true
+  defp url_expectation?(:expect, [%Assertion{target: :page, kind: :url}]), do: true
   defp url_expectation?(_operation, _arguments), do: false
 
   # `operation` is the public call's name.
@@ -39,5 +39,5 @@ defmodule Fluffy.Driver.NoDocument do
     end
   end
 
-  def expect(session, %Expect{} = expectation), do: Static.expect(session, expectation)
+  def expect(session, %Assertion{} = expectation), do: Static.expect(session, expectation)
 end

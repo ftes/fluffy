@@ -4,7 +4,7 @@ defmodule Fluffy.Conformance.FilterDiagnosticsTest do
   import Fluffy
   import Fluffy.Locator
 
-  alias Fluffy.Support.Web.FacadeLocatorsLive
+  alias Fluffy.Support.Web.LocatorFixturesLive
 
   for driver <- Drivers.phoenix() do
     @tag driver: driver
@@ -45,6 +45,6 @@ defmodule Fluffy.Conformance.FilterDiagnosticsTest do
     refute error.message =~ "Spell 6"
   end
 
-  defp scopes_session(:static), do: session_for_html(:static, FacadeLocatorsLive.markup("scopes"))
-  defp scopes_session(:live), do: :phoenix |> start_session() |> visit("/live/facade-locators/scopes")
+  defp scopes_session(:static), do: session_for_html(:static, LocatorFixturesLive.markup("scopes"))
+  defp scopes_session(:live), do: :phoenix |> start_session() |> visit("/live/locator-fixtures/scopes")
 end

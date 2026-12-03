@@ -1,8 +1,8 @@
 defmodule Fluffy.BackendDriverArchitectureTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Backend
@@ -33,7 +33,7 @@ defmodule Fluffy.BackendDriverArchitectureTest do
 
     assert Session.current_driver(navigated_session) == :static
     refute Session.current_page(navigated_session).document_id == document
-    expect(navigated_session, "The guardian sleeps" |> by_text() |> to_be_visible())
+    assert(navigated_session, "The guardian sleeps" |> by_text() |> visible())
   end
 
   test "a Live driver commits a patch on the document it acted on" do
@@ -44,8 +44,8 @@ defmodule Fluffy.BackendDriverArchitectureTest do
 
     assert Session.current_driver(patched_session) == :live
     assert Session.current_page(patched_session).document_id == document
-    expect(patched_session, Fluffy.Expect.page_to_have_url("/live/chamber-map?step=patched"))
-    expect(patched_session, "Map position: patched" |> by_text() |> to_be_visible())
+    assert(patched_session, page_url("/live/chamber-map?step=patched"))
+    assert(patched_session, "Map position: patched" |> by_text() |> visible())
   end
 
   test "a Static driver reports a returned native conn for backend reconciliation" do
@@ -57,7 +57,7 @@ defmodule Fluffy.BackendDriverArchitectureTest do
     session = Backend.navigate(session, intent)
 
     assert Session.current_driver(session) == :static
-    expect(session, "Native body" |> by_text() |> to_be_visible())
+    assert(session, "Native body" |> by_text() |> visible())
   end
 
   defp phoenix_session do

@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.FormCapabilityTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -20,7 +20,7 @@ defmodule Fluffy.Conformance.FormCapabilityTest do
     |> start_session()
     |> visit(HTTPFixtures.path(fixture, "/start"))
     |> click(by_role(:button, name: "Save"))
-    |> expect("Submitted" |> by_text() |> to_be_visible())
+    |> assert("Submitted" |> by_text() |> visible())
   end
 
   test "Live bypasses native constraint validation and submits structurally" do
@@ -28,7 +28,7 @@ defmodule Fluffy.Conformance.FormCapabilityTest do
     |> start_session()
     |> visit("/live/potions")
     |> click(by_role(:button, name: "Seal required potion"))
-    |> expect("Constrained form submitted" |> by_text() |> to_be_visible())
+    |> assert("Constrained form submitted" |> by_text() |> visible())
   end
 
   @tag driver: :playwright
@@ -47,10 +47,10 @@ defmodule Fluffy.Conformance.FormCapabilityTest do
 
     session
     |> submit(by_css("#wizard"))
-    |> expect("Result" |> by_label() |> to_have_value("waiting"))
+    |> assert("Result" |> by_label() |> value("waiting"))
     |> fill(by_label("Email"), "neville@hogwarts.example")
     |> submit(by_css("#wizard"))
-    |> expect("Result" |> by_label() |> to_have_value("submitted"))
+    |> assert("Result" |> by_label() |> value("submitted"))
   end
 
   test "Static names computed dirname submission as unsupported" do

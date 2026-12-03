@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ClickActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Locator.Roles
 
@@ -20,13 +20,13 @@ defmodule Fluffy.Conformance.ClickActionTest do
       if driver == :phoenix do
         session
         |> click(flute, timeout: :once)
-        |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+        |> assert("Sleeping heads: 1" |> by_text() |> visible())
       else
         assert_raise ArgumentError, ~r/timeout: :once checks once.*pass a positive timeout/, fn ->
           click(session, flute, timeout: :once)
         end
 
-        expect(session, "Sleeping heads: 0" |> by_text() |> to_be_visible(), timeout: :once)
+        assert(session, "Sleeping heads: 0" |> by_text() |> visible(), timeout: :once)
       end
     end
   end
@@ -39,11 +39,11 @@ defmodule Fluffy.Conformance.ClickActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(not_(to_be_checked(checkbox)))
+        |> refute(checked(checkbox))
         |> click(checkbox)
-        |> expect(to_be_checked(checkbox))
+        |> assert(checked(checkbox))
         |> click(checkbox)
-        |> expect(not_(to_be_checked(checkbox)))
+        |> refute(checked(checkbox))
       end)
     end
 
@@ -58,10 +58,10 @@ defmodule Fluffy.Conformance.ClickActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> click(large)
-        |> expect(to_be_checked(large))
-        |> expect(not_(to_be_checked(small)))
+        |> assert(checked(large))
+        |> refute(checked(small))
         |> click(large)
-        |> expect(to_be_checked(large))
+        |> assert(checked(large))
       end)
     end
 
@@ -100,7 +100,7 @@ defmodule Fluffy.Conformance.ClickActionTest do
       with_html(unquote(driver), html, fn session ->
         for text <- ["Search", "Search all"] do
           span = by_text(text, exact: true)
-          expect(session, to_be_disabled(span))
+          assert(session, disabled(span))
 
           assert_action_error(session, Fluffy.ActionabilityError, ~r/disabled/, fn ->
             click(session, span, timeout: 5)
@@ -124,14 +124,14 @@ defmodule Fluffy.Conformance.ClickActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> click(by_text("Hogsmeade permission", exact: true))
-        |> expect(to_be_checked(permission))
+        |> assert(checked(permission))
         |> click(by_text("Hogsmeade permission", exact: true))
-        |> expect(not_(to_be_checked(permission)))
+        |> refute(checked(permission))
         |> click(by_text("Gryffindor", exact: true))
-        |> expect(:radio |> by_role(name: "Gryffindor") |> to_be_checked())
-        |> expect(:radio |> by_role(name: "Slytherin") |> to_be_checked(checked: false))
+        |> assert(:radio |> by_role(name: "Gryffindor") |> checked())
+        |> assert(:radio |> by_role(name: "Slytherin") |> checked(checked: false))
         |> click(by_text("Patronus"))
-        |> expect(:textbox |> by_role(name: "Patronus") |> to_have_value("Stag"))
+        |> assert(:textbox |> by_role(name: "Patronus") |> value("Stag"))
       end)
     end
 
@@ -147,7 +147,7 @@ defmodule Fluffy.Conformance.ClickActionTest do
       with_html(unquote(driver), html, fn session ->
         for text <- ["Accept", "Cloak"] do
           label = by_text(text, exact: true)
-          expect(session, to_be_disabled(label))
+          assert(session, disabled(label))
 
           assert_action_error(session, Fluffy.ActionabilityError, ~r/disabled|not enabled/, fn ->
             click(session, label, timeout: 5)
@@ -169,9 +169,9 @@ defmodule Fluffy.Conformance.ClickActionTest do
         label = by_text("Unbreakable vow", exact: true)
 
         session
-        |> expect(to_be_enabled(label))
+        |> assert(enabled(label))
         |> click(label)
-        |> expect(:checkbox |> by_role(name: "Unbreakable vow") |> to_be_checked(checked: false))
+        |> assert(:checkbox |> by_role(name: "Unbreakable vow") |> checked(checked: false))
       end)
     end
 
@@ -188,9 +188,9 @@ defmodule Fluffy.Conformance.ClickActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> click(by_role(:combobox))
-        |> expect(:checkbox |> by_role(name: "Owl") |> to_be_checked(checked: false))
+        |> assert(:checkbox |> by_role(name: "Owl") |> checked(checked: false))
         |> click(by_role(:checkbox, name: "Broom"))
-        |> expect(:checkbox |> by_role(name: "Broom") |> to_be_checked(checked: false))
+        |> assert(:checkbox |> by_role(name: "Broom") |> checked(checked: false))
       end)
     end
 
@@ -205,7 +205,7 @@ defmodule Fluffy.Conformance.ClickActionTest do
 
       with_html(unquote(driver), html, fn session ->
         for target <- [by_role(:button, name: "Go"), by_text("Search", exact: true), by_role(:button, name: "Stay")] do
-          session |> expect(to_be_enabled(target)) |> click(target)
+          session |> assert(enabled(target)) |> click(target)
         end
       end)
     end
@@ -225,7 +225,7 @@ defmodule Fluffy.Conformance.ClickActionTest do
 
     session
     |> click(by_css("button"))
-    |> expect("button" |> by_css() |> to_have_count(1))
+    |> assert("button" |> by_css() |> count(1))
   end
 
   test "Static ignores data-confirm before its structural click action" do
@@ -233,7 +233,7 @@ defmodule Fluffy.Conformance.ClickActionTest do
 
     session
     |> click(by_role(:button, name: "Confirm", exact: true))
-    |> expect(:button |> by_role(name: "Confirm", exact: true) |> to_have_count(1))
+    |> assert(:button |> by_role(name: "Confirm", exact: true) |> count(1))
   end
 
   for driver <- Drivers.backends() do
@@ -245,7 +245,7 @@ defmodule Fluffy.Conformance.ClickActionTest do
       session
       |> visit("/actions/click")
       |> click(by_role(:link, name: "Enter the chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -254,10 +254,10 @@ defmodule Fluffy.Conformance.ClickActionTest do
       |> start_session()
       |> visit("/live/three-heads")
       |> click(button("Play the flute"))
-      |> expect("Sleeping heads: 1" |> by_text() |> to_be_visible())
+      |> assert("Sleeping heads: 1" |> by_text() |> visible())
       |> visit("/actions/click")
       |> click(link("Enter the chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
   end
 end

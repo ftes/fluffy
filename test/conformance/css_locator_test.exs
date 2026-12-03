@@ -1,7 +1,7 @@
 defmodule Fluffy.Conformance.CSSLocatorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.html() do
@@ -15,9 +15,9 @@ defmodule Fluffy.Conformance.CSSLocatorTest do
         session_for_html(driver, ~s(<div class="item">First</div>))
 
       session
-      |> expect(to_have_count(item, 1))
+      |> assert(count(item, 1))
       |> set_html(~s(<div class="item">First</div><div class="item">Second</div>))
-      |> expect(to_have_count(item, 2))
+      |> assert(count(item, 2))
     end
   end
 end

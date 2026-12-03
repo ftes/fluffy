@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   # Firefox dispatches input for one page of the shared browser at a time, so
@@ -16,7 +16,7 @@ defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
       |> live_session()
       |> click(by_role(:button, name: "Release appearing button"))
       |> click(by_role(:button, name: "Appearing action"), timeout: @action_timeout)
-      |> expect("Appearing result: activated" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Appearing result: activated" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -25,7 +25,7 @@ defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
       |> live_session()
       |> click(by_role(:button, name: "Release fieldset button"))
       |> click(by_role(:button, name: "Fieldset action"), timeout: @action_timeout)
-      |> expect("Fieldset result: activated" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Fieldset result: activated" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -34,7 +34,7 @@ defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
       |> live_session()
       |> click(by_role(:button, name: "Release ARIA button"))
       |> click(by_role(:button, name: "ARIA action"), timeout: @action_timeout)
-      |> expect("ARIA result: activated" |> by_text(exact: true) |> to_be_visible())
+      |> assert("ARIA result: activated" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -43,7 +43,7 @@ defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
       |> live_session()
       |> click(by_role(:button, name: "Release hidden button"))
       |> click(by_css("#hidden-action"), timeout: @action_timeout)
-      |> expect("Hidden result: activated" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Hidden result: activated" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -52,8 +52,8 @@ defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
       |> live_session()
       |> click(by_role(:button, name: "Release readonly field"))
       |> fill(by_label("Name"), "Hermione", timeout: @action_timeout)
-      |> expect("Name" |> by_label() |> to_have_value("Hermione"))
-      |> expect("Name result: Hermione" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Name" |> by_label() |> value("Hermione"))
+      |> assert("Name result: Hermione" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -62,8 +62,8 @@ defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
       |> live_session()
       |> click(by_role(:button, name: "Release checkbox"))
       |> check(by_label("Updates"), timeout: @action_timeout)
-      |> expect("Updates" |> by_label() |> to_be_checked())
-      |> expect("Updates result: checked" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Updates" |> by_label() |> checked())
+      |> assert("Updates result: checked" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -72,8 +72,8 @@ defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
       |> live_session()
       |> check(by_label("Reveal Phoenix Tonic"))
       |> select_option(by_label("Potion", exact: true), "pro", timeout: @action_timeout)
-      |> expect("Potion" |> by_label(exact: true) |> to_have_value("pro"))
-      |> expect("Potion result: pro" |> by_text(exact: true) |> to_be_visible())
+      |> assert("Potion" |> by_label(exact: true) |> value("pro"))
+      |> assert("Potion result: pro" |> by_text(exact: true) |> visible())
     end
   end
 
@@ -83,7 +83,7 @@ defmodule Fluffy.Conformance.LiveStructuralActionRetryTest do
     |> live_session()
     |> click(by_role(:button, name: "Release by navigation"))
     |> click(by_css("#retry-across-navigation"), timeout: @action_timeout)
-    |> expect("Navigation retry result: activated" |> by_text(exact: true) |> to_be_visible())
+    |> assert("Navigation retry result: activated" |> by_text(exact: true) |> visible())
   end
 
   @tag driver: :phoenix

@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ElementStateTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   # Playwright's element states (getAriaDisabled, getReadonly and getChecked in
@@ -28,11 +28,11 @@ defmodule Fluffy.Conformance.ElementStateTest do
 
       with_html(unquote(driver), html, fn session ->
         for id <- ~w(native aria role-button grouped option aria-option) do
-          expect(session, id |> by_test_id() |> to_be_disabled())
+          assert(session, id |> by_test_id() |> disabled())
         end
 
         for id <- ~w(plain aria-false div open) do
-          expect(session, id |> by_test_id() |> to_be_enabled())
+          assert(session, id |> by_test_id() |> enabled())
         end
       end)
     end
@@ -49,9 +49,9 @@ defmodule Fluffy.Conformance.ElementStateTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect("inherited" |> by_test_id() |> to_be_disabled())
-        |> expect("heading" |> by_test_id() |> to_be_enabled())
-        |> expect("reenabled" |> by_test_id() |> to_be_enabled())
+        |> assert("inherited" |> by_test_id() |> disabled())
+        |> assert("heading" |> by_test_id() |> enabled())
+        |> assert("reenabled" |> by_test_id() |> enabled())
       end)
     end
 
@@ -77,12 +77,12 @@ defmodule Fluffy.Conformance.ElementStateTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect("Inside" |> by_label() |> to_be_disabled())
-        |> expect("inside-legend" |> by_test_id() |> to_be_enabled())
-        |> expect("nested-in-legend" |> by_test_id() |> to_be_enabled())
-        |> expect("first-legend" |> by_test_id() |> to_be_enabled())
-        |> expect("second-legend" |> by_test_id() |> to_be_disabled())
-        |> expect("deep" |> by_test_id() |> to_be_disabled())
+        |> assert("Inside" |> by_label() |> disabled())
+        |> assert("inside-legend" |> by_test_id() |> enabled())
+        |> assert("nested-in-legend" |> by_test_id() |> enabled())
+        |> assert("first-legend" |> by_test_id() |> enabled())
+        |> assert("second-legend" |> by_test_id() |> disabled())
+        |> assert("deep" |> by_test_id() |> disabled())
       end)
     end
 
@@ -121,11 +121,11 @@ defmodule Fluffy.Conformance.ElementStateTest do
 
       with_html(unquote(driver), html, fn session ->
         for id <- ~w(input checkbox aria-input editable inherited textbox) do
-          expect(session, id |> by_test_id() |> to_be_editable())
+          assert(session, id |> by_test_id() |> editable())
         end
 
         for id <- ~w(disabled textarea select readonly-textbox) do
-          expect(session, id |> by_test_id() |> to_be_editable(editable: false))
+          assert(session, id |> by_test_id() |> editable(editable: false))
         end
       end)
     end
@@ -134,7 +134,7 @@ defmodule Fluffy.Conformance.ElementStateTest do
     test "editable raises for an element without a readonly state with #{driver}" do
       with_html(unquote(driver), ~s(<button>Accio</button><p contenteditable="false">Off</p>), fn session ->
         for locator <- [by_role(:button), by_text("Off")] do
-          error = assert_raise ExUnit.AssertionError, fn -> expect(session, to_be_editable(locator)) end
+          error = assert_raise ExUnit.AssertionError, fn -> assert(session, editable(locator)) end
 
           assert error.message =~
                    "Error: Element is not an <input>, <textarea>, <select> or [contenteditable] and does not " <>
@@ -158,11 +158,11 @@ defmodule Fluffy.Conformance.ElementStateTest do
 
       with_html(unquote(driver), html, fn session ->
         for id <- ["native", "inside" | roles] do
-          expect(session, id |> by_test_id() |> to_be_checked())
+          assert(session, id |> by_test_id() |> checked())
         end
 
         for id <- ~w(native-radio mixed unset) do
-          expect(session, id |> by_test_id() |> to_be_checked(checked: false))
+          assert(session, id |> by_test_id() |> checked(checked: false))
         end
       end)
     end
@@ -178,23 +178,23 @@ defmodule Fluffy.Conformance.ElementStateTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect("Join Dumbledore's Army" |> by_text() |> to_be_checked())
-        |> expect("Join Dumbledore's Army" |> by_text() |> to_be_disabled())
-        |> expect(not_(to_be_enabled(by_text("Join Dumbledore's Army"))))
-        |> expect("Password to the common room" |> by_text() |> to_be_editable(editable: false))
-        |> expect("Houses" |> by_text() |> to_have_value("Gryffindor"))
-        |> expect("Houses" |> by_text() |> to_have_values(["Gryffindor"]))
+        |> assert("Join Dumbledore's Army" |> by_text() |> checked())
+        |> assert("Join Dumbledore's Army" |> by_text() |> disabled())
+        |> refute(enabled(by_text("Join Dumbledore's Army")))
+        |> assert("Password to the common room" |> by_text() |> editable(editable: false))
+        |> assert("Houses" |> by_text() |> value("Gryffindor"))
+        |> assert("Houses" |> by_text() |> values(["Gryffindor"]))
       end)
     end
 
     @tag driver: driver
-    test "to_have_value rejects a non-input even when negated with #{driver}" do
+    test "value rejects a non-input even when negated with #{driver}" do
       with_html(unquote(driver), "<div>Accio</div>", fn session ->
-        value = to_have_value(by_text("Accio"), "")
+        value = value(by_text("Accio"), "")
 
-        for expectation <- [value, not_(value)] do
+        for run <- [&Fluffy.Assert.assert/2, &Fluffy.Assert.refute/2] do
           assert_raise ExUnit.AssertionError, ~r/Error: Not an input element/, fn ->
-            expect(session, expectation)
+            run.(session, value)
           end
         end
       end)
@@ -203,8 +203,8 @@ defmodule Fluffy.Conformance.ElementStateTest do
     @tag driver: driver
     test "checked raises for an element that is not a checkbox or radio with #{driver}" do
       with_html(unquote(driver), ~s(<div role="button" aria-checked="true">Not a checkbox</div>), fn session ->
-        for expectation <- [to_be_checked(by_role(:button)), not_(to_be_checked(by_role(:button)))] do
-          error = assert_raise ExUnit.AssertionError, fn -> expect(session, expectation) end
+        for run <- [&Fluffy.Assert.assert/2, &Fluffy.Assert.refute/2] do
+          error = assert_raise ExUnit.AssertionError, fn -> run.(session, checked(by_role(:button))) end
           assert error.message =~ ~r/\AExpected (not )?by_role\(:button\) to be checked\n/
           assert error.message =~ "Error: Not a checkbox or radio button"
         end

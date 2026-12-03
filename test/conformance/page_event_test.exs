@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PageEventTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -36,7 +36,7 @@ defmodule Fluffy.Conformance.PageEventTest do
 
     session
     |> switch_page(page(session, popup))
-    |> expect(:heading |> by_role(name: "Details") |> to_be_visible())
+    |> assert(:heading |> by_role(name: "Details") |> visible())
 
     context = session |> unwrap_and_return(& &1) |> Playwright.Page.context()
     tab = Playwright.BrowserContext.new_page!(context)
@@ -46,7 +46,7 @@ defmodule Fluffy.Conformance.PageEventTest do
 
     session
     |> switch_page(other)
-    |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/other")))
+    |> assert(page_url(HTTPFixtures.url(fixture, "/other")))
   end
 
   for event_type <- [:page, :popup] do
@@ -69,7 +69,7 @@ defmodule Fluffy.Conformance.PageEventTest do
         end
 
       assert Page.opener(captured) == opener
-      session |> switch_page(captured) |> expect(page_to_have_url(HTTPFixtures.url(fixture, path)))
+      session |> switch_page(captured) |> assert(page_url(HTTPFixtures.url(fixture, path)))
     end
   end
 
@@ -86,11 +86,11 @@ defmodule Fluffy.Conformance.PageEventTest do
 
     session
     |> switch_page(page)
-    |> expect(:heading |> by_role(name: "Details") |> to_be_visible())
-    |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/details")))
+    |> assert(:heading |> by_role(name: "Details") |> visible())
+    |> assert(page_url(HTTPFixtures.url(fixture, "/details")))
     |> close_page()
     |> switch_page(current_page(session))
-    |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/start")))
+    |> assert(page_url(HTTPFixtures.url(fixture, "/start")))
 
     assert pages(session) == [current_page(session)]
   end
@@ -141,7 +141,7 @@ defmodule Fluffy.Conformance.PageEventTest do
     {session, _fixture} = browser_session()
     other = switch_page(session, new_page(session))
 
-    assert expect_event(
+    assert assert_event(
              session,
              Event.page(),
              fn original ->
@@ -165,7 +165,7 @@ defmodule Fluffy.Conformance.PageEventTest do
     # The deadline leaves room for a browser click under parallel cases
     # (Firefox dispatches input for one page at a time); the action still
     # outlives it.
-    expect_event(
+    assert_event(
       session,
       Event.popup(),
       fn input ->
@@ -173,7 +173,7 @@ defmodule Fluffy.Conformance.PageEventTest do
         Process.sleep(3_000)
       end,
       fn page ->
-        session |> switch_page(page) |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/details")))
+        session |> switch_page(page) |> assert(page_url(HTTPFixtures.url(fixture, "/details")))
       end,
       timeout: 3_000
     )
@@ -184,11 +184,11 @@ defmodule Fluffy.Conformance.PageEventTest do
     {session, fixture} = browser_session()
     pending = wait_for(session, Event.popup())
     click(session, by_role(:button, name: "Buy now"))
-    session |> switch_page(await(pending)) |> expect(:heading |> by_role(name: "Receipt") |> to_be_visible())
+    session |> switch_page(await(pending)) |> assert(:heading |> by_role(name: "Receipt") |> visible())
     submission = Enum.find(HTTPFixtures.requests(fixture), &(&1.path == "/receipt"))
     assert submission.method == "POST"
     assert submission.body == "item=book&commit=Buy"
-    expect(session, page_to_have_url(HTTPFixtures.url(fixture, "/start")))
+    assert(session, page_url(HTTPFixtures.url(fixture, "/start")))
   end
 
   @tag driver: :playwright
@@ -201,8 +201,8 @@ defmodule Fluffy.Conformance.PageEventTest do
 
     session
     |> switch_page(await(pending))
-    |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/details")))
-    |> expect(:heading |> by_role(name: "Details") |> to_be_visible())
+    |> assert(page_url(HTTPFixtures.url(fixture, "/details")))
+    |> assert(:heading |> by_role(name: "Details") |> visible())
   end
 
   for driver <- Drivers.phoenix() do
@@ -216,7 +216,7 @@ defmodule Fluffy.Conformance.PageEventTest do
       for event <- [Event.page(), Event.popup()] do
         error =
           assert_raise Fluffy.CapabilityError, fn ->
-            expect_event(session, event, fn _ -> flunk("unsupported action ran") end)
+            assert_event(session, event, fn _ -> flunk("unsupported action ran") end)
           end
 
         assert error.capability == :pages
@@ -284,7 +284,7 @@ defmodule Fluffy.Conformance.PageEventTest do
       page = await(pending)
       assert Page.url(page) == HTTPFixtures.url(fixture, "/slow")
       send(server, :finish)
-      session |> switch_page(page) |> expect("Loaded" |> by_text() |> to_be_visible())
+      session |> switch_page(page) |> assert("Loaded" |> by_text() |> visible())
     after
       send(server, :finish)
     end

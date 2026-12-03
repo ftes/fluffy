@@ -44,7 +44,7 @@ Changes since 0.8.0.
 - Browsers come from `Playwright.Test.BrowserPool`, configured by `config :playwright, :test` (`browser_name`, `launch_options`) and `config :playwright, :driver` (`executable:`), at most `workers` at once. `config :fluffy, :playwright` and `pool_size` are removed.
 - Configuration follows Playwright Test: `config :fluffy` keeps only `endpoint`, `ecto_repos`, `file_input_max_bytes` and the new `phoenix_backend_timeout`; its `action_timeout:`, `expect_timeout:` (of the release candidates), `timeout:` and `base_url:` are removed ([Configuration](docs/installation.md#configuration)).
 - Browser sessions take Playwright Test's timeouts from every level, tags included, and Phoenix sessions take `phoenix_backend_timeout`; `start_session(timeout:)` is removed. Calls with no timeout in Playwright, such as `evaluate`, `cookies` and download reads, take none ([Configuration](docs/installation.md#configuration)).
-- A single check is `timeout: :once`, and `timeout: 0` raises in native calls, since it checks once in Elixir but means no limit in Playwright; the `Fluffy.PhoenixTest` facade keeps PhoenixTest's `0`. `:infinity` means no limit. Playwright actions and waits reject `:once`.
+- A single check is `timeout: :once`, and `timeout: 0` raises, since it checks once in Elixir but means no limit in Playwright. `:infinity` means no limit. Playwright actions and waits reject `:once`.
 - Set the base URL with Playwright Test's `base_url` or a session's `base_url:`; by default it is the endpoint's ([Configuration](docs/installation.md#configuration)).
 - The default base URL is the endpoint's `url` host, on its listener's scheme and port, instead of the listener's address: `http://localhost:4002`, not `http://127.0.0.1:4002`, with `phx.new`'s config. Phoenix's default `check_origin` now lets the browser's LiveView socket connect, and Phoenix sessions treat the app's own absolute URLs as same-origin when the `url` port is the listener's.
 - Phoenix sessions send the test's `extra_http_headers`, and its `locale` (`en-US` by default) and `user_agent` as Accept-Language and User-Agent, as a browser does. `start_session`'s `headers:` is now `extra_http_headers:` (a map), which replaces the test's as in Playwright; it and `base_url` go there, not in `browser_context:` ([Configuration](docs/installation.md#configuration)).
@@ -58,8 +58,8 @@ Changes since 0.8.0.
 - `add_cookies`, `cookies` and `clear_cookies` move from `Fluffy.Playwright` to `Fluffy` and work on Phoenix sessions too, with Playwright's semantics and cookie maps.
 - `Fluffy.Playwright.screenshot` and `pdf` return the image or PDF instead of the session; the path is the optional `path:`.
 - `Fluffy.Download`'s `read!` and `save_as!` are `read` and `save_as`; only its documented fields remain public.
-- `page_status`, `page_to_have_status` and `Fluffy.Page.status` are removed, as in Playwright; assert on `Event.response` instead.
-- URLs are matched as Playwright does, by a string, a regex or a predicate, in `page_url`/`page_to_have_url` and `route`/`unroute`; the `path:`, `query:` and `fragment:` forms are removed.
+- `page_status` and `Fluffy.Page.status` are removed, as in Playwright; assert on `Event.response` instead.
+- URLs are matched as Playwright does, by a string, a regex or a predicate, in `page_url` and `route`/`unroute`; the `path:`, `query:` and `fragment:` forms are removed.
 - A regex is a JavaScript `RegExp` on every driver: PCRE-only syntax raises `ArgumentError`, and `$` no longer matches before a final newline.
 - `by_test_id/2` takes no `attribute:`; set `test_id_attribute` in `config :playwright, :test`, which every driver uses (`config :fluffy, test_id_attribute:` of the release candidates is removed). `filter/2` takes no `exact:`; use a regex.
 - On Playwright, a failed `visit`, `reload`, `go_back` or `go_forward` raises `Fluffy.OperationError` with Playwright's exception as `cause`, as actions do.
@@ -68,20 +68,19 @@ Changes since 0.8.0.
 - `Fluffy.CapabilityError.capability` is always an id of `Fluffy.Capability.matrix/0`, with the call in a new `operation` field: ids such as `:hover`, `:press`, `:download_path` and `:browser_dialogs` are gone. `Fluffy.Capability` drops `matrix_version/0`, the `:experimental` status and the Playwright column, and `status/2` takes `:static` or `:live`.
 - `Fluffy.CapabilityError` has a `backend` field, and `driver` is a page driver or `nil`. `browser:` and `browser_context:` on Phoenix and `conn:` on Playwright raise it instead of `ArgumentError`.
 - Failed navigations raise `Fluffy.OperationError` with `locator: nil` on both backends, not `RuntimeError`: Phoenix aborted visits, redirect loops and LiveView connection failures, and Playwright LiveView readiness and document checks. A LiveView that exits during an operation raises `Fluffy.OperationError` with a `Fluffy.LiveViewError` cause.
-- The `Fluffy.Expect.checked_option` type is `to_be_checked_option`; `Fluffy.Locator.describe`, `new` and `append` are internal.
+- `Fluffy.Expect` and the `Fluffy.PhoenixTest` facade are removed. `Fluffy.Assert` keeps its existing names; its constructors return `Fluffy.Assertion` values. See [Assertions and PhoenixTest helpers](docs/upgrading.md#assertions-and-phoenixtest-helpers) for replacements.
+- `Fluffy.Locator.describe`, `new` and `append` are internal.
 - The Phoenix drivers act like a browser running LiveView's client:
   - `click` sends the closest `phx-click`, then takes the default action of the closest button, link or label: it submits the form, follows the link, or clicks the label's control, sending its `phx-click` and `phx-change`. A label takes its control's enabled state, and `check`/`uncheck` on a label click it.
   - `disabled` disables only native form controls, and text inside a disabled button is disabled.
   - Events carry what the browser sends: the form's current serialization, a control's current `value` and a `JS.push` `target:`. Clicking a checkbox or radio sends its form's `phx-change`.
   - `by_role` follows Playwright's role and name rules: landmarks, lists, list items and dialogs take no name from their content.
-  - Chained locators, `filter(has:)` and `within/3` search descendants only.
+  - Chained locators and `filter(has:)` search descendants only.
   - Visibility ignores `aria-hidden`, and `<input type="hidden">`, `hidden` descendants, `<title>`, `<script>`, `<template>` and similar content count as hidden. Text matching skips `<script>`, `<style>` and `<template>`.
-  - A dropdown `<select>`'s options count as hidden on Static and LiveView, as a closed dropdown's do in a browser, while role locators still find them. A facade `assert_has` on them, such as `assert_has("#house option", text: "Ravenclaw")`, and `to_be_visible` fail: check the selection with the facade's `selected:` or `by_role(:option, selected: true)` and count options natively. A failed `count:` or `at:` says how many matches are hidden ([Selects and options](docs/actions.md#selects-and-options)).
-  - A `select` in a disabled `fieldset` keeps its default option, and the facade's `exact: true` no longer ignores soft hyphens and zero-width spaces.
+  - A dropdown `<select>`'s options count as hidden on Static and LiveView, as a closed dropdown's do in a browser, while role locators still find them. Check the selection with `by_role(:option, selected: true)` or assert the select's value ([Selects and options](docs/actions.md#selects-and-options)).
+  - A `select` in a disabled `fieldset` keeps its default option.
   - Controls inside `<noscript>` are not submitted, `press` raises in layout content without key bindings, and a render resets local field state only in the views it changed.
-  - `select_option` with `[]` deselects every option and rejects a list mixing values with option maps; `to_have_values` requires a multiple select; the facade's `click_button` no longer matches file inputs; LiveView `set_input_files` needs the upload's form to have an id.
-- The PhoenixTest facade takes and returns a plain `Fluffy.Session`, so native calls go in the same pipeline; `Fluffy.PhoenixTest.Session` and its `.session` field are removed. Native calls don't see a `within/3` scope and don't change the form `submit/1` uses.
-- The PhoenixTest facade's `assert_has` and `refute_has` count visible matches only for `count:` and `at:`, as PhoenixTest.Playwright did and as they already checked without them; a count of hidden elements becomes a native `count/2`. Field predicates without `at:` still check hidden inputs.
+  - `select_option` with `[]` deselects every option and rejects a list mixing values with option maps; `values` requires a multiple select; LiveView `set_input_files` needs the upload's form to have an id.
 
 ### Added
 
@@ -89,13 +88,12 @@ Changes since 0.8.0.
 - `start_session(:playwright, browser: browser)` uses another browser, such as `BrowserPool.browser(headless: false)`.
 - Actions, `reload` and expectations accept the options of their Playwright call, such as `modifiers:`, `force:`, `wait_until:`, `visible:` and `ignore_case:`; Phoenix raises `Fluffy.CapabilityError` for Playwright-only ones. `by_role` accepts Playwright's `checked:`, `disabled:`, `expanded:`, `include_hidden:`, `level:`, `pressed:`, `selected:` and `description:` on every driver; on Phoenix, `checked:` and `selected:` read the controls' current state.
 - `~r/…/` and `Playwright.RegExp` work in locators by text, label, placeholder, alt text, title and test id, and in role `name:` and `description:` and filter `has_text:` and `has_not_text:`. Value assertions also take regexes, including lists mixing strings and regexes for a multi-select.
-- `Fluffy.Expect` gains `to_have_text`, `to_contain_text`, `to_have_attribute`, `to_have_class`, `to_contain_class`, `to_have_id`, `to_be_attached`, `to_be_hidden`, `to_be_empty`, `to_have_role`, `to_have_accessible_name` and `to_have_accessible_description` on every driver, and `to_have_css`, `to_have_js_property`, `to_have_accessible_error_message`, `to_be_in_viewport` (`Fluffy.Assert.in_viewport/2`), screenshot and aria snapshot assertions on Playwright. Snapshot names derive from the test, as in Playwright.
-- `Fluffy.Assert` names every `Fluffy.Expect` matcher: `css`, `js_property`, `role`, `accessible_name`, `accessible_description`, `accessible_error_message`, `match_aria_snapshot`, `match_screenshot`, `page_match_aria_snapshot` and `page_match_screenshot` join the others.
+- `Fluffy.Assert` adds `text`, `contain_text`, `attribute`, `class`, `contain_class`, `id`, `attached`, `hidden`, `empty`, `role`, `accessible_name` and `accessible_description` on every driver. Playwright adds `css`, `js_property`, `accessible_error_message`, `in_viewport`, and element and page screenshot and ARIA snapshot assertions. Snapshot names derive from the test, as in Playwright.
 - `Fluffy.Assert.page_path/1,2` checks the active page's path and optionally a subset or predicate over its decoded query parameters, on every driver.
 - `by_role` on Phoenix knows Playwright's implicit roles, landmarks included.
 - `Fluffy.Locator.Roles`, an opt-in import with `button("Save")`, `link("Owlery")`, and `heading("Potions", level: 2)`. Each takes the same options as positional `by_role` and can start from a locator or frame scope.
 - `by_role` takes an accessible name positionally, with optional role options, as in `by_role(:heading, "Potions", level: 2)`. The same form works under a locator or frame scope.
-- `Fluffy.Locator.within/2`, `Fluffy.clear/3` and `Fluffy.set_checked/4` on every driver; the facade's `assert_has` and `refute_has` accept a locator.
+- `Fluffy.Locator.within/2`, `Fluffy.clear/3` and `Fluffy.set_checked/4` on every driver.
 - `Fluffy.wait_for/3` takes a locator and `state:`, as Playwright's `locator.waitFor()`, on every driver: LiveView retries against fresh renders and Static checks once.
 - Locator reads, as Playwright's: `Fluffy.text_content/3`, `get_attribute/4`, `input_value/3`, `all_text_contents/2` and `all/2` on every driver, and `Fluffy.Playwright.inner_text/3` and `all_inner_texts/2`. Like upstream, they wait for the element but not for its value; assertions still retry.
 - Page reads, as Playwright's: `Fluffy.content/2`, the page's HTML ([Page content](docs/capabilities.md#page-content)), and `title/2`, on every driver.
@@ -103,17 +101,17 @@ Changes since 0.8.0.
 - A Playwright session starts from the test's `Playwright.Test` context options of every level, such as `use Playwright.Test, locale: "en-GB"` or `@tag Playwright.Test.use(viewport: ...)`.
 - `Fluffy.Playwright` gains `route/4`, `unroute/3` and `unroute_all/2` (handlers get a `Playwright.Route`), `unwrap/3` for a locator, `page/2`, `add_init_script`, `wait_for_function`, `wait_for_load_state`, `evaluate` on a locator and `evaluate_all`, `dblclick`, `tap`, `drop`, `dispatch_event`, `select_text`, `scroll_into_view_if_needed`, element `screenshot`, `bounding_box`, `aria_snapshot`, `set_viewport_size`, `viewport_size`, `emulate_media`, permissions, geolocation, offline mode, HTTP credentials, extra HTTP headers, script and style tags, `bring_to_front`, `set_storage_state`, `local_storage` and `session_storage`, plus `Fluffy.Playwright.Keyboard`, `Mouse` and `Clock`.
 - More Playwright events: `console`, `page_error`, `worker`, `web_socket`, `request_failed`, `request_finished`, `load`, `dom_content_loaded`, `crash`, `frame_attached` and `frame_detached`, and `Event.close()`.
-- `unwrap_and_return/2` (and `Fluffy.Playwright.unwrap_and_return/3`, facade `unwrap_and_return/2`) returns a native callback's result. A document navigated natively in a callback is adopted.
+- `unwrap_and_return/2` (and `Fluffy.Playwright.unwrap_and_return/3`) returns a native callback's result. A document navigated natively in a callback is adopted.
 - `Fluffy.Download.path`, `Fluffy.Download.page/1` and `Fluffy.FileChooser.page/1`.
 - On Phoenix, a link, form or redirect to another origin ends at a page with that URL, so a test can assert where the app sent it.
 - `Fluffy.base_url/1`, the session's resolved base URL, as Playwright Test's `baseURL`.
 - `Fluffy.add_session_cookie/3` starts a test logged in on both backends: it signs the endpoint's session cookie for the given session values, with the options of the endpoint's `session_options/0` ([Logging in](docs/usage.md#logging-in)).
 - [Accessibility testing](docs/usage.md#accessibility-testing) links PlaywrightEx's axe-core recipe and its Fluffy calls.
-- `Fluffy.Expect.poll/3` and `to_pass/2` (`Fluffy.Assert.poll/3` and `pass/2`) poll a value or retry a block in a pipeline, as Playwright's `expect.poll` and `toPass`, with the session, on every driver; `not_(to_pass(fun))` (`refute(pass(fun))`) as `not.toPass` ([Polling and retrying blocks](docs/assertions.md#polling-and-retrying-blocks)).
+- `Fluffy.Assert.poll/3` and `pass/2` poll a value or retry a block with the session on every driver, as Playwright's `expect.poll` and `toPass`; `refute(pass(fun))` behaves as `not.toPass` ([Polling and retrying blocks](docs/assertions.md#polling-and-retrying-blocks)).
 
 ### Changed
 
-- On Phoenix, `to_be_visible` distinguishes a missing element from a hidden match. `to_be_attached` reports a missing element or shows the element that unexpectedly matched. Both assertions and single-target actions can suggest other accessible names in scope when a named role is missing.
+- On Phoenix, `visible` distinguishes a missing element from a hidden match. `attached` reports a missing element or shows the element that unexpectedly matched. Both assertions and single-target actions can suggest other accessible names in scope when a named role is missing.
 - When a single-target Phoenix action misses a `by_label` query, it can suggest other labels in scope and identify a matching HTML label with no associated control.
 - When a Phoenix action finds no match for a locator ending in `filter(has_text: ...)`, it shows up to five elements that matched before the filter.
 - Playwright `submit` waits like a Playwright action, for its navigation to commit.
@@ -122,10 +120,10 @@ Changes since 0.8.0.
 
 ### Fixed
 
-- LiveView waits for a matching control before checking enabled, disabled, editable, checked, value or selected values, including when negated. On Phoenix, `to_have_value` rejects non-input elements as Playwright does.
+- LiveView waits for a matching control before checking enabled, disabled, editable, checked, value or selected values, including when negated. On Phoenix, `value` rejects non-input elements as Playwright does.
 - Before the test's sandbox owner stops, Playwright sessions started in the test process wait up to 5 seconds for the LiveViews they connected to exit, so a LiveView whose `terminate/2` uses the database no longer logs ownership errors after the test. A custom LiveView sandbox hook gets this by passing `Fluffy.Sandbox` to `Phoenix.Ecto.SQL.Sandbox.allow/2`, also on the static render: only LiveView processes are waited for ([Keeping your own LiveView hook](docs/installation.md#keeping-your-own-liveview-hook)).
-- On Phoenix, `to_have_value` and `to_be_empty` read `"on"` for a checkbox or radio without a `value` attribute, as browsers do, instead of `""`.
-- On Phoenix, `to_be_empty` uses trimmed DOM text content for elements other than inputs and textareas. Script and style text counts; descendant button input values do not.
+- On Phoenix, `value` and `empty` read `"on"` for a checkbox or radio without a `value` attribute, as browsers do, instead of `""`.
+- On Phoenix, `empty` uses trimmed DOM text content for elements other than inputs and textareas. Script and style text counts; descendant button input values do not.
 - LiveView follows navigation as a browser does: a `push_navigate` or `redirect` from a connected mount, a redirect while Fluffy reads the view, an action on a view that navigated away, a patch partway through an action, and `phx-mounted={JS.patch(...)}` on a new view. Redirects count toward a 20-redirect limit, so a loop fails instead of hanging.
 - On Phoenix, a `phx-trigger-action` form is submitted as LiveView's client does, from mount or a pushed render.
 - On Phoenix, a `phx-trigger-action` form submits the values typed into text fields and textareas that its trigger render no longer echoes, such as phx.gen.auth's registration password, instead of `""`.
@@ -136,7 +134,6 @@ Changes since 0.8.0.
 - Playwright `check` and `uncheck` no longer pass on a box that stayed unchanged.
 - Static and LiveView compute editable, checked and disabled state and find labels as Playwright does.
 - Phoenix requests no longer carry the sandbox header, and `on`/`once` handlers and `wait_for` predicates run with the test in `$callers`, so they can use its sandbox connection and mocks.
-- The facade's `submit/2` resolves a locator inside the current `within/3` scope.
 - The browsers and the driver close before `mix test` halts the VM, so the terminal is no longer left in the wrong mode ([#213](https://github.com/ftes/fluffy/issues/213)).
 - No unused-function warning when Fluffy is compiled without Ecto.
 - On LiveView, an error LiveViewTest's client raises, such as on a duplicate id, is the `Fluffy.LiveViewError`'s message, instead of the view's `{:shutdown, :closed}` exit.

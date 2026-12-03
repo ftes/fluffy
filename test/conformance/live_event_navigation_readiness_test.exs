@@ -1,11 +1,9 @@
 defmodule Fluffy.Conformance.LiveEventNavigationReadinessTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
-
-  alias Fluffy.Expect
 
   for driver <- Drivers.backends() do
     @tag driver: driver
@@ -21,11 +19,11 @@ defmodule Fluffy.Conformance.LiveEventNavigationReadinessTest do
         session
         |> visit("/live/chamber-map?topic=#{topic}")
         |> click(by_role(:button, name: "Navigate ready", exact: true))
-        |> expect(Expect.page_to_have_url("/live/redirect-ready?topic=#{topic}"))
+        |> assert(page_url("/live/redirect-ready?topic=#{topic}"))
 
       :ok = Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, {:redirect_ready, message})
 
-      expect(session, "Broadcast: #{message}" |> by_text(exact: true) |> Expect.to_be_visible())
+      assert(session, "Broadcast: #{message}" |> by_text(exact: true) |> visible())
     end
 
     @tag driver: driver
@@ -36,8 +34,8 @@ defmodule Fluffy.Conformance.LiveEventNavigationReadinessTest do
       |> start_session()
       |> visit("/live/chamber-map")
       |> click(by_role(:link, name: "Reveal passage", exact: true))
-      |> expect(Expect.page_to_have_url("/live/chamber-map?step=patched"))
-      |> expect("Map position: patched" |> by_text(exact: true) |> Expect.to_be_visible())
+      |> assert(page_url("/live/chamber-map?step=patched"))
+      |> assert("Map position: patched" |> by_text(exact: true) |> visible())
     end
   end
 end

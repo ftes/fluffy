@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PageSignalEventTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -37,7 +37,7 @@ defmodule Fluffy.Conformance.PageSignalEventTest do
     end
 
     @tag driver: :playwright
-    test "listeners stop after off and expect_event inspects the message" do
+    test "listeners stop after off and assert_event inspects the message" do
       {session, _fixture} = session()
       owner = self()
       handler = fn message -> send(owner, {:console, ConsoleMessage.text(message)}) end
@@ -50,7 +50,7 @@ defmodule Fluffy.Conformance.PageSignalEventTest do
       Fluffy.Playwright.evaluate(session, "console.log('unheard')")
       refute_receive {:console, "unheard"}, 200
 
-      assert expect_event(
+      assert assert_event(
                session,
                Event.console(&(ConsoleMessage.text(&1) == "expected")),
                &Fluffy.Playwright.evaluate(&1, "console.log('expected')"),
@@ -177,11 +177,11 @@ defmodule Fluffy.Conformance.PageSignalEventTest do
     end
 
     @tag driver: :playwright
-    test "predicates and expect_event apply to load" do
+    test "predicates and assert_event apply to load" do
       {session, fixture} = session()
       page = current_page(session)
 
-      assert expect_event(
+      assert assert_event(
                session,
                Event.load(&(&1 == page)),
                &visit(&1, HTTPFixtures.path(fixture, "/child")),
@@ -315,7 +315,7 @@ defmodule Fluffy.Conformance.PageSignalEventTest do
 
         error =
           assert_raise Fluffy.CapabilityError, fn ->
-            expect_event(session, event, fn _ -> flunk("unsupported action ran") end)
+            assert_event(session, event, fn _ -> flunk("unsupported action ran") end)
           end
 
         assert error.capability == capability

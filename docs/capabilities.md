@@ -315,6 +315,8 @@ fails when Playwright adds or removes one.
   `Fluffy.Event` for cross-driver operations. `Fluffy.Playwright` documents
   browser-only actions, reads, pages and context settings; `Fluffy.Playwright.Clock`,
   `Fluffy.Playwright.Keyboard` and `Fluffy.Playwright.Mouse` cover time and input.
+  Playwright matchers map to `Fluffy.Assert` constructors such as `visible` and `text`;
+  use the same constructor with `refute` for a negated matcher.
 - **Unwrap:** everything else page-, locator-, or value-local, such as
   `aria_snapshot_json`, HAR routing, and response timing. For reads like
   `inner_html` or `is_visible`, `Fluffy.unwrap_and_return/2` and

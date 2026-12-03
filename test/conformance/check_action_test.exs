@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.CheckActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Playwright
@@ -17,15 +17,15 @@ defmodule Fluffy.Conformance.CheckActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(to_be_checked(checkbox, checked: true))
+        |> assert(checked(checkbox, checked: true))
         |> check(checkbox)
-        |> expect(to_be_checked(checkbox))
+        |> assert(checked(checkbox))
         |> uncheck(checkbox)
-        |> expect(to_be_checked(checkbox, checked: false))
+        |> assert(checked(checkbox, checked: false))
         |> uncheck(checkbox)
-        |> expect(not_(to_be_checked(checkbox)))
+        |> refute(checked(checkbox))
         |> check(checkbox)
-        |> expect(to_be_checked(checkbox))
+        |> assert(checked(checkbox))
       end)
     end
 
@@ -41,13 +41,13 @@ defmodule Fluffy.Conformance.CheckActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(to_be_checked(email))
-        |> expect(not_(to_be_checked(sms)))
+        |> assert(checked(email))
+        |> refute(checked(sms))
         |> check(sms)
-        |> expect(not_(to_be_checked(email)))
-        |> expect(to_be_checked(sms))
+        |> refute(checked(email))
+        |> assert(checked(sms))
         |> check(sms)
-        |> expect(to_be_checked(sms))
+        |> assert(checked(sms))
       end)
     end
 
@@ -70,8 +70,8 @@ defmodule Fluffy.Conformance.CheckActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> check(second)
-        |> expect(to_be_checked(first))
-        |> expect(to_be_checked(second))
+        |> assert(checked(first))
+        |> assert(checked(second))
       end)
     end
 
@@ -84,8 +84,8 @@ defmodule Fluffy.Conformance.CheckActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(:radio |> by_role(name: "Email") |> to_be_checked() |> not_())
-        |> expect(:radio |> by_role(name: "SMS") |> to_be_checked())
+        |> refute(:radio |> by_role(name: "Email") |> checked())
+        |> assert(:radio |> by_role(name: "SMS") |> checked())
       end)
     end
 
@@ -124,7 +124,7 @@ defmodule Fluffy.Conformance.CheckActionTest do
           "document.querySelector('#construction').indeterminate = true"
         )
       end)
-      |> expect(to_be_checked(checkbox, indeterminate: true))
+      |> assert(checked(checkbox, indeterminate: true))
     end)
   end
 
@@ -176,14 +176,14 @@ defmodule Fluffy.Conformance.CheckActionTest do
 
     with_html(:static, html, fn session ->
       assert_raise Fluffy.CapabilityError, ~r/browser-owned DOM property/, fn ->
-        expect(session, to_be_checked(checkbox, indeterminate: true))
+        assert(session, checked(checkbox, indeterminate: true))
       end
     end)
   end
 
   test "checked options reject Playwright's conflicting state request" do
-    assert_raise ArgumentError, ~r/cannot be used together/, fn ->
-      :checkbox |> by_role() |> to_be_checked(checked: false, indeterminate: true)
+    assert_raise ArgumentError, ~r/Fluffy\.Assert\.checked\/2:.*cannot be used together/, fn ->
+      :checkbox |> by_role() |> checked(checked: false, indeterminate: true)
     end
   end
 end

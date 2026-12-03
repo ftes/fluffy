@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -63,7 +63,7 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
     end
   end
 
-  describe "to_have_css" do
+  describe "css" do
     @html ~s|<style>#styled::before { content: "x"; color: rgb(0, 0, 255) }</style>
              <p id="styled" style="color: rgb(255, 0, 0)">Styled</p>|
 
@@ -72,76 +72,76 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
 
       :playwright
       |> session_for_html(@html)
-      |> expect(to_have_css(target, "color", "rgb(255, 0, 0)"))
-      |> expect(not_(to_have_css(target, "color", "rgb(0, 0, 0)")))
-      |> expect(to_have_css(target, "color", ~r/^rgb\(255/))
-      |> expect(to_have_css(target, "color", "rgb(0, 0, 255)", pseudo: :before))
+      |> assert(css(target, "color", "rgb(255, 0, 0)"))
+      |> refute(css(target, "color", "rgb(0, 0, 0)"))
+      |> assert(css(target, "color", ~r/^rgb\(255/))
+      |> assert(css(target, "color", "rgb(0, 0, 255)", pseudo: :before))
     end
 
     test "fails naming the property" do
       session = session_for_html(:playwright, @html)
 
       assert_raise ExUnit.AssertionError, ~r/to have CSS color "red"/, fn ->
-        expect(session, to_have_css(by_css("#styled"), "color", "red", timeout: 100))
+        assert(session, css(by_css("#styled"), "color", "red", timeout: 100))
       end
     end
 
     test "rejects an unknown option" do
       assert_raise NimbleOptions.ValidationError, ~r/unknown options.*:signal/, fn ->
-        to_have_css(by_css("#styled"), "color", "red", signal: :none)
+        css(by_css("#styled"), "color", "red", signal: :none)
       end
     end
   end
 
-  test "to_have_js_property asserts a primitive or an object, negated" do
+  test "js_property asserts a primitive or an object, negated" do
     html = ~s(<input id="field" value="hello">)
     field = by_css("#field")
 
     session =
       :playwright
       |> session_for_html(html)
-      |> expect(to_have_js_property(field, "value", "hello"))
-      |> expect(not_(to_have_js_property(field, "value", "other")))
-      |> expect(to_have_js_property(field, "disabled", false))
+      |> assert(js_property(field, "value", "hello"))
+      |> refute(js_property(field, "value", "other"))
+      |> assert(js_property(field, "disabled", false))
 
     Fluffy.Playwright.evaluate(session, "document.querySelector('#field').settings = {depth: 2}")
-    expect(session, to_have_js_property(field, "settings", %{depth: 2}))
+    assert(session, js_property(field, "settings", %{depth: 2}))
 
     assert_raise ExUnit.AssertionError, ~r/to have JS property value "other"/, fn ->
-      expect(session, to_have_js_property(field, "value", "other", timeout: 100))
+      assert(session, js_property(field, "value", "other", timeout: 100))
     end
   end
 
   describe "accessibility assertions" do
-    test "to_have_role asserts the role, negated" do
+    test "role asserts the role, negated" do
       :playwright
       |> session_for_html("<button>Cast</button>")
-      |> expect(to_have_role(by_text("Cast"), :button))
-      |> expect(not_(to_have_role(by_text("Cast"), :link)))
+      |> assert(role(by_text("Cast"), :button))
+      |> refute(role(by_text("Cast"), :link))
     end
 
-    test "to_have_accessible_name matches strings, regular expressions and ignore_case" do
+    test "accessible_name matches strings, regular expressions and ignore_case" do
       button = by_role(:button)
 
       :playwright
       |> session_for_html(~s(<button aria-label="Cast spell">x</button>))
-      |> expect(to_have_accessible_name(button, "Cast spell"))
-      |> expect(to_have_accessible_name(button, ~r/^Cast/))
-      |> expect(to_have_accessible_name(button, "cast SPELL", ignore_case: true))
-      |> expect(not_(to_have_accessible_name(button, "Other")))
+      |> assert(accessible_name(button, "Cast spell"))
+      |> assert(accessible_name(button, ~r/^Cast/))
+      |> assert(accessible_name(button, "cast SPELL", ignore_case: true))
+      |> refute(accessible_name(button, "Other"))
     end
 
-    test "to_have_accessible_description reads the described-by text" do
+    test "accessible_description reads the described-by text" do
       field = by_label("Name")
 
       :playwright
       |> session_for_html(~s(<label>Name <input aria-describedby="hint"></label><p id="hint">Your full name</p>))
-      |> expect(to_have_accessible_description(field, "Your full name"))
-      |> expect(to_have_accessible_description(field, "your FULL name", ignore_case: true))
-      |> expect(not_(to_have_accessible_description(field, "Other")))
+      |> assert(accessible_description(field, "Your full name"))
+      |> assert(accessible_description(field, "your FULL name", ignore_case: true))
+      |> refute(accessible_description(field, "Other"))
     end
 
-    test "to_have_accessible_error_message reads the error message" do
+    test "accessible_error_message reads the error message" do
       field = by_label("Name")
 
       html =
@@ -149,26 +149,26 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
 
       :playwright
       |> session_for_html(html)
-      |> expect(to_have_accessible_error_message(field, "Too short"))
-      |> expect(to_have_accessible_error_message(field, ~r/short/))
-      |> expect(to_have_accessible_error_message(field, "TOO short", ignore_case: true))
-      |> expect(not_(to_have_accessible_error_message(field, "Other")))
+      |> assert(accessible_error_message(field, "Too short"))
+      |> assert(accessible_error_message(field, ~r/short/))
+      |> assert(accessible_error_message(field, "TOO short", ignore_case: true))
+      |> refute(accessible_error_message(field, "Other"))
     end
 
     test "fail naming the expectation" do
       session = session_for_html(:playwright, ~s(<button aria-label="Cast">x</button>))
 
       assert_raise ExUnit.AssertionError, ~r/to have accessible name "Other"/, fn ->
-        expect(session, to_have_accessible_name(by_role(:button), "Other", timeout: 100))
+        assert(session, accessible_name(by_role(:button), "Other", timeout: 100))
       end
 
       assert_raise ExUnit.AssertionError, ~r/to have role :link/, fn ->
-        expect(session, to_have_role(by_role(:button), :link, timeout: 100))
+        assert(session, role(by_role(:button), :link, timeout: 100))
       end
     end
   end
 
-  describe "to_have_screenshot" do
+  describe "match_screenshot" do
     @html ~s|<div id="box" style="width: 60px; height: 40px; background: rgb(0, 128, 0)"></div>|
 
     @tag :tmp_dir
@@ -177,17 +177,17 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       box = by_css("#box")
       session = session_for_html(:playwright, @html)
 
-      notice = ExUnit.CaptureIO.capture_io(fn -> expect(session, to_have_screenshot(box, path: path)) end)
+      notice = ExUnit.CaptureIO.capture_io(fn -> assert(session, match_screenshot(box, path: path)) end)
       assert notice =~ "A snapshot doesn't exist at #{path}, writing actual."
       baseline = File.read!(path)
 
-      expect(session, to_have_screenshot(box, path: path))
+      assert(session, match_screenshot(box, path: path))
       assert File.read!(path) == baseline
 
       paint(session, "rgb(200, 0, 0)")
 
       assert_raise ExUnit.AssertionError, ~r/to match the screenshot at/, fn ->
-        expect(session, to_have_screenshot(box, path: path))
+        assert(session, match_screenshot(box, path: path))
       end
 
       assert File.read!(path) == baseline
@@ -203,28 +203,28 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       session = session_for_html(:playwright, @html)
 
       assert_raise ExUnit.AssertionError, ~r/not .*to match the screenshot at/s, fn ->
-        expect(session, not_(to_have_screenshot(box, path: path)))
+        refute(session, match_screenshot(box, path: path))
       end
 
       refute File.exists?(path)
-      ExUnit.CaptureIO.capture_io(fn -> expect(session, to_have_screenshot(box, path: path)) end)
+      ExUnit.CaptureIO.capture_io(fn -> assert(session, match_screenshot(box, path: path)) end)
       paint(session, "rgb(200, 0, 0)")
-      expect(session, not_(to_have_screenshot(box, path: path, timeout: 2_000)))
+      refute(session, match_screenshot(box, path: path, timeout: 2_000))
     end
 
     @tag :tmp_dir
-    test "page_to_have_screenshot compares the page", %{tmp_dir: tmp_dir} do
+    test "page_match_screenshot compares the page", %{tmp_dir: tmp_dir} do
       path = Path.join(tmp_dir, "page.webp")
       session = session_for_html(:playwright, @html)
 
-      ExUnit.CaptureIO.capture_io(fn -> expect(session, page_to_have_screenshot(path: path)) end)
-      expect(session, page_to_have_screenshot(path: path, full_page: false, max_diff_pixels: 0))
+      ExUnit.CaptureIO.capture_io(fn -> assert(session, page_match_screenshot(path: path)) end)
+      assert(session, page_match_screenshot(path: path, full_page: false, max_diff_pixels: 0))
 
       assert File.exists?(path)
       paint(session, "rgb(200, 0, 0)")
 
       assert_raise ExUnit.AssertionError, ~r/active page to match the screenshot at/, fn ->
-        expect(session, page_to_have_screenshot(path: path))
+        assert(session, page_match_screenshot(path: path))
       end
     end
 
@@ -234,9 +234,9 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       box = by_css("#box")
       session = session_for_html(:playwright, @html)
 
-      ExUnit.CaptureIO.capture_io(fn -> expect(session, to_have_screenshot(box, path: path, mask: [box])) end)
+      ExUnit.CaptureIO.capture_io(fn -> assert(session, match_screenshot(box, path: path, mask: [box])) end)
       paint(session, "rgb(200, 0, 0)")
-      expect(session, to_have_screenshot(box, path: path, mask: [box]))
+      assert(session, match_screenshot(box, path: path, mask: [box]))
     end
 
     test "resolves name: through Playwright.Test's snapshot path" do
@@ -244,13 +244,13 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       on_exit(fn -> File.rm_rf!(Path.dirname(path)) end)
       session = session_for_html(:playwright, @html)
 
-      ExUnit.CaptureIO.capture_io(fn -> expect(session, to_have_screenshot(by_css("#box"), name: "fluffy-box.png")) end)
+      ExUnit.CaptureIO.capture_io(fn -> assert(session, match_screenshot(by_css("#box"), name: "fluffy-box.png")) end)
       assert File.exists?(path)
-      expect(session, to_have_screenshot(by_css("#box"), name: "fluffy-box.png"))
+      assert(session, match_screenshot(by_css("#box"), name: "fluffy-box.png"))
       paint(session, "rgb(200, 0, 0)")
 
       assert_raise ExUnit.AssertionError, ~r/to match the screenshot named "fluffy-box.png"/, fn ->
-        expect(session, to_have_screenshot(by_css("#box"), name: "fluffy-box.png"))
+        assert(session, match_screenshot(by_css("#box"), name: "fluffy-box.png"))
       end
     end
 
@@ -259,7 +259,7 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
 
       error =
         assert_raise ExUnit.AssertionError, fn ->
-          expect(session, not_(to_have_screenshot(by_css("#box"))))
+          refute(session, match_screenshot(by_css("#box")))
         end
 
       assert error.message =~ "to match the screenshot"
@@ -270,18 +270,18 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
     test "rejects timeout: :once, as a screenshot can't be taken at once", %{tmp_dir: tmp_dir} do
       path = Path.join(tmp_dir, "marauders-map.png")
       session = session_for_html(:playwright, @html)
-      ExUnit.CaptureIO.capture_io(fn -> expect(session, to_have_screenshot(by_css("#box"), path: path)) end)
+      ExUnit.CaptureIO.capture_io(fn -> assert(session, match_screenshot(by_css("#box"), path: path)) end)
 
-      for expectation <- [to_have_screenshot(by_css("#box"), path: path), page_to_have_screenshot(path: path)] do
+      for expectation <- [match_screenshot(by_css("#box"), path: path), page_match_screenshot(path: path)] do
         assert_raise ArgumentError, ~r/to_have_screenshot: timeout: :once checks once/, fn ->
-          expect(session, expectation, timeout: :once)
+          assert(session, expectation, timeout: :once)
         end
       end
     end
 
     test "rejects options that bypass tracking" do
       assert_raise NimbleOptions.ValidationError, ~r/unknown options.*:signal/, fn ->
-        to_have_screenshot(by_css("#box"), path: "x.png", signal: :none)
+        match_screenshot(by_css("#box"), path: "x.png", signal: :none)
       end
     end
 
@@ -314,26 +314,26 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       end
     end
 
-    test "to_match_aria_snapshot compares a locator or the page, negated" do
+    test "match_aria_snapshot compares a locator or the page, negated" do
       :playwright
       |> session_for_html(@html)
-      |> expect(to_match_aria_snapshot(by_css("#panel"), ~s(- button "Cast")))
-      |> expect(not_(to_match_aria_snapshot(by_css("#panel"), ~s(- button "Other"))))
-      |> expect(page_to_match_aria_snapshot(~s(- heading "Potions" [level=1])))
-      |> expect(not_(page_to_match_aria_snapshot(~s(- heading "Other"))))
+      |> assert(match_aria_snapshot(by_css("#panel"), ~s(- button "Cast")))
+      |> refute(match_aria_snapshot(by_css("#panel"), ~s(- button "Other")))
+      |> assert(page_match_aria_snapshot(~s(- heading "Potions" [level=1])))
+      |> refute(page_match_aria_snapshot(~s(- heading "Other")))
     end
 
-    test "to_match_aria_snapshot fails with the current snapshot when none is given" do
+    test "match_aria_snapshot fails with the current snapshot when none is given" do
       session = session_for_html(:playwright, @html)
 
       # As upstream, a new baseline waits out the timeout against an impossible match.
       assert_raise ExUnit.AssertionError, ~r/New snapshot:.*button "Cast"/s, fn ->
-        expect(session, to_match_aria_snapshot(by_css("#panel"), "", timeout: 100))
+        assert(session, match_aria_snapshot(by_css("#panel"), "", timeout: 100))
       end
     end
 
     @tag tmp_dir: true
-    test "to_match_aria_snapshot with path: writes a missing file, compares it and fails on a change", %{
+    test "match_aria_snapshot with path: writes a missing file, compares it and fails on a change", %{
       tmp_dir: tmp_dir
     } do
       session = session_for_html(:playwright, @html)
@@ -343,34 +343,34 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       # As upstream, writing a missing baseline waits out the timeout.
       ExUnit.CaptureIO.capture_io(fn ->
         session
-        |> expect(to_match_aria_snapshot(by_css("#panel"), path: file, timeout: 100))
-        |> expect(page_to_match_aria_snapshot(path: page_file, timeout: 100))
+        |> assert(match_aria_snapshot(by_css("#panel"), path: file, timeout: 100))
+        |> assert(page_match_aria_snapshot(path: page_file, timeout: 100))
       end)
 
       assert File.read!(file) =~ ~s(button "Cast")
       assert File.read!(page_file) =~ ~s(button "Cast")
 
       session
-      |> expect(to_match_aria_snapshot(by_css("#panel"), path: file))
-      |> expect(page_to_match_aria_snapshot(path: page_file))
+      |> assert(match_aria_snapshot(by_css("#panel"), path: file))
+      |> assert(page_match_aria_snapshot(path: page_file))
 
       changed = session_for_html(:playwright, String.replace(@html, "Cast", "Brew"))
 
       assert_raise ExUnit.AssertionError, ~r/to match the ARIA snapshot at .*panel\.aria\.yml/, fn ->
-        expect(changed, to_match_aria_snapshot(by_css("#panel"), path: file, timeout: 100))
+        assert(changed, match_aria_snapshot(by_css("#panel"), path: file, timeout: 100))
       end
 
       assert_raise ExUnit.AssertionError, ~r/active page to match the ARIA snapshot at .*page\.aria\.yml/, fn ->
-        expect(changed, page_to_match_aria_snapshot(path: page_file, timeout: 100))
+        assert(changed, page_match_aria_snapshot(path: page_file, timeout: 100))
       end
 
       # As in Playwright, an argument error is no failed assertion.
       assert_raise RuntimeError, ~r/not both/, fn ->
-        expect(session, to_match_aria_snapshot(by_css("#panel"), "- button", path: file))
+        assert(session, match_aria_snapshot(by_css("#panel"), "- button", path: file))
       end
     end
 
-    test "to_match_aria_snapshot fails naming the expectation" do
+    test "match_aria_snapshot fails naming the expectation" do
       session = session_for_html(:playwright, @html)
       path = Test.snapshot_path("fluffy-panel.aria.yml", kind: :aria)
       on_exit(fn -> File.rm_rf!(Path.dirname(path)) end)
@@ -378,15 +378,15 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       File.write!(path, ~s(- button "Other"))
 
       assert_raise ExUnit.AssertionError, ~r/to match the ARIA snapshot named "fluffy-panel.aria.yml"/, fn ->
-        expect(session, to_match_aria_snapshot(by_css("#panel"), name: "fluffy-panel.aria.yml", timeout: 100))
+        assert(session, match_aria_snapshot(by_css("#panel"), name: "fluffy-panel.aria.yml", timeout: 100))
       end
 
       assert_raise ExUnit.AssertionError, ~r/to match the ARIA snapshot/, fn ->
-        expect(session, to_match_aria_snapshot(by_css("#panel"), ~s(- button "Other"), timeout: 100))
+        assert(session, match_aria_snapshot(by_css("#panel"), ~s(- button "Other"), timeout: 100))
       end
 
       assert_raise ExUnit.AssertionError, ~r/active page to match the ARIA snapshot/, fn ->
-        expect(session, page_to_match_aria_snapshot(~s(- button "Other"), timeout: 100))
+        assert(session, page_match_aria_snapshot(~s(- button "Other"), timeout: 100))
       end
     end
   end
@@ -467,8 +467,8 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       |> session_for_html(~s(<p id="content">Content</p><p id="file">File</p>))
       |> Fluffy.Playwright.add_style_tag(content: "#content { color: rgb(1, 2, 3) }")
       |> Fluffy.Playwright.add_style_tag(path: file)
-      |> expect(to_have_css(by_css("#content"), "color", "rgb(1, 2, 3)"))
-      |> expect(to_have_css(by_css("#file"), "color", "rgb(4, 5, 6)"))
+      |> assert(css(by_css("#content"), "color", "rgb(1, 2, 3)"))
+      |> assert(css(by_css("#file"), "color", "rgb(4, 5, 6)"))
     end
 
     test "reject unknown options" do
@@ -643,7 +643,7 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       """)
 
       assert Fluffy.Playwright.drop(session, zone, %{data: %{"text/plain" => "dropped"}}) == session
-      expect(session, to_have_text(zone, "dropped"))
+      assert(session, text(zone, "dropped"))
     end
 
     test "is bounded" do
@@ -694,21 +694,21 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
 
     # As Playwright's frame.expect, a close fails the assertion, whenever it happens.
     test "a page closing while Fluffy adopts it fails an expectation" do
-      for expectation <- [to_be_visible(by_css("#never")), page_to_have_url("/never")] do
+      for expectation <- [visible(by_css("#never")), page_url("/never")] do
         popup = popup_showing(@closes_on_adoption)
 
         assert_raise ExUnit.AssertionError, ~r/Expected .*closed/is, fn ->
-          expect(popup, expectation, timeout: 10_000)
+          assert(popup, expectation, timeout: 10_000)
         end
       end
     end
 
     test "a page closing while an expectation waits fails it" do
-      for expectation <- [to_be_visible(by_css("#never")), page_to_have_url("/never")] do
+      for expectation <- [visible(by_css("#never")), page_url("/never")] do
         popup = closing_popup("<p>Harness</p>")
 
         assert_raise ExUnit.AssertionError, ~r/Expected .*closed/is, fn ->
-          expect(popup, expectation, timeout: 10_000)
+          assert(popup, expectation, timeout: 10_000)
         end
       end
     end
@@ -915,16 +915,16 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
       p = by_css("p")
 
       for expectation <- [
-            to_have_css(p, "color", "red"),
-            not_(to_have_css(p, "color", "red")),
-            to_have_js_property(p, "value", "x"),
-            to_have_screenshot(p, path: "x.png"),
-            page_to_have_screenshot(path: "x.png"),
-            to_have_accessible_error_message(p, "x"),
-            to_match_aria_snapshot(p, "- paragraph"),
-            page_to_match_aria_snapshot("- paragraph")
-          ] do
-        error = assert_raise Fluffy.CapabilityError, fn -> expect(session, expectation) end
+            css(p, "color", "red"),
+            js_property(p, "value", "x"),
+            match_screenshot(p, path: "x.png"),
+            page_match_screenshot(path: "x.png"),
+            accessible_error_message(p, "x"),
+            match_aria_snapshot(p, "- paragraph"),
+            page_match_aria_snapshot("- paragraph")
+          ],
+          run <- [&Fluffy.Assert.assert/2, &Fluffy.Assert.refute/2] do
+        error = assert_raise Fluffy.CapabilityError, fn -> run.(session, expectation) end
         assert error.driver == unquote(driver)
         assert Fluffy.Capability.status(error.capability, unquote(driver)) == :browser_only
       end

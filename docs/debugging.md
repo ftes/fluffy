@@ -8,8 +8,8 @@ test trace. The examples use the setup from [Your first test](usage.md#your-firs
 **Did the assertion fail?** `ExUnit.AssertionError` tells you which condition
 the page missed. On Playwright, read the received values, timeout and call log:
 these describe the check when it ran, without reconstructing a later DOM.
-On Phoenix, a failed `to_be_visible` assertion tells you whether the locator matched
-nothing or matched a hidden element. `to_be_attached` checks for a match regardless
+On Phoenix, a failed `visible` assertion tells you whether the locator matched
+nothing or matched a hidden element. `attached` checks for a match regardless
 of visibility: a failure reports a missing element or, when you expected no match,
 shows the element that matched. If a named role locator matched nothing,
 look for other accessible names for that role in the locator’s scope.

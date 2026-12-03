@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.StaticVisitTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.backends() do
@@ -13,7 +13,7 @@ defmodule Fluffy.Conformance.StaticVisitTest do
 
       session
       |> visit("/chamber")
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
   end
 end

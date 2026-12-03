@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.SessionRuntimeTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -33,10 +33,10 @@ defmodule Fluffy.Conformance.SessionRuntimeTest do
       fill(second, by_label("Name"), "Grace")
       select_option(second, by_label("Colour"), "Yellow")
 
-      expect(first, "Name" |> by_label() |> to_have_value("Hermione"))
-      expect(second, "Name" |> by_label() |> to_have_value("Grace"))
-      expect(first, "option:checked" |> by_css() |> by_text("Blue", exact: true) |> to_have_count(1))
-      expect(second, "option:checked" |> by_css() |> by_text("Yellow", exact: true) |> to_have_count(1))
+      assert(first, "Name" |> by_label() |> value("Hermione"))
+      assert(second, "Name" |> by_label() |> value("Grace"))
+      assert(first, "option:checked" |> by_css() |> by_text("Blue", exact: true) |> count(1))
+      assert(second, "option:checked" |> by_css() |> by_text("Yellow", exact: true) |> count(1))
     end
   end
 
@@ -47,24 +47,24 @@ defmodule Fluffy.Conformance.SessionRuntimeTest do
       page = Session.handle(session)
       visit(session, "/live/three-heads")
       click(session, by_role(:button, name: "Play the flute"))
-      expect(session, "Sleeping heads: 1" |> by_text() |> to_be_visible())
+      assert(session, "Sleeping heads: 1" |> by_text() |> visible())
       assert Session.handle(session) == page
       assert Page.url(page) =~ "/live/three-heads"
 
       visit(session, "/chamber")
       assert Session.handle(session) == page
       assert Page.url(page) =~ "/chamber"
-      expect(session, "The guardian sleeps" |> by_text() |> to_be_visible())
+      assert(session, "The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: driver
     test "a #{driver} session started in a Task belongs to the test" do
       # LiveViewTest starts LiveViews only from the test process, so the Task visits a static page.
       session = Task.await(Task.async(fn -> unquote(driver) |> start_session() |> visit("/chamber") end))
-      expect(session, "The guardian sleeps" |> by_text() |> to_be_visible())
+      assert(session, "The guardian sleeps" |> by_text() |> visible())
       visit(session, "/live/three-heads")
       click(session, by_role(:button, name: "Play the flute"))
-      expect(session, "Sleeping heads: 1" |> by_text() |> to_be_visible())
+      assert(session, "Sleeping heads: 1" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -74,7 +74,7 @@ defmodule Fluffy.Conformance.SessionRuntimeTest do
       Backend.close_session(first)
       assert_raise ArgumentError, ~r/session is closed/, fn -> Session.current_driver(first) end
       click(second, by_role(:button, name: "Play the flute"))
-      expect(second, "Sleeping heads: 1" |> by_text() |> to_be_visible())
+      assert(second, "Sleeping heads: 1" |> by_text() |> visible())
     end
   end
 
@@ -88,8 +88,8 @@ defmodule Fluffy.Conformance.SessionRuntimeTest do
     click(other_session, by_role(:button, name: "Play the flute"))
     assert current_page(session) == main
     assert current_page(other_session) == other
-    expect(session, "The guardian sleeps" |> by_text() |> to_be_visible())
-    expect(other_session, "Sleeping heads: 1" |> by_text() |> to_be_visible())
+    assert(session, "The guardian sleeps" |> by_text() |> visible())
+    assert(other_session, "Sleeping heads: 1" |> by_text() |> visible())
 
     foreign = :playwright |> start_session() |> current_page()
     assert_raise ArgumentError, ~r/different session/, fn -> switch_page(session, foreign) end
@@ -113,7 +113,7 @@ defmodule Fluffy.Conformance.SessionRuntimeTest do
     assert :ok = Playwright.Page.close(Session.page_state(other).page)
     assert_raise ArgumentError, ~r/closed/, fn -> Page.url(closed) end
     visit(session, "/chamber")
-    expect(session, "The guardian sleeps" |> by_text() |> to_be_visible())
+    assert(session, "The guardian sleeps" |> by_text() |> visible())
   end
 
   for close <- [:fluffy, :native] do
@@ -133,7 +133,7 @@ defmodule Fluffy.Conformance.SessionRuntimeTest do
       click(session, by_role(:link, name: "Open"))
       opener = current_page(session)
       child = switch_page(session, await(pending))
-      expect(child, page_to_have_opener(opener))
+      assert(child, page_opener(opener))
 
       case unquote(close) do
         :fluffy ->
@@ -144,13 +144,13 @@ defmodule Fluffy.Conformance.SessionRuntimeTest do
       end
 
       assert_eventually(fn -> Page.opener(current_page(child)) == nil end)
-      expect(child, page_to_have_opener(nil))
-      expect(child, not_(page_to_have_opener(opener)))
+      assert(child, page_opener(nil))
+      refute(child, page_opener(opener))
       assert_raise ArgumentError, ~r/closed/, fn -> Page.url(opener) end
 
       # Creating a new page must not restore a closed opener.
       new_page(child)
-      expect(child, page_to_have_opener(nil))
+      assert(child, page_opener(nil))
     end
   end
 
@@ -177,7 +177,7 @@ defmodule Fluffy.Conformance.SessionRuntimeTest do
     session
     |> switch_page(discovered)
     |> visit("/chamber")
-    |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+    |> assert("The guardian sleeps" |> by_text() |> visible())
 
     assert Page.url(discovered) =~ "/chamber"
     assert current_page(session) == main

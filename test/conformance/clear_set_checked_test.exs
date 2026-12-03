@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ClearSetCheckedTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.html() do
@@ -14,8 +14,8 @@ defmodule Fluffy.Conformance.ClearSetCheckedTest do
         session
         |> clear(by_label("Name"))
         |> clear(by_label("Notes"))
-        |> expect(to_have_value(by_label("Name"), ""))
-        |> expect(to_have_value(by_label("Notes"), ""))
+        |> assert(value(by_label("Name"), ""))
+        |> assert(value(by_label("Notes"), ""))
       end)
     end
 
@@ -29,7 +29,7 @@ defmodule Fluffy.Conformance.ClearSetCheckedTest do
           assert error.operation == :clear
         end
 
-        expect(session, to_have_value(by_label("Sealed"), "Ron"))
+        assert(session, value(by_label("Sealed"), "Ron"))
       end)
     end
 
@@ -41,13 +41,13 @@ defmodule Fluffy.Conformance.ClearSetCheckedTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> set_checked(checkbox, true)
-        |> expect(to_be_checked(checkbox))
+        |> assert(checked(checkbox))
         |> set_checked(checkbox, true)
-        |> expect(to_be_checked(checkbox))
+        |> assert(checked(checkbox))
         |> set_checked(checkbox, false)
-        |> expect(not_(to_be_checked(checkbox)))
+        |> refute(checked(checkbox))
         |> set_checked(checkbox, false)
-        |> expect(not_(to_be_checked(checkbox)))
+        |> refute(checked(checkbox))
       end)
     end
 
@@ -73,14 +73,14 @@ defmodule Fluffy.Conformance.ClearSetCheckedTest do
       |> start_session()
       |> visit("/live/potions")
       |> fill(by_label("First ingredient"), "ash")
-      |> expect(to_be_visible(by_text("Last first: ash")))
+      |> assert(visible(by_text("Last first: ash")))
       |> clear(by_label("First ingredient"))
-      |> expect(to_be_visible(by_text("Last first:", exact: true)))
-      |> expect(to_have_value(by_label("First ingredient"), ""))
+      |> assert(visible(by_text("Last first:", exact: true)))
+      |> assert(value(by_label("First ingredient"), ""))
       |> set_checked(by_label("Enabled"), true)
-      |> expect(to_be_checked(by_label("Enabled")))
+      |> assert(checked(by_label("Enabled")))
       |> set_checked(by_label("Enabled"), false)
-      |> expect(not_(to_be_checked(by_label("Enabled"))))
+      |> refute(checked(by_label("Enabled")))
     end
   end
 
@@ -126,11 +126,11 @@ defmodule Fluffy.Conformance.ClearSetCheckedTest do
     with_html(:playwright, html, fn session ->
       session
       |> clear(by_label("Name"), force: true)
-      |> expect(to_have_value(by_label("Name"), ""))
+      |> assert(value(by_label("Name"), ""))
       |> set_checked(checkbox, true, trial: true)
-      |> expect(not_(to_be_checked(checkbox)))
+      |> refute(checked(checkbox))
       |> set_checked(checkbox, true, force: true)
-      |> expect(to_be_checked(checkbox))
+      |> assert(checked(checkbox))
     end)
   end
 

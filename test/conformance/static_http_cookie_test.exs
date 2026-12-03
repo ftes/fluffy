@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.StaticHTTPCookieTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.HTTPFixtures
@@ -21,7 +21,7 @@ defmodule Fluffy.Conformance.StaticHTTPCookieTest do
       visit(session, HTTPFixtures.path(fixture, "/delete"))
       visit(session, HTTPFixtures.path(fixture, "/after-delete"))
 
-      expect(session, "Cookie observation" |> by_text() |> to_be_visible())
+      assert(session, "Cookie observation" |> by_text() |> visible())
 
       [_set, outside, account, replace, replaced, delete, deleted] =
         HTTPFixtures.requests(fixture)

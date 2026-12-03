@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveRetryTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   # Firefox dispatches input for one page of the shared browser at a time, so
@@ -11,15 +11,15 @@ defmodule Fluffy.Conformance.LiveRetryTest do
 
   for driver <- Drivers.backends() do
     @tag driver: driver
-    test "to_be_enabled waits for an absent button to appear with #{driver}", %{driver: driver} do
+    test "enabled waits for an absent button to appear with #{driver}", %{driver: driver} do
       button = by_role(:button, name: "Appearing action")
 
       driver
       |> start_session()
       |> visit("/live/action-retries")
-      |> expect(to_have_count(button, 0))
+      |> assert(count(button, 0))
       |> click(by_role(:button, name: "Release appearing button"))
-      |> expect(to_be_enabled(button), timeout: @action_timeout)
+      |> assert(enabled(button), timeout: @action_timeout)
     end
 
     @tag driver: driver
@@ -28,8 +28,8 @@ defmodule Fluffy.Conformance.LiveRetryTest do
 
       session
       |> visit("/live/async?delay=40")
-      |> expect("Status: ready" |> by_text() |> to_be_visible(), timeout: 1_000)
-      |> expect(:button |> by_role(name: "Appeared") |> to_have_count(1), timeout: 1_000)
+      |> assert("Status: ready" |> by_text() |> visible(), timeout: 1_000)
+      |> assert(:button |> by_role(name: "Appeared") |> count(1), timeout: 1_000)
     end
 
     @tag driver: driver
@@ -39,7 +39,7 @@ defmodule Fluffy.Conformance.LiveRetryTest do
       session
       |> visit("/live/async?delay=40")
       |> click(by_role(:button, name: "Appeared"), timeout: @action_timeout)
-      |> expect("Activated" |> by_text() |> to_be_visible(), timeout: @action_timeout)
+      |> assert("Activated" |> by_text() |> visible(), timeout: @action_timeout)
     end
   end
 
@@ -50,40 +50,42 @@ defmodule Fluffy.Conformance.LiveRetryTest do
       seal = by_css("#sealed")
       supplies = by_css("#supplies")
 
-      for expectation <- [
-            to_be_enabled(by_role(:button, name: "Read the letter")),
-            to_be_editable(recipient),
-            to_be_checked(seal),
-            not_(to_be_checked(seal, checked: false)),
-            to_have_value(recipient, "Harry"),
-            to_have_values(supplies, ["wand", "robes"]),
-            not_(to_have_values(supplies, []))
+      read_letter = by_role(:button, name: "Read the letter")
+
+      for {locator, expectation, negated?} <- [
+            {read_letter, enabled(read_letter), false},
+            {recipient, editable(recipient), false},
+            {seal, checked(seal), false},
+            {seal, checked(seal, checked: false), true},
+            {recipient, value(recipient, "Harry"), false},
+            {supplies, values(supplies, ["wand", "robes"]), false},
+            {supplies, values(supplies, []), true}
           ] do
         topic = "owlery-#{System.unique_integer([:positive])}"
         session = driver |> start_session() |> visit("/live/owlery?topic=#{topic}")
-        {:locator, locator} = expectation.target
-        expect(session, to_have_count(locator, 0))
-        expect_after_owl(driver, session, expectation, topic)
-        expect(session, to_have_count(locator, 1))
+        assert(session, count(locator, 0))
+        assert_after_owl(driver, session, expectation, topic, negated?)
+        assert(session, count(locator, 1))
       end
     end
   end
 
-  defp expect_after_owl(:playwright, session, expectation, topic) do
+  defp assert_after_owl(:playwright, session, expectation, topic, negated?) do
     {:ok, _timer} = :timer.apply_after(100, Phoenix.PubSub, :broadcast, [Fluffy.TestPubSub, topic, :owl])
-    expect(session, expectation, timeout: @action_timeout)
+    run = assertion(negated?)
+    run.(session, expectation, timeout: @action_timeout)
   end
 
-  defp expect_after_owl(:phoenix, session, expectation, topic) do
+  defp assert_after_owl(:phoenix, session, expectation, topic, negated?) do
     caller = self()
     matcher = {Fluffy.Driver.Phoenix.ClientDOM.Expectation, :evaluate, 2}
-    unsuccessful = expectation.negated?
+    run = assertion(negated?)
 
     # Only the owl can mount the control. Release it after this assertion's first
-    # unsuccessful evaluation, even if the test process is paused before expect.
+    # unsuccessful evaluation, even if the test process is paused before the assertion.
     release =
       Task.async(fn ->
-        assert_receive {:trace, ^caller, :return_from, ^matcher, {^unsuccessful, _actual}}, 5_000
+        assert_receive {:trace, ^caller, :return_from, ^matcher, {^negated?, _actual}}, 5_000
         Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, :owl)
       end)
 
@@ -92,12 +94,15 @@ defmodule Fluffy.Conformance.LiveRetryTest do
     try do
       1 = :trace.function(trace, matcher, [{:_, [], [{:return_trace}]}], [])
       1 = :trace.process(trace, caller, true, [:call, :arity])
-      expect(session, expectation, timeout: @action_timeout)
+      run.(session, expectation, timeout: @action_timeout)
       assert :ok = Task.await(release)
     after
       :trace.session_destroy(trace)
     end
   end
+
+  defp assertion(false), do: &Fluffy.Assert.assert/3
+  defp assertion(true), do: &Fluffy.Assert.refute/3
 
   test "a Live timeout reports the latest rendered text" do
     session = start_session(:phoenix)
@@ -106,7 +111,7 @@ defmodule Fluffy.Conformance.LiveRetryTest do
       assert_raise ExUnit.AssertionError, fn ->
         session
         |> visit("/live/async?delay=20")
-        |> expect("Status: impossible" |> by_text() |> to_be_visible(), timeout: 300)
+        |> assert("Status: impossible" |> by_text() |> visible(), timeout: 300)
       end
 
     assert error.message =~ "Status: impossible"

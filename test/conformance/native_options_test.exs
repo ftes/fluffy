@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.NativeOptionsTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Options
@@ -50,16 +50,16 @@ defmodule Fluffy.Conformance.NativeOptionsTest do
     test "state flags and ignore_case mirror Playwright with #{driver}" do
       unquote(driver)
       |> session_for_html(@states)
-      |> expect(to_be_enabled(by_role(:button, name: "Locked"), enabled: false))
-      |> expect(to_be_editable(by_label("Sealed"), editable: false))
-      |> expect(to_be_visible(by_text("Secret"), visible: false))
-      |> expect(not_(to_be_visible(by_role(:button, name: "Locked"), visible: false)))
+      |> assert(enabled(by_role(:button, name: "Locked"), enabled: false))
+      |> assert(editable(by_label("Sealed"), editable: false))
+      |> assert(visible(by_text("Secret"), visible: false))
+      |> refute(visible(by_role(:button, name: "Locked"), visible: false))
 
       unquote(driver)
       |> visited_session("/stage")
-      |> expect(page_to_have_url("/STAGE", ignore_case: true))
-      |> expect(page_to_have_url(~r/STAGE$/, ignore_case: true))
-      |> expect(not_(page_to_have_url(~r/STAGE$/i, ignore_case: false)))
+      |> assert(page_url("/STAGE", ignore_case: true))
+      |> assert(page_url(~r/STAGE$/, ignore_case: true))
+      |> refute(page_url(~r/STAGE$/i, ignore_case: false))
     end
   end
 
@@ -71,9 +71,9 @@ defmodule Fluffy.Conformance.NativeOptionsTest do
 
       unquote(driver)
       |> visited_session(path)
-      |> expect(page_to_have_url(&String.ends_with?(&1.path, path), ignore_case: true))
-      |> expect(not_(page_to_have_url(&String.ends_with?(&1.path, upper), ignore_case: true)))
-      |> expect(page_to_have_url(&String.ends_with?(&1.path, path), ignore_case: false))
+      |> assert(page_url(&String.ends_with?(&1.path, path), ignore_case: true))
+      |> refute(page_url(&String.ends_with?(&1.path, upper), ignore_case: true))
+      |> assert(page_url(&String.ends_with?(&1.path, path), ignore_case: false))
     end
   end
 
@@ -82,9 +82,9 @@ defmodule Fluffy.Conformance.NativeOptionsTest do
     with_session(:playwright, fn session ->
       session
       |> click(by_role(:button, name: "Cast"), trial: true)
-      |> expect(to_be_visible(by_role(:button, name: "Cast")))
+      |> assert(visible(by_role(:button, name: "Cast")))
       |> click(by_role(:button, name: "Cast"), modifiers: [:shift])
-      |> expect(to_be_visible(by_role(:button, name: "shift")))
+      |> assert(visible(by_role(:button, name: "shift")))
     end)
   end
 
@@ -98,9 +98,9 @@ defmodule Fluffy.Conformance.NativeOptionsTest do
     :playwright
     |> session_for_html(pad)
     |> click(pad_locator)
-    |> expect(to_have_text(pad_locator, "40,20"))
+    |> assert(text(pad_locator, "40,20"))
     |> click(pad_locator, position: %{x: 5, y: 7})
-    |> expect(to_have_text(pad_locator, "5,7"))
+    |> assert(text(pad_locator, "5,7"))
   end
 
   for driver <- Drivers.phoenix() do

@@ -46,31 +46,6 @@ defmodule Fluffy.RegistrationNativeTest do
   end
 end
 
-defmodule Fluffy.RegistrationPhoenixTestFacadeTest do
-  # The facade's names don't clash with what Playwright.Test imports.
-  use ExUnit.Case, async: true
-  use Playwright.Test
-
-  import Fluffy.PhoenixTest
-
-  setup context do
-    %{session: start_session(context[:backend] || :phoenix)}
-  end
-
-  test "runs a Phoenix facade session", %{session: session} do
-    session
-    |> visit("/live/fluffy")
-    |> assert_has("body", text: "Guardian head count: 0")
-  end
-
-  @tag backend: :playwright
-  test "runs a Playwright facade session", %{session: session} do
-    session
-    |> visit("/live/fluffy")
-    |> assert_has("body", text: "Guardian head count: 0")
-  end
-end
-
 defmodule Fluffy.RegistrationTest.FeatureCase do
   # The recommended template: registered in its body, before its own setups, and again in
   # `using`, which only brings the `test` macro then.

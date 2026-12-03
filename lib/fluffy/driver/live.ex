@@ -6,6 +6,7 @@ defmodule Fluffy.Driver.Live do
   import Fluffy.Driver.Phoenix.HTML.Semantics, only: [attribute: 2]
   import Phoenix.LiveViewTest, except: [open_browser: 1, open_browser: 2]
 
+  alias Fluffy.Assertion
   alias Fluffy.Deadline
   alias Fluffy.Driver.Live.ActionResolver
   alias Fluffy.Driver.Live.ActionScope
@@ -20,7 +21,6 @@ defmodule Fluffy.Driver.Live do
   alias Fluffy.Driver.Phoenix.ClientDOM
   alias Fluffy.Driver.Phoenix.Form
   alias Fluffy.Driver.Phoenix.HTML.Target
-  alias Fluffy.Expect
   alias Fluffy.Internal.Navigation
   alias Fluffy.Internal.Navigation.Redirect
   alias Fluffy.Internal.Navigation.Submission
@@ -42,7 +42,7 @@ defmodule Fluffy.Driver.Live do
     do: Fluffy.Driver.Phoenix.Validation.validate_operation!(session, operation, arguments)
 
   @impl true
-  def expect(%Session{} = session, %Expect{} = expectation) do
+  def expect(%Session{} = session, %Assertion{} = expectation) do
     deadline = deadline(expectation.options)
 
     # An expectation goes on on the page a navigation landed on, like an
@@ -564,12 +564,12 @@ defmodule Fluffy.Driver.Live do
     {:return, result, reconcile_unwrapped(session, state.client_dom)}
   end
 
-  defp evaluate_expectation(%Session{} = session, %Expect{target: :page, kind: :url, expected: expected}) do
+  defp evaluate_expectation(%Session{} = session, %Assertion{target: :page, kind: :url, expected: expected}) do
     actual = Session.current_page(session).url
-    {:ok, Expect.Internal.url_matches?(expected, Session.context(session).base_url, actual), actual}
+    {:ok, Assertion.Internal.url_matches?(expected, Session.context(session).base_url, actual), actual}
   end
 
-  defp evaluate_expectation(%Session{} = session, %Expect{} = expectation) do
+  defp evaluate_expectation(%Session{} = session, %Assertion{} = expectation) do
     {passed?, actual} = ClientDOM.Expectation.evaluate(client_dom(session), expectation)
 
     {:ok, passed?, actual}
@@ -701,7 +701,9 @@ defmodule Fluffy.Driver.Live do
 
   defp deadline(options), do: options |> Timeouts.get(&Timeouts.phoenix/0) |> TestTimeout.deadline()
 
-  defp put_timeout(%Expect{} = expectation, timeout), do: Expect.Internal.merge_options(expectation, timeout: timeout)
+  defp put_timeout(%Assertion{} = expectation, timeout),
+    do: Assertion.Internal.merge_options(expectation, timeout: timeout)
+
   defp put_timeout(options, timeout), do: Keyword.put(options, :timeout, timeout)
 
   defp raise_navigated_away(operation, arguments, deadline) do

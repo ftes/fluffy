@@ -1,9 +1,8 @@
-defmodule Fluffy.Expect.Internal do
+defmodule Fluffy.Assertion.Internal do
   @moduledoc false
-  # Builds, matches and describes `Fluffy.Expect` values, outside the module that
-  # `import Fluffy.Expect` brings into tests.
+  # Builds, matches and describes `Fluffy.Assertion` values for the assertion API and drivers.
 
-  alias Fluffy.Expect
+  alias Fluffy.Assertion
   alias Fluffy.Locator
   alias Fluffy.Options
   # StringUtils is internal to Playwright, which is pinned.
@@ -40,7 +39,7 @@ defmodule Fluffy.Expect.Internal do
   def compile(expected), do: expected
 
   @doc """
-  Whether `url` matches a `page_to_have_url/2` expectation on the Phoenix drivers, as in
+  Whether `url` matches a `Fluffy.Assert.page_url/2` expectation on the Phoenix drivers, as in
   Playwright's `toHaveURL`: a string resolved against `base_url` equals the URL, a
   regular expression matches it, and a predicate gets it as a `%URI{}`. `ignore_case:` compares
   strings and predicate URLs in lower case and overrides a regular expression's `i` flag.
@@ -87,7 +86,7 @@ defmodule Fluffy.Expect.Internal do
 
   @doc "An expectation with validated shared options."
   def new(target, kind, expected, options \\ []) when is_atom(kind) and is_list(options) do
-    %Expect{
+    %Assertion{
       target: target,
       kind: kind,
       expected: expected,
@@ -96,24 +95,24 @@ defmodule Fluffy.Expect.Internal do
   end
 
   @doc "Negates `expectation`."
-  def negate(%Expect{} = expectation) do
+  def negate(%Assertion{} = expectation) do
     %{expectation | negated?: not expectation.negated?}
   end
 
   @doc "Merges validated shared options into `expectation`."
-  def merge_options(%Expect{} = expectation, options) when is_list(options) do
+  def merge_options(%Assertion{} = expectation, options) when is_list(options) do
     %{expectation | options: Keyword.merge(expectation.options, validate_options!(options))}
   end
 
   @doc "Describes `expectation` for failure messages."
-  def describe(%Expect{} = expectation) do
+  def describe(%Assertion{} = expectation) do
     expectation
     |> positive_description()
     |> maybe_negated(expectation.negated?)
   end
 
   @doc "Raises the failure of `expectation` unless `passed?`, negated as `expectation` is."
-  def assert!(%Expect{} = expectation, passed?, actual) do
+  def assert!(%Assertion{} = expectation, passed?, actual) do
     if passed? == expectation.negated? do
       raise ExUnit.AssertionError, message: failure_message(expectation, actual)
     end
@@ -122,40 +121,40 @@ defmodule Fluffy.Expect.Internal do
   end
 
   @doc "The failure message of `expectation` when it got `actual`."
-  def failure_message(%Expect{} = expectation, {:diagnostic, format}),
+  def failure_message(%Assertion{} = expectation, {:diagnostic, format}),
     do: "Expected #{describe(expectation)}\n#{format.()}"
 
-  def failure_message(%Expect{} = expectation, actual), do: "Expected #{describe(expectation)}, got #{inspect(actual)}"
+  def failure_message(%Assertion{} = expectation, actual), do: "Expected #{describe(expectation)}, got #{inspect(actual)}"
 
   defp validate_options!(options), do: Options.validate_expectation!(options)
 
-  defp positive_description(%Expect{description: description}) when is_binary(description), do: description
+  defp positive_description(%Assertion{description: description}) when is_binary(description), do: description
 
-  defp positive_description(%Expect{target: {:locator, locator}, kind: kind, expected: expected}) do
+  defp positive_description(%Assertion{target: {:locator, locator}, kind: kind, expected: expected}) do
     "#{Locator.Internal.describe(locator)} #{locator_matcher_description(kind, expected)}"
   end
 
-  defp positive_description(%Expect{target: :page, kind: :url, expected: {expected, options}}) do
+  defp positive_description(%Assertion{target: :page, kind: :url, expected: {expected, options}}) do
     "active page to have URL #{inspect(expected)}#{ignoring_case(options)}"
   end
 
-  defp positive_description(%Expect{target: :page, kind: :title, expected: expected}) do
+  defp positive_description(%Assertion{target: :page, kind: :title, expected: expected}) do
     "active page to have title #{inspect(expected)}"
   end
 
-  defp positive_description(%Expect{target: :page, kind: :opener, expected: expected}) do
+  defp positive_description(%Assertion{target: :page, kind: :opener, expected: expected}) do
     "active page to have opener #{inspect(expected)}"
   end
 
-  defp positive_description(%Expect{kind: :pass}), do: "the block to pass"
+  defp positive_description(%Assertion{kind: :pass}), do: "the block to pass"
 
-  defp positive_description(%Expect{kind: :poll}), do: "the polled value to pass the assertion"
+  defp positive_description(%Assertion{kind: :poll}), do: "the polled value to pass the assertion"
 
-  defp positive_description(%Expect{target: :page, kind: :screenshot, expected: options}) do
+  defp positive_description(%Assertion{target: :page, kind: :screenshot, expected: options}) do
     "active page to match the screenshot#{snapshot_file(options)}"
   end
 
-  defp positive_description(%Expect{target: :page, kind: :aria_snapshot, expected: expected}) do
+  defp positive_description(%Assertion{target: :page, kind: :aria_snapshot, expected: expected}) do
     "active page #{locator_matcher_description(:aria_snapshot, expected)}"
   end
 

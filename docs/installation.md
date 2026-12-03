@@ -342,12 +342,10 @@ that inherit the context's timeouts. Browser assertions default to five seconds.
 Without an action or navigation timeout the ExUnit test timeout bounds the
 wait (60 seconds by default).
 
-Native assertions and event waits accept `timeout: :once` for an immediate check.
+Assertions and event waits accept `timeout: :once` for an immediate check.
 Playwright actions, locator waits and screenshot assertions reject `:once`.
 Use `:infinity` for no operation deadline; the test deadline still applies.
-Native calls reject `timeout: 0`. In Playwright configuration `0` means no limit;
-[PhoenixTest facade assertions](migration-from-phoenix-test.md#what-stays-familiar-and-what-to-check)
-use it for an immediate check.
+Fluffy calls reject `timeout: 0`. In Playwright configuration `0` means no limit.
 
 The wait for a LiveView to connect shares the navigation timeout. Fluffy's
 document checks around a browser operation share its timeout but get at least

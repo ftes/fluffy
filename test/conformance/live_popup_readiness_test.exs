@@ -1,13 +1,12 @@
 defmodule Fluffy.Conformance.LivePopupReadinessTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
   alias Fluffy.Event
-  alias Fluffy.Expect
 
   @tag driver: :playwright
   test "actions on an awaited popup wait for its LiveView connection" do
@@ -26,7 +25,7 @@ defmodule Fluffy.Conformance.LivePopupReadinessTest do
 
     :ok = Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, {:redirect_ready, message})
 
-    expect(session, "Broadcast: #{message}" |> by_text(exact: true) |> Expect.to_be_visible())
+    assert(session, "Broadcast: #{message}" |> by_text(exact: true) |> visible())
   end
 
   # Only a popup opened with a URL keeps its about:blank window for the
@@ -49,12 +48,12 @@ defmodule Fluffy.Conformance.LivePopupReadinessTest do
     pending = wait_for(session, Event.popup())
     click(session, by_role(:button, name: "Open blank popup"))
     popup = switch_page(session, await(pending))
-    expect(popup, page_to_have_url("about:blank"))
+    assert(popup, page_url("about:blank"))
 
     click(session, by_role(:button, name: "Navigate popup"))
-    expect(popup, page_to_have_url(~r/redirect-ready/))
+    assert(popup, page_url(~r/redirect-ready/))
     :ok = Phoenix.PubSub.broadcast(Fluffy.TestPubSub, topic, {:redirect_ready, message})
 
-    expect(popup, "Broadcast: #{message}" |> by_text(exact: true) |> Expect.to_be_visible())
+    assert(popup, "Broadcast: #{message}" |> by_text(exact: true) |> visible())
   end
 end

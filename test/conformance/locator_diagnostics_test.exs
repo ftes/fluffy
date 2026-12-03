@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LocatorDiagnosticsTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.html() do
@@ -16,7 +16,7 @@ defmodule Fluffy.Conformance.LocatorDiagnosticsTest do
 
       error =
         assert_raise ExUnit.AssertionError, fn ->
-          expect(session, :button |> by_role(name: "Save") |> to_have_count(1), timeout: 1_000)
+          assert(session, :button |> by_role(name: "Save") |> count(1), timeout: 1_000)
         end
 
       assert error.message =~ "by_role(:button, name: \"Save\")"
@@ -37,7 +37,7 @@ defmodule Fluffy.Conformance.LocatorDiagnosticsTest do
         session_for_html(unquote(driver), "<button>Save</button>")
 
       assert_raise NimbleOptions.ValidationError, ~r/unknown options.*:eventually/, fn ->
-        expect(session, :button |> by_role(name: "Save") |> to_have_count(1), eventually: true)
+        assert(session, :button |> by_role(name: "Save") |> count(1), eventually: true)
       end
     end
   end
@@ -77,11 +77,11 @@ defmodule Fluffy.Conformance.LocatorDiagnosticsTest do
   test "visibility failures distinguish a hidden match from a missing element" do
     session = session_for_html(:static, ~s(<button hidden>Stupefy</button>))
 
-    hidden = assert_raise ExUnit.AssertionError, fn -> expect(session, to_be_visible(by_css("button"))) end
+    hidden = assert_raise ExUnit.AssertionError, fn -> assert(session, visible(by_css("button"))) end
     assert hidden.message =~ "Matched a hidden element: <button hidden"
     assert hidden.message =~ "Stupefy</button>"
 
-    missing = assert_raise ExUnit.AssertionError, fn -> expect(session, not_(to_be_hidden(by_css("a")))) end
+    missing = assert_raise ExUnit.AssertionError, fn -> refute(session, hidden(by_css("a"))) end
     assert missing.message =~ "No element matched."
     refute missing.message =~ "Matched a hidden element"
   end
@@ -97,7 +97,7 @@ defmodule Fluffy.Conformance.LocatorDiagnosticsTest do
     role = by_role(:button, "Expelliarmus")
 
     for locator <- [by_role(scope, :button, "Expelliarmus"), within(role, scope)] do
-      error = assert_raise ExUnit.AssertionError, fn -> expect(session, to_be_visible(locator)) end
+      error = assert_raise ExUnit.AssertionError, fn -> assert(session, visible(locator)) end
       assert error.message =~ Fluffy.Locator.Internal.describe(locator)
       assert error.message =~ ~s(Other button names in scope: "Lumos")
       refute error.message =~ "Cast"
@@ -122,6 +122,6 @@ defmodule Fluffy.Conformance.LocatorDiagnosticsTest do
 
     static_session = session_for_html(:static, html)
 
-    expect(static_session, to_have_count(locator, 1))
+    assert(static_session, count(locator, 1))
   end
 end

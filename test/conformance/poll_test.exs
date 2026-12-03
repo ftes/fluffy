@@ -1,14 +1,13 @@
 defmodule Fluffy.Conformance.PollTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
+  # Each test changes the page or app state from its callback's second attempt, so the first
+  # attempt fails whatever the machine's speed, and a later one passes.
   import Fluffy.Locator
 
   alias Fluffy.Support.Repo
-
-  # Each test changes the page or app state from its callback's second attempt, so the first
-  # attempt fails whatever the machine's speed, and a later one passes.
 
   describe "a LiveView page that changes between attempts" do
     for driver <- [:live, :playwright] do
@@ -37,12 +36,12 @@ defmodule Fluffy.Conformance.PollTest do
 
             session
             |> click(by_role(:button, name: "Read the letter"), timeout: 100)
-            |> expect(to_be_visible(by_text("You have been accepted at Hogwarts")), timeout: :once)
+            |> assert(visible(by_text("You have been accepted at Hogwarts")), timeout: :once)
           end)
 
         assert %Fluffy.Session{} = session
         assert attempt.() > 2
-        expect(session, to_have_text(by_css("#letters"), "Letters: 1"))
+        assert(session, text(by_css("#letters"), "Letters: 1"))
       end
 
       @tag driver: driver
@@ -79,7 +78,7 @@ defmodule Fluffy.Conformance.PollTest do
       end
 
       @tag driver: driver
-      test "an expect inside to_pass! waits its own timeout on each attempt with #{driver}", %{driver: driver} do
+      test "a Fluffy assertion inside to_pass! waits its own timeout on each attempt with #{driver}", %{driver: driver} do
         {session, attempt} = visit_owlery(driver)
         started = System.monotonic_time(:millisecond)
 
@@ -88,7 +87,7 @@ defmodule Fluffy.Conformance.PollTest do
             Playwright.Expect.to_pass!(
               fn ->
                 attempt.()
-                expect(session, to_be_visible(by_text("A howler")), timeout: 600)
+                assert(session, visible(by_text("A howler")), timeout: 600)
               end,
               timeout: 200
             )
@@ -103,23 +102,23 @@ defmodule Fluffy.Conformance.PollTest do
     end
   end
 
-  describe "to_pass and poll in a pipeline on a LiveView page" do
+  describe "pass and poll in a pipeline on a LiveView page" do
     for driver <- [:live, :playwright] do
       @tag driver: driver
-      test "to_pass retries a block and returns a usable session with #{driver}", %{driver: driver} do
+      test "pass retries a block and returns a usable session with #{driver}", %{driver: driver} do
         {session, attempt} = visit_owlery(driver)
 
         session
-        |> expect(
-          to_pass(fn session ->
+        |> assert(
+          pass(fn session ->
             attempt.()
 
             session
             |> click(by_role(:button, name: "Read the letter"), timeout: 100)
-            |> expect(to_be_visible(by_text("You have been accepted at Hogwarts")), timeout: :once)
+            |> assert(visible(by_text("You have been accepted at Hogwarts")), timeout: :once)
           end)
         )
-        |> expect(to_have_text(by_css("#letters"), "Letters: 1"))
+        |> assert(text(by_css("#letters"), "Letters: 1"))
 
         assert attempt.() > 2
       end
@@ -129,7 +128,7 @@ defmodule Fluffy.Conformance.PollTest do
         {session, attempt} = visit_owlery(driver)
 
         returned =
-          expect(
+          assert(
             session,
             poll(
               fn session ->
@@ -145,11 +144,11 @@ defmodule Fluffy.Conformance.PollTest do
       end
 
       @tag driver: driver
-      test "a failing to_pass raises its last attempt's error with #{driver}", %{driver: driver} do
+      test "a failing pass raises its last attempt's error with #{driver}", %{driver: driver} do
         {session, _attempt} = visit_owlery(driver)
-        block = fn session -> expect(session, to_be_visible(by_text("A howler")), timeout: :once) end
+        block = fn session -> assert(session, visible(by_text("A howler")), timeout: :once) end
 
-        error = assert_raise ExUnit.AssertionError, fn -> expect(session, to_pass(block), timeout: 300) end
+        error = assert_raise ExUnit.AssertionError, fn -> assert(session, pass(block), timeout: 300) end
 
         assert error.message =~ ~r/\AExpected the block to pass\n/
         assert error.message =~ "A howler"
@@ -162,7 +161,7 @@ defmodule Fluffy.Conformance.PollTest do
 
         error =
           assert_raise ExUnit.AssertionError, fn ->
-            expect(
+            assert(
               session,
               poll(&text_content(&1, by_css("#letters")), &assert(&1 == "Letters: 1"),
                 message: "an owl from Hogwarts",
@@ -182,7 +181,7 @@ defmodule Fluffy.Conformance.PollTest do
     test "poll retries a value the browser evaluates" do
       {session, attempt} = visit_owlery(:playwright)
 
-      expect(
+      assert(
         session,
         poll(
           fn session ->
@@ -197,41 +196,41 @@ defmodule Fluffy.Conformance.PollTest do
     end
   end
 
-  describe "to_pass and poll on every driver" do
+  describe "pass and poll on every driver" do
     for driver <- Drivers.all() do
       @tag driver: driver
-      test "a negated to_pass retries until the block raises with #{driver}", %{driver: driver} do
+      test "a negated pass retries until the block raises with #{driver}", %{driver: driver} do
         session = owlery_or_html(driver)
         attempt = on_attempt(0, fn -> :ok end)
         block = fn _session -> if attempt.() > 1, do: flunk("Hedwig flew off") end
 
-        assert expect(session, not_(to_pass(block)), timeout: 5_000) == session
+        assert refute(session, pass(block), timeout: 5_000) == session
         assert attempt.() > 2
       end
 
       @tag driver: driver
-      test "a negated to_pass fails at the timeout while the block passes with #{driver}", %{driver: driver} do
+      test "a negated pass fails at the timeout while the block passes with #{driver}", %{driver: driver} do
         session = owlery_or_html(driver)
 
-        error = assert_raise ExUnit.AssertionError, fn -> expect(session, not_(to_pass(& &1)), timeout: 300) end
+        error = assert_raise ExUnit.AssertionError, fn -> refute(session, pass(& &1), timeout: 300) end
 
         assert error.message =~ ~r/\AExpected not the block to pass\n/
         assert error.message =~ "Timeout 300ms exceeded while waiting on the predicate"
       end
 
       @tag driver: driver
-      test "a negated to_pass with timeout: :once makes one attempt with #{driver}", %{driver: driver} do
+      test "a negated pass with timeout: :once makes one attempt with #{driver}", %{driver: driver} do
         session = owlery_or_html(driver)
         attempt = on_attempt(0, fn -> :ok end)
 
-        assert expect(session, not_(to_pass(fn _session -> flunk("Hedwig flew off #{attempt.()}") end)), timeout: :once) ==
+        assert refute(session, pass(fn _session -> flunk("Hedwig flew off #{attempt.()}") end), timeout: :once) ==
                  session
 
         assert attempt.() == 2
 
         error =
           assert_raise ExUnit.AssertionError, fn ->
-            expect(session, not_(to_pass(fn _session -> attempt.() end)), timeout: :once)
+            refute(session, pass(fn _session -> attempt.() end), timeout: :once)
           end
 
         assert error.message == "Expected not the block to pass\nThe block passed"
@@ -243,11 +242,11 @@ defmodule Fluffy.Conformance.PollTest do
         session = owlery_or_html(driver)
 
         for build <- [
-              &to_pass(fn _session -> flunk("No owl yet #{&1.()}") end, intervals: [1_000], timeout: 10_000),
+              &pass(fn _session -> flunk("No owl yet #{&1.()}") end, intervals: [1_000], timeout: 10_000),
               &poll(fn _session -> &1.() end, fn _ -> flunk("No owl yet") end, intervals: [1_000], timeout: 10_000)
             ] do
           attempt = on_attempt(0, fn -> :ok end)
-          error = assert_raise ExUnit.AssertionError, fn -> expect(session, build.(attempt), timeout: 300) end
+          error = assert_raise ExUnit.AssertionError, fn -> assert(session, build.(attempt), timeout: 300) end
 
           assert error.message =~ "No owl yet"
           assert error.message =~ "Timeout 300ms exceeded while waiting on the predicate"
@@ -262,11 +261,11 @@ defmodule Fluffy.Conformance.PollTest do
         session = owlery_or_html(driver)
 
         for build <- [
-              &to_pass(fn _session -> flunk("No owl yet #{&1.()}") end),
+              &pass(fn _session -> flunk("No owl yet #{&1.()}") end),
               &poll(fn _session -> &1.() end, fn _ -> flunk("No owl yet") end)
             ] do
           attempt = on_attempt(0, fn -> :ok end)
-          error = assert_raise ExUnit.AssertionError, fn -> expect(session, build.(attempt), timeout: :once) end
+          error = assert_raise ExUnit.AssertionError, fn -> assert(session, build.(attempt), timeout: :once) end
 
           assert error.message =~ "No owl yet"
           # No retry loop: Playwright's at 1ms can time out before its first attempt.
@@ -275,11 +274,11 @@ defmodule Fluffy.Conformance.PollTest do
         end
 
         poll = poll(fn _session -> 0 end, &assert(&1 == 1), message: "an owl from Hogwarts")
-        error = assert_raise ExUnit.AssertionError, fn -> expect(session, poll, timeout: :once) end
+        error = assert_raise ExUnit.AssertionError, fn -> assert(session, poll, timeout: :once) end
         assert error.message =~ ~r/\AExpected the polled value to pass the assertion\nan owl from Hogwarts\n\n.*left:  0/s
 
         for block <- [fn _session -> throw(:hedwig) end, fn _session -> exit(:hedwig) end] do
-          error = assert_raise ExUnit.AssertionError, fn -> expect(session, to_pass(block), timeout: :once) end
+          error = assert_raise ExUnit.AssertionError, fn -> assert(session, pass(block), timeout: :once) end
           assert error.message =~ ~r/\AExpected the block to pass\n\*\* \((throw|exit)\) :hedwig/
         end
       end
@@ -287,11 +286,11 @@ defmodule Fluffy.Conformance.PollTest do
       @tag driver: driver
       test "a block's other value and any timeout return the given session with #{driver}", %{driver: driver} do
         session = owlery_or_html(driver)
-        assert expect(session, to_pass(fn _session -> :hedwig end)) == session
+        assert assert(session, pass(fn _session -> :hedwig end)) == session
 
         for timeout <- [:once, :infinity] do
-          assert expect(session, to_pass(fn _session -> :hedwig end), timeout: timeout) == session
-          assert expect(session, poll(fn _session -> 1 end, &assert(&1 == 1)), timeout: timeout) == session
+          assert assert(session, pass(fn _session -> :hedwig end), timeout: timeout) == session
+          assert assert(session, poll(fn _session -> 1 end, &assert(&1 == 1)), timeout: timeout) == session
         end
       end
 
@@ -301,7 +300,7 @@ defmodule Fluffy.Conformance.PollTest do
         attempt = on_attempt(0, fn -> :ok end)
 
         assert_raise RuntimeError, "Errol crashed", fn ->
-          expect(
+          assert(
             session,
             poll(
               fn _session ->
@@ -318,9 +317,13 @@ defmodule Fluffy.Conformance.PollTest do
     end
 
     test "poll can't be negated" do
-      assert_raise ArgumentError, ~r/poll\/3 can't be negated.*refute in the assertion instead/, fn ->
-        not_(poll(& &1, &assert(&1)))
-      end
+      session = session_for_html(:static, "<p>Hedwig</p>")
+
+      assert_raise ArgumentError,
+                   ~r/Fluffy\.Assert\.refute\/3:.*poll\/3 can't be negated.*refute in the assertion instead/,
+                   fn ->
+                     refute(session, poll(& &1, &assert(&1)))
+                   end
     end
   end
 
@@ -347,11 +350,11 @@ defmodule Fluffy.Conformance.PollTest do
 
       assert {:error, %Playwright.ExpectError{}} =
                Playwright.Expect.to_pass(
-                 fn -> expect(session, to_be_visible(by_text("Static values: Hedwig")), timeout: :once) end,
+                 fn -> assert(session, visible(by_text("Static values: Hedwig")), timeout: :once) end,
                  timeout: 300
                )
 
-      session |> reload() |> expect(to_be_visible(by_text("Static values: Hedwig")), timeout: :once)
+      session |> reload() |> assert(visible(by_text("Static values: Hedwig")), timeout: :once)
     end
 
     @tag driver: :static
@@ -364,17 +367,17 @@ defmodule Fluffy.Conformance.PollTest do
 
         session
         |> reload()
-        |> expect(to_be_visible(by_text("Static values: Errol")), timeout: :once)
+        |> assert(visible(by_text("Static values: Errol")), timeout: :once)
       end)
     end
 
     @tag driver: :static
-    test "poll retries app state and to_pass a reload in a pipeline" do
+    test "poll retries app state and pass a reload in a pipeline" do
       session = :phoenix |> start_session() |> visit("/database")
       deliver = on_attempt(2, fn -> Repo.query!("INSERT INTO fluffy_records (value) VALUES ('Hedwig')") end)
 
       session
-      |> expect(
+      |> assert(
         poll(
           fn _session ->
             deliver.()
@@ -383,21 +386,21 @@ defmodule Fluffy.Conformance.PollTest do
           &assert(&1 == [["Hedwig"]])
         )
       )
-      |> expect(not_(to_be_visible(by_text("Static values: Hedwig"))), timeout: :once)
+      |> refute(visible(by_text("Static values: Hedwig")), timeout: :once)
 
       deliver = on_attempt(2, fn -> Repo.query!("UPDATE fluffy_records SET value = 'Errol'") end)
 
       session
-      |> expect(
-        to_pass(fn session ->
+      |> assert(
+        pass(fn session ->
           deliver.()
 
           session
           |> reload()
-          |> expect(to_be_visible(by_text("Static values: Errol")), timeout: :once)
+          |> assert(visible(by_text("Static values: Errol")), timeout: :once)
         end)
       )
-      |> expect(to_be_visible(by_text("Static values: Errol")), timeout: :once)
+      |> assert(visible(by_text("Static values: Errol")), timeout: :once)
     end
   end
 

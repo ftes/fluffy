@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.StaticHTTPLinkTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Session
@@ -23,8 +23,8 @@ defmodule Fluffy.Conformance.StaticHTTPLinkTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/owls/current"))
       |> click(by_role(:link, name: "Next owl"))
-      |> expect("Next owl landed" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/owls/next?state=open#details")))
+      |> assert("Next owl landed" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/owls/next?state=open#details")))
 
       assert Enum.map(HTTPFixtures.requests(fixture), &{&1.path, &1.query}) == [
                {"/owls/current", ""},
@@ -44,8 +44,8 @@ defmodule Fluffy.Conformance.StaticHTTPLinkTest do
       |> start_session()
       |> visit(HTTPFixtures.path(fixture, "/owls/current"))
       |> click(by_text("Next owl", exact: true))
-      |> expect("Next owl landed" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/owls/next")))
+      |> assert("Next owl landed" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/owls/next")))
     end
 
     @tag driver: driver
@@ -62,8 +62,8 @@ defmodule Fluffy.Conformance.StaticHTTPLinkTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/absolute"))
       |> click(by_role(:link, name: "Absolute destination"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(destination))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
+      |> assert(page_url(destination))
     end
 
     @tag driver: driver
@@ -80,8 +80,8 @@ defmodule Fluffy.Conformance.StaticHTTPLinkTest do
       session
       |> visit(HTTPFixtures.path(fixture, "/owls/current?state=open"))
       |> click(by_role(:link, name: "Details"))
-      |> expect("Owl details" |> by_text() |> to_be_visible())
-      |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/owls/current?state=open#details")))
+      |> assert("Owl details" |> by_text() |> visible())
+      |> assert(page_url(HTTPFixtures.url(fixture, "/owls/current?state=open#details")))
 
       assert [_request] = HTTPFixtures.requests(fixture)
     end
@@ -99,8 +99,8 @@ defmodule Fluffy.Conformance.StaticHTTPLinkTest do
         |> start_session()
         |> visit(HTTPFixtures.path(fixture, "/owls/current"))
         |> click(by_role(:link, name: "Sign for parcel"))
-        |> expect("Current owl" |> by_text() |> to_be_visible())
-        |> expect(Fluffy.Expect.page_to_have_url(HTTPFixtures.url(fixture, "/owls/current")))
+        |> assert("Current owl" |> by_text() |> visible())
+        |> assert(page_url(HTTPFixtures.url(fixture, "/owls/current")))
 
         assert Enum.map(HTTPFixtures.requests(fixture), & &1.path) == ["/owls/current", "/owls/sign"]
       end
@@ -121,7 +121,7 @@ defmodule Fluffy.Conformance.StaticHTTPLinkTest do
     session = click(session, by_role(:link, name: "Open counter"))
 
     assert Session.current_driver(session) == :live
-    expect(session, "Sleeping heads: 0" |> by_text() |> to_be_visible())
+    assert(session, "Sleeping heads: 0" |> by_text() |> visible())
   end
 
   defp html(body) do

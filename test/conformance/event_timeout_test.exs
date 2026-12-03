@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.EventTimeoutTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Event
@@ -48,7 +48,7 @@ defmodule Fluffy.Conformance.EventTimeoutTest do
       session = download_page(driver, fixture)
 
       assert_raise ExUnit.AssertionError, ~r/no matching download event/, fn ->
-        expect_event(
+        assert_event(
           session,
           Event.download(&(&1.suggested_filename == "marauders_map.csv")),
           fn session ->
@@ -72,7 +72,7 @@ defmodule Fluffy.Conformance.EventTimeoutTest do
       # outlives it.
       driver
       |> download_page(fixture)
-      |> expect_event(
+      |> assert_event(
         Event.download(&(&1.suggested_filename == "marauders_map.csv")),
         fn session ->
           click(session, by_role(:link, name: "Download"))
@@ -85,7 +85,7 @@ defmodule Fluffy.Conformance.EventTimeoutTest do
         end,
         timeout: 3_000
       )
-      |> expect(page_to_have_url(HTTPFixtures.url(fixture, "/start")))
+      |> assert(page_url(HTTPFixtures.url(fixture, "/start")))
     end
 
     @tag driver: driver
@@ -93,7 +93,7 @@ defmodule Fluffy.Conformance.EventTimeoutTest do
       session = download_page(driver, fixture)
 
       assert_raise ExUnit.AssertionError, ~r/no matching download event/, fn ->
-        expect_event(
+        assert_event(
           session,
           Event.download(&(&1.suggested_filename == "marauders_map.csv")),
           fn session ->
@@ -113,7 +113,7 @@ defmodule Fluffy.Conformance.EventTimeoutTest do
     test "timeout: :infinity waits for the event with #{driver}", %{driver: driver, fixture: fixture} do
       driver
       |> download_page(fixture)
-      |> expect_event(
+      |> assert_event(
         Event.download(&(&1.suggested_filename == "marauders_map.csv")),
         fn session ->
           Process.sleep(150)

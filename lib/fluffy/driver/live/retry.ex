@@ -64,5 +64,5 @@ defmodule Fluffy.Driver.Live.Retry do
   defp exception({:exception, exception}), do: exception
 
   defp exception({:expectation, expectation, actual}),
-    do: ExUnit.AssertionError.exception(message: Fluffy.Expect.Internal.failure_message(expectation, actual))
+    do: ExUnit.AssertionError.exception(message: Fluffy.Assertion.Internal.failure_message(expectation, actual))
 end

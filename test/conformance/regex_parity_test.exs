@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.RegexParityTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Support.Web.ExpectationsLive
@@ -18,11 +18,11 @@ defmodule Fluffy.Conformance.RegexParityTest do
 
       for constructor <- @constructors do
         for pattern <- [~r/spell  book/i, RegExp.new("spell[^] book", "i")] do
-          expect(session, to_have_count(regex_locator(constructor, [pattern]), 1))
-          expect(session, to_have_count(regex_locator(constructor, [scope, pattern]), 1))
+          assert(session, count(regex_locator(constructor, [pattern]), 1))
+          assert(session, count(regex_locator(constructor, [scope, pattern]), 1))
         end
 
-        expect(session, to_have_count(regex_locator(constructor, [~r/spell book/i]), 0))
+        assert(session, count(regex_locator(constructor, [~r/spell book/i]), 0))
       end
     end
 
@@ -33,13 +33,13 @@ defmodule Fluffy.Conformance.RegexParityTest do
 
       driver
       |> session()
-      |> expect(to_have_value(spell, ~r/^lumos  /i))
-      |> expect(Fluffy.Assert.value(spell, RegExp.new("lumos[^] maxima$", "i")))
-      |> expect(not_(to_have_value(spell, ~r/Lumos Maxima/)))
+      |> assert(value(spell, ~r/^lumos  /i))
+      |> assert(Fluffy.Assert.value(spell, RegExp.new("lumos[^] maxima$", "i")))
+      |> refute(value(spell, ~r/Lumos Maxima/))
       |> select_option(potions, ["veritaserum", "felix  felicis", "polyjuice"])
-      |> expect(to_have_values(potions, ["polyjuice", ~r/^felix  /, RegExp.new("^verita")]))
-      |> expect(not_(to_have_values(potions, [~r/^felix/, "polyjuice", "veritaserum"])))
-      |> expect(not_(Fluffy.Assert.values(potions, ["polyjuice", ~r/^felix/])))
+      |> assert(values(potions, ["polyjuice", ~r/^felix  /, RegExp.new("^verita")]))
+      |> refute(values(potions, [~r/^felix/, "polyjuice", "veritaserum"]))
+      |> refute(Fluffy.Assert.values(potions, ["polyjuice", ~r/^felix/]))
     end
   end
 
@@ -48,7 +48,7 @@ defmodule Fluffy.Conformance.RegexParityTest do
     test "#{driver} text regexes can match both an ancestor and a grandchild", %{driver: driver} do
       driver
       |> session_for_html("<div id='lesson'>Lumos <div>Repeat: <b>Lumos</b></div></div>")
-      |> expect(to_have_count(by_text(by_css("#lesson"), ~r/^Lumos/), 2))
+      |> assert(count(by_text(by_css("#lesson"), ~r/^Lumos/), 2))
     end
   end
 
@@ -58,7 +58,7 @@ defmodule Fluffy.Conformance.RegexParityTest do
       backend
       |> start_session()
       |> visit("/chamber")
-      |> expect(to_have_count(by_text(~r/Sleeping chamber/), 0))
+      |> assert(count(by_text(~r/Sleeping chamber/), 0))
     end
   end
 
@@ -71,8 +71,8 @@ defmodule Fluffy.Conformance.RegexParityTest do
     for constructor <- @constructors,
         pattern <- [~r/spell  book/i, RegExp.new("spell[^] book", "i")] do
       arguments = [frame, pattern]
-      expect(session, to_have_count(apply(Fluffy.Locator, constructor, arguments), 1))
-      expect(session, to_have_count(regex_locator(constructor, arguments), 1))
+      assert(session, count(apply(Fluffy.Locator, constructor, arguments), 1))
+      assert(session, count(regex_locator(constructor, arguments), 1))
     end
   end
 

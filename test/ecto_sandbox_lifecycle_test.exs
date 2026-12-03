@@ -1,9 +1,9 @@
 defmodule Fluffy.EctoSandboxLifecycleTest do
   use ExUnit.Case, async: true
   use Playwright.Test
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Support.Case, only: [browser_context_guids: 1]
 
@@ -23,7 +23,7 @@ defmodule Fluffy.EctoSandboxLifecycleTest do
 
     session
     |> visit("/databases")
-    |> expect("Repos: #{database_name()}, #{database_name()}" |> by_text() |> to_be_visible())
+    |> assert("Repos: #{database_name()}, #{database_name()}" |> by_text() |> visible())
   end
 
   @tag :capture_log
@@ -88,7 +88,6 @@ defmodule Fluffy.EctoSandboxLifecycleTest do
     {order, data}
   end
 
-  # Not async, so the owner is shared.
   defp database_name do
     :fluffy |> Application.fetch_env!(Repo) |> Keyword.fetch!(:database)
   end
@@ -97,11 +96,12 @@ end
 defmodule Fluffy.EctoSandboxSharedModeTest do
   use ExUnit.Case, async: false
   use Playwright.Test
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
+  # Not async, so the owner is shared.
   alias Fluffy.Support.Repo
 
   setup {Fluffy.Support.Case, :start_sandbox}
@@ -113,8 +113,8 @@ defmodule Fluffy.EctoSandboxSharedModeTest do
     first = browser_session()
     second = browser_session()
 
-    first |> visit("/database") |> expect("Static values: shared" |> by_text() |> to_be_visible())
-    second |> visit("/database") |> expect("Static values: shared" |> by_text() |> to_be_visible())
+    first |> visit("/database") |> assert("Static values: shared" |> by_text() |> visible())
+    second |> visit("/database") |> assert("Static values: shared" |> by_text() |> visible())
   end
 
   defp browser_session do

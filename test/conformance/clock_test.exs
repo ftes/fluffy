@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.ClockTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Playwright.Clock
@@ -23,10 +23,10 @@ defmodule Fluffy.Conformance.ClockTest do
       |> session_for_html(@dates)
       |> Clock.set_fixed_time(@noon)
       |> click(by_role(:button, name: "Now"))
-      |> expect(to_be_visible(by_text("2024-02-02T12:00:00.000Z")))
+      |> assert(visible(by_text("2024-02-02T12:00:00.000Z")))
       |> Clock.set_system_time(~U[2030-06-01 00:00:00Z])
       |> click(by_role(:button, name: "Year"))
-      |> expect(to_be_visible(by_text("2030")))
+      |> assert(visible(by_text("2030")))
     end
 
     test "an installed clock runs the app's timers and navigation" do
@@ -35,14 +35,14 @@ defmodule Fluffy.Conformance.ClockTest do
       |> Clock.install(time: @noon)
       |> visit("/live/clock")
       |> fill(by_label("Spell"), "lumos")
-      |> expect(to_be_visible(by_text("Cast: lumos")))
+      |> assert(visible(by_text("Cast: lumos")))
       |> click(by_role(:button, name: "Fade"))
-      |> expect(to_be_visible(by_text("Rings: 1")))
+      |> assert(visible(by_text("Rings: 1")))
       |> click(by_role(:link, name: "Attic"))
-      |> expect(page_to_have_url(~r/room=attic$/))
+      |> assert(page_url(~r/room=attic$/))
       |> click(by_role(:link, name: "Three heads"))
       |> click(by_role(:button, name: "Play the flute"))
-      |> expect(to_be_visible(by_text("Sleeping heads: 1")))
+      |> assert(visible(by_text("Sleeping heads: 1")))
     end
 
     test "phx-debounce fires on a paused clock only once the clock runs" do
@@ -56,12 +56,12 @@ defmodule Fluffy.Conformance.ClockTest do
 
       # Longer than the 500 ms debounce in real time.
       assert_raise ExUnit.AssertionError, ~r/Cast: lumos/, fn ->
-        expect(session, to_be_visible(by_text("Cast: lumos"), timeout: 800))
+        assert(session, visible(by_text("Cast: lumos"), timeout: 800))
       end
 
       session
       |> Clock.run_for(500)
-      |> expect(to_be_visible(by_text("Cast: lumos")))
+      |> assert(visible(by_text("Cast: lumos")))
     end
 
     test "actions and navigation work on a paused clock" do
@@ -71,20 +71,20 @@ defmodule Fluffy.Conformance.ClockTest do
       |> visit("/live/clock")
       |> Clock.pause_at(@later)
       |> click(by_role(:button, name: "Ring"))
-      |> expect(to_be_visible(by_text("Rings: 1")))
+      |> assert(visible(by_text("Rings: 1")))
       |> click(by_role(:link, name: "Attic"))
-      |> expect(to_be_visible(by_text("Room: attic")))
+      |> assert(visible(by_text("Room: attic")))
       |> click(by_role(:link, name: "Three heads"))
       |> click(by_role(:button, name: "Play the flute"))
-      |> expect(to_be_visible(by_text("Sleeping heads: 1")))
+      |> assert(visible(by_text("Sleeping heads: 1")))
       |> visit("/live/clock")
       |> click(by_role(:link, name: "Chamber"))
-      |> expect(to_be_visible(by_text("The guardian sleeps")))
+      |> assert(visible(by_text("The guardian sleeps")))
       # A new document keeps the clock paused.
       |> visit("/live/clock")
       |> fill(by_label("Spell"), "nox")
       |> Clock.resume()
-      |> expect(to_be_visible(by_text("Cast: nox")))
+      |> assert(visible(by_text("Cast: nox")))
     end
 
     test "a paused clock freezes the app's timers, not Fluffy's actions" do
@@ -98,12 +98,12 @@ defmodule Fluffy.Conformance.ClockTest do
 
       # The transition defers LiveView's patch until its timer fires.
       assert_raise ExUnit.AssertionError, ~r/Rings: 1/, fn ->
-        expect(session, to_be_visible(by_text("Rings: 1"), timeout: 500))
+        assert(session, visible(by_text("Rings: 1"), timeout: 500))
       end
 
       session
       |> Clock.fast_forward(500)
-      |> expect(to_be_visible(by_text("Rings: 1")))
+      |> assert(visible(by_text("Rings: 1")))
     end
 
     # As in Playwright, clock calls have no timeout.

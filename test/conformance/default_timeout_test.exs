@@ -5,9 +5,9 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
   # `config :fluffy, phoenix_backend_timeout:`. Both of those are global config. A call's own
   # `timeout:` is `Fluffy.Conformance.TimeoutOptionTest`'s.
   use Fluffy.Support.Case, async: false
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Event
@@ -40,7 +40,7 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
   test "a browser session's operations default to the test's timeouts" do
     session = missing_session(:playwright)
 
-    {elapsed, error} = failure(fn -> expect(session, to_be_visible(@missing)) end)
+    {elapsed, error} = failure(fn -> assert(session, visible(@missing)) end)
     assert elapsed >= @expect_timeout - @early
     assert error.message =~ "Timeout: #{@expect_timeout}ms"
 
@@ -58,7 +58,7 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
     session = missing_session(:phoenix)
 
     for operation <- [
-          fn -> expect(session, to_be_visible(@missing)) end,
+          fn -> assert(session, visible(@missing)) end,
           fn -> click(session, @missing) end,
           fn -> session |> wait_for(Event.download()) |> await() end
         ] do
@@ -90,9 +90,9 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
       driver
       |> start_session()
       |> visit("/live/async?delay=#{@action_timeout + 100}")
-      |> expect(to_be_visible(@appeared), timeout: :infinity)
+      |> assert(visible(@appeared), timeout: :infinity)
       |> click(@appeared, timeout: :infinity)
-      |> expect("Activated" |> by_text() |> to_be_visible(timeout: :infinity))
+      |> assert("Activated" |> by_text() |> visible(timeout: :infinity))
     end
   end
 
@@ -106,9 +106,9 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
     :playwright
     |> start_session()
     |> visit("/live/async?delay=#{@action_timeout + 100}")
-    |> expect(to_be_visible(@appeared))
+    |> assert(visible(@appeared))
     |> click(@appeared)
-    |> expect("Activated" |> by_text() |> to_be_visible())
+    |> assert("Activated" |> by_text() |> visible())
   end
 
   # The button renders after the default.
@@ -120,7 +120,7 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
     |> start_session()
     |> visit("/live/async?delay=#{@phoenix_timeout + 100}")
     |> click(@appeared)
-    |> expect("Activated" |> by_text() |> to_be_visible())
+    |> assert("Activated" |> by_text() |> visible())
   end
 
   # As a call's `timeout: :once`.
@@ -133,7 +133,7 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
       |> start_session()
       |> visit("/live/async?delay=1000")
 
-    {elapsed, _error} = failure(fn -> expect(session, to_be_visible(@appeared)) end)
+    {elapsed, _error} = failure(fn -> assert(session, visible(@appeared)) end)
     assert elapsed < @expect_timeout
     {elapsed, _error} = failure(fn -> click(session, @appeared) end)
     assert elapsed < @expect_timeout
@@ -187,6 +187,8 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
 
   defp failure(operation), do: timed(fn -> rescue_failure(operation) end)
 
+  # A call's `timeout:` over the suite's defaults (`config/test.exs`: 15 s for actions, 5 s for
+  # expectations), which these tests never wait out.
   defp rescue_failure(operation) do
     operation.()
   rescue
@@ -210,12 +212,10 @@ defmodule Fluffy.Conformance.DefaultTimeoutTest do
 end
 
 defmodule Fluffy.Conformance.TimeoutOptionTest do
-  # A call's `timeout:` over the suite's defaults (`config/test.exs`: 15 s for actions, 5 s for
-  # expectations), which these tests never wait out.
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   alias Fluffy.Session
@@ -234,7 +234,7 @@ defmodule Fluffy.Conformance.TimeoutOptionTest do
       assert elapsed in (@timeout - @early)..5_000
       if driver == :playwright, do: assert(error.message =~ "Timeout #{@timeout}ms exceeded.")
 
-      {elapsed, error} = failure(fn -> expect(session, to_be_visible(@missing, timeout: @timeout)) end)
+      {elapsed, error} = failure(fn -> assert(session, visible(@missing, timeout: @timeout)) end)
       assert elapsed in (@timeout - @early)..5_000
       if driver == :playwright, do: assert(error.message =~ "Timeout: #{@timeout}ms")
     end
@@ -247,7 +247,7 @@ defmodule Fluffy.Conformance.TimeoutOptionTest do
         |> start_session()
         |> visit("/live/async?delay=1000")
 
-      {elapsed, _error} = failure(fn -> expect(session, to_be_visible(@appeared), timeout: :once) end)
+      {elapsed, _error} = failure(fn -> assert(session, visible(@appeared), timeout: :once) end)
       assert elapsed < 1_000
     end
   end
@@ -275,7 +275,7 @@ defmodule Fluffy.Conformance.TimeoutOptionTest do
     |> click(by_role(:link, name: "Chamber"), timeout: 500)
     |> reload(timeout: 5_000)
     |> Fluffy.Playwright.go_back(timeout: 5_000)
-    |> expect(page_to_have_url("/harness"), timeout: 5_000)
+    |> assert(page_url("/harness"), timeout: 5_000)
   end
 
   # No visit on Playwright: a navigation would share the budget under test on a loaded machine.

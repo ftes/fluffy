@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.PlaywrightWrappersTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
   import Fluffy.Playwright
 
@@ -20,9 +20,9 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
     with_html(:playwright, html, fn session ->
       session
       |> dblclick(by_role(:button), trial: true)
-      |> expect(to_be_visible(by_role(:button, name: "Cast")))
+      |> assert(visible(by_role(:button, name: "Cast")))
       |> dblclick(by_role(:button), modifiers: [:shift])
-      |> expect(to_be_visible(by_role(:button, name: "shift")))
+      |> assert(visible(by_role(:button, name: "shift")))
     end)
   end
 
@@ -32,7 +32,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
     :playwright
     |> session_for_html(html, browser_context: [has_touch: true])
     |> Playwright.tap(by_role(:button), [])
-    |> expect(to_be_visible(by_role(:button, name: "Tapped")))
+    |> assert(visible(by_role(:button, name: "Tapped")))
   end
 
   test "dispatch_event fires the event with its init" do
@@ -41,9 +41,9 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
     with_html(:playwright, html, fn session ->
       session
       |> dispatch_event(by_role(:button), "click", %{detail: 7})
-      |> expect(to_be_visible(by_text("detail 7")))
+      |> assert(visible(by_text("detail 7")))
       |> dispatch_event(by_role(:button), "click", nil, timeout: 1_000)
-      |> expect(to_be_visible(by_text("detail 0")))
+      |> assert(visible(by_text("detail 0")))
     end)
   end
 
@@ -108,7 +108,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       assert File.stat!(Path.join([directory, "nested", "page.png"])).size >
                File.stat!(Path.join([directory, "nested", "element.png"])).size
 
-      expect(session, to_be_visible(by_role(:button)))
+      assert(session, visible(by_role(:button)))
     end
 
     test "fails like an action", %{directory: directory} do
@@ -165,13 +165,13 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
         |> Keyboard.type("Ron", delay: 1)
         |> Keyboard.press("Backspace")
         |> Keyboard.insert_text("!")
-        |> expect(to_have_value(by_label("Name"), "Ro!"))
+        |> assert(value(by_label("Name"), "Ro!"))
         |> Keyboard.down("Shift")
         |> Keyboard.press("KeyA", delay: 1)
         |> Keyboard.up("Shift")
 
       assert Playwright.evaluate(session, "window.shift")
-      expect(session, to_have_value(by_label("Name"), "Ro!A"))
+      assert(session, value(by_label("Name"), "Ro!A"))
     end
 
     test "fails with the key and leaves the session usable" do
@@ -182,7 +182,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       assert is_nil(error.locator)
       assert error.message =~ "for the page"
 
-      expect(session, to_be_visible(by_text("Hi")))
+      assert(session, visible(by_text("Hi")))
     end
 
     # As in Playwright, page-wide input has no timeout.
@@ -216,9 +216,9 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
     test "clicks and double-clicks at coordinates", %{session: session} do
       session
       |> Mouse.click(30, 20)
-      |> expect(to_be_visible(by_text("Single")))
+      |> assert(visible(by_text("Single")))
       |> Mouse.dblclick(30, 20, delay: 1)
-      |> expect(to_be_visible(by_text("Double")))
+      |> assert(visible(by_text("Double")))
     end
 
     test "moves, presses, releases and scrolls", %{session: session} do
@@ -243,7 +243,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       :playwright
       |> session_for_html(html)
       |> dblclick(by_role(:button))
-      |> expect(page_to_have_url(chamber()))
+      |> assert(page_url(chamber()))
       |> then(&assert(Fluffy.Session.current_page(&1).url == chamber()))
     end
 
@@ -254,7 +254,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       |> session_for_html(html)
       |> Playwright.focus(by_label("Name"))
       |> Keyboard.press("Enter")
-      |> expect(page_to_have_url(chamber()))
+      |> assert(page_url(chamber()))
       |> then(&assert(Fluffy.Session.current_page(&1).url == chamber()))
     end
 
@@ -264,7 +264,7 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       :playwright
       |> session_for_html(html)
       |> Mouse.click(30, 20)
-      |> expect(page_to_have_url(chamber()))
+      |> assert(page_url(chamber()))
       |> then(&assert(Fluffy.Session.current_page(&1).url == chamber()))
     end
 
@@ -275,13 +275,13 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
       |> session_for_html(html)
       |> Playwright.focus(by_label("Name"))
       |> Keyboard.press("Enter")
-      |> expect(to_be_visible(by_label("First ingredient")))
+      |> assert(visible(by_label("First ingredient")))
       |> fill(by_label("First ingredient"), "ash")
-      |> expect(to_be_visible(by_text("Last first: ash")))
+      |> assert(visible(by_text("Last first: ash")))
     end
   end
 
-  describe "to_be_in_viewport" do
+  describe "in_viewport" do
     @html ~s(<div id="top" style="height: 200px">Top</div>
               <div style="height: 4000px">Gap</div>
               <div id="tall" style="height: 8000px">Tall</div>)
@@ -291,11 +291,11 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
         tall = by_css("#tall")
 
         session
-        |> expect(to_be_in_viewport(by_css("#top")))
-        |> expect(not_(to_be_in_viewport(tall)))
+        |> assert(in_viewport(by_css("#top")))
+        |> refute(in_viewport(tall))
         |> scroll_into_view_if_needed(tall)
-        |> expect(to_be_in_viewport(tall))
-        |> expect(not_(to_be_in_viewport(by_css("#top"))))
+        |> assert(in_viewport(tall))
+        |> refute(in_viewport(by_css("#top")))
       end)
     end
 
@@ -305,22 +305,22 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
 
         session
         |> scroll_into_view_if_needed(tall)
-        |> expect(to_be_in_viewport(tall, ratio: 0.01))
-        |> expect(not_(to_be_in_viewport(tall, ratio: 0.99)))
+        |> assert(in_viewport(tall, ratio: 0.01))
+        |> refute(in_viewport(tall, ratio: 0.99))
       end)
     end
 
     test "fails naming the ratio" do
       with_html(:playwright, @html, fn session ->
         assert_raise ExUnit.AssertionError, ~r/to be in viewport with ratio 0.5/, fn ->
-          expect(session, to_be_in_viewport(by_css("#tall"), ratio: 0.5, timeout: 100))
+          assert(session, in_viewport(by_css("#tall"), ratio: 0.5, timeout: 100))
         end
       end)
     end
 
     test "rejects an unknown option" do
       assert_raise NimbleOptions.ValidationError, ~r/unknown options.*:signal/, fn ->
-        to_be_in_viewport(by_css("#tall"), signal: :none)
+        in_viewport(by_css("#tall"), signal: :none)
       end
     end
   end
@@ -463,8 +463,8 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
 
       session
       |> Playwright.wait_for_function("document.body.textContent.includes('The guardian sleeps')")
-      |> expect(page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     test "rejects unknown options" do
@@ -478,15 +478,15 @@ defmodule Fluffy.Conformance.PlaywrightWrappersTest do
 
   for driver <- Drivers.phoenix() do
     @tag driver: driver
-    test "to_be_in_viewport requires a browser with #{driver}" do
+    test "in_viewport requires a browser with #{driver}" do
       session =
         case unquote(driver) do
           :static -> session_for_html(:static, "<p>Top</p>")
           :live -> :phoenix |> start_session() |> visit("/live/potions")
         end
 
-      for expectation <- [to_be_in_viewport(by_css("p")), not_(to_be_in_viewport(by_css("p")))] do
-        error = assert_raise Fluffy.CapabilityError, fn -> expect(session, expectation) end
+      for run <- [&Fluffy.Assert.assert/2, &Fluffy.Assert.refute/2] do
+        error = assert_raise Fluffy.CapabilityError, fn -> run.(session, in_viewport(by_css("p"))) end
         assert error.driver == unquote(driver)
         assert Fluffy.Capability.status(error.capability, unquote(driver)) == :browser_only
       end

@@ -48,9 +48,9 @@ defmodule Fluffy.Internal.OperationFailure do
   defp navigation_cause(error), do: error
 
   # As Playwright's expectation shows an injected script error.
-  defp wrap_operation(_session, :expect, [%Fluffy.Expect{} = expectation], %ActionabilityError{} = cause) do
+  defp wrap_operation(_session, :expect, [%Fluffy.Assertion{} = expectation], %ActionabilityError{} = cause) do
     ExUnit.AssertionError.exception(
-      message: "Expected #{Fluffy.Expect.Internal.describe(expectation)}\nError: #{Exception.message(cause)}"
+      message: "Expected #{Fluffy.Assertion.Internal.describe(expectation)}\nError: #{Exception.message(cause)}"
     )
   end
 

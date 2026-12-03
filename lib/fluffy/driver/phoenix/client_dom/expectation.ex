@@ -1,26 +1,26 @@
 defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
   @moduledoc false
 
+  alias Fluffy.Assertion
   alias Fluffy.Driver.Phoenix.ClientDOM
   alias Fluffy.Driver.Phoenix.HTML.Aria
   alias Fluffy.Driver.Phoenix.HTML.DocumentIndex
   alias Fluffy.Driver.Phoenix.HTML.Semantics
-  alias Fluffy.Expect
   # StringUtils is internal to Playwright, which is pinned.
   alias Playwright.Isomorphic.StringUtils
 
   # Evaluate one DOM snapshot. Drivers own retries, negation, and diagnostics.
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :count, expected: expected}) do
+  def evaluate(client_dom, %Assertion{target: {:locator, locator}, kind: :count, expected: expected}) do
     actual = client_dom |> ClientDOM.resolve(locator) |> length()
     {actual == expected, actual}
   end
 
-  def evaluate(client_dom, %Expect{target: :page, kind: :title, expected: expected}) do
+  def evaluate(client_dom, %Assertion{target: :page, kind: :title, expected: expected}) do
     actual = ClientDOM.title(client_dom)
-    {Expect.Internal.title_matches?(expected, actual), actual}
+    {Assertion.Internal.title_matches?(expected, actual), actual}
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: kind}) when kind in [:visible, :hidden] do
+  def evaluate(client_dom, %Assertion{target: {:locator, locator}, kind: kind}) when kind in [:visible, :hidden] do
     case strict_candidates!(client_dom, locator) do
       [] ->
         {kind == :hidden, missing(client_dom, locator)}
@@ -34,14 +34,14 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
     end
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :attached}) do
+  def evaluate(client_dom, %Assertion{target: {:locator, locator}, kind: :attached}) do
     case strict_candidates!(client_dom, locator) do
       [] -> {false, missing(client_dom, locator)}
       [{_node, element}] -> {true, {:diagnostic, fn -> "Matched an element: #{Fluffy.Expectation.snippet(element)}" end}}
     end
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :empty} = expectation) do
+  def evaluate(client_dom, %Assertion{target: {:locator, locator}, kind: :empty} = expectation) do
     with_element(client_dom, locator, expectation, fn
       %{tag: tag} = target when tag in ["input", "textarea"] ->
         actual = ClientDOM.target_value(client_dom, target)
@@ -53,14 +53,17 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
     end)
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :text, expected: {expected, options}} = expectation) do
+  def evaluate(
+        client_dom,
+        %Assertion{target: {:locator, locator}, kind: :text, expected: {expected, options}} = expectation
+      ) do
     match = &text_matches?(&1, &2, normalize: true, ignore_case: options[:ignore_case])
     evaluate_text(client_dom, locator, expectation, compile(expected, options[:ignore_case]), match, true)
   end
 
   def evaluate(
         client_dom,
-        %Expect{target: {:locator, locator}, kind: :contain_text, expected: {expected, options}} = expectation
+        %Assertion{target: {:locator, locator}, kind: :contain_text, expected: {expected, options}} = expectation
       ) do
     match = &text_matches?(&1, &2, normalize: true, ignore_case: options[:ignore_case], contains: true)
     evaluate_text(client_dom, locator, expectation, compile(expected, options[:ignore_case]), match, false)
@@ -68,7 +71,7 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
 
   def evaluate(
         client_dom,
-        %Expect{target: {:locator, locator}, kind: :attribute, expected: {name, value, options}} = expectation
+        %Assertion{target: {:locator, locator}, kind: :attribute, expected: {name, value, options}} = expectation
       ) do
     with_element(client_dom, locator, expectation, fn target ->
       actual = Semantics.attribute(target.attributes, name)
@@ -81,29 +84,35 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
     end)
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :class, expected: expected} = expectation) do
+  def evaluate(client_dom, %Assertion{target: {:locator, locator}, kind: :class, expected: expected} = expectation) do
     evaluate_class(client_dom, locator, expectation, compile(expected, nil), &text_matches?(&1, &2, []))
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :contain_class, expected: expected} = expectation) do
+  def evaluate(
+        client_dom,
+        %Assertion{target: {:locator, locator}, kind: :contain_class, expected: expected} = expectation
+      ) do
     evaluate_class(client_dom, locator, expectation, expected, &contains_classes?/2)
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :id, expected: expected} = expectation) do
+  def evaluate(client_dom, %Assertion{target: {:locator, locator}, kind: :id, expected: expected} = expectation) do
     with_element(client_dom, locator, expectation, fn target ->
       actual = Semantics.attribute(target.attributes, "id") || ""
       {text_matches?(expected, actual, []), actual}
     end)
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: :role, expected: expected} = expectation) do
+  def evaluate(client_dom, %Assertion{target: {:locator, locator}, kind: :role, expected: expected} = expectation) do
     with_node(client_dom, locator, expectation, fn aria, node ->
       actual = Aria.role(aria, node) || ""
       {actual == to_string(expected), actual}
     end)
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: kind, expected: {expected, options}} = expectation)
+  def evaluate(
+        client_dom,
+        %Assertion{target: {:locator, locator}, kind: kind, expected: {expected, options}} = expectation
+      )
       when kind in [:accessible_name, :accessible_description] do
     with_node(client_dom, locator, expectation, fn aria, node ->
       actual = if kind == :accessible_name, do: Aria.name(aria, node), else: Aria.description(aria, node)
@@ -111,7 +120,7 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
     end)
   end
 
-  def evaluate(client_dom, %Expect{target: {:locator, locator}, kind: kind} = expectation)
+  def evaluate(client_dom, %Assertion{target: {:locator, locator}, kind: kind} = expectation)
       when kind in [:enabled, :disabled, :editable, :checked, :value, :values] do
     with_element(client_dom, locator, expectation, fn target ->
       control = ClientDOM.follow_label(client_dom, target)
@@ -136,12 +145,12 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
 
   defp evaluate_control(client_dom, control, locator, :value, expected) do
     actual = ClientDOM.input_value(client_dom, control, locator, :not_input_element)
-    {Expect.Internal.matches?(expected, actual), actual}
+    {Assertion.Internal.matches?(expected, actual), actual}
   end
 
   defp evaluate_control(client_dom, control, locator, :values, expected) do
     actual = ClientDOM.selected_values(client_dom, control, locator)
-    {matches_in_order?(expected, actual, &Expect.Internal.matches?/2, true), actual}
+    {matches_in_order?(expected, actual, &Assertion.Internal.matches?/2, true), actual}
   end
 
   defp evaluate_text(client_dom, locator, _expectation, expected, match, exact_length?) when is_list(expected) do
@@ -169,7 +178,7 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
   end
 
   # Without an element, neither the assertion nor its negation can pass.
-  defp with_element(client_dom, locator, %Expect{negated?: negated?}, fun) do
+  defp with_element(client_dom, locator, %Assertion{negated?: negated?}, fun) do
     case ClientDOM.targets(client_dom, locator) do
       [] -> {negated?, missing(client_dom, locator)}
       [target] -> fun.(target)
@@ -221,14 +230,14 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM.Expectation do
   defp compile(expected, ignore_case) when is_list(expected), do: Enum.map(expected, &compile(&1, ignore_case))
 
   defp compile(%Playwright.RegExp{} = expected, ignore_case),
-    do: expected |> Expect.Internal.ignore_case(ignore_case) |> Expect.Internal.compile()
+    do: expected |> Assertion.Internal.ignore_case(ignore_case) |> Assertion.Internal.compile()
 
   defp compile(expected, _ignore_case), do: expected
 
   defp text_matches?(%Regex{} = expected, actual, _options), do: is_binary(actual) and Regex.match?(expected, actual)
 
   defp text_matches?(%Playwright.RegExp{} = expected, actual, options) do
-    expected |> Expect.Internal.ignore_case(options[:ignore_case]) |> Expect.Internal.matches?(actual)
+    expected |> Assertion.Internal.ignore_case(options[:ignore_case]) |> Assertion.Internal.matches?(actual)
   end
 
   defp text_matches?(expected, actual, options) when is_binary(expected) do

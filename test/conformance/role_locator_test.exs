@@ -1,7 +1,7 @@
 defmodule Fluffy.Conformance.RoleLocatorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
-  import Fluffy.Expect
   import Fluffy.Locator
 
   cases = [
@@ -331,7 +331,7 @@ defmodule Fluffy.Conformance.RoleLocatorTest do
       session =
         session_for_html(unquote(driver), unquote(html))
 
-      expect(session, unquote(role) |> by_role(unquote(options)) |> to_have_count(unquote(count)))
+      assert(session, unquote(role) |> by_role(unquote(options)) |> count(unquote(count)))
     end
   end
 
@@ -360,9 +360,9 @@ defmodule Fluffy.Conformance.RoleLocatorTest do
     test "#{case_name} counts across the locator's scope with #{driver}" do
       session = session_for_html(unquote(driver), unquote(html))
 
-      expect(
+      assert(
         session,
-        "#inner" |> by_css() |> by_role(unquote(role), unquote(options)) |> to_have_count(unquote(expected))
+        "#inner" |> by_css() |> by_role(unquote(role), unquote(options)) |> count(unquote(expected))
       )
     end
   end
@@ -417,14 +417,14 @@ defmodule Fluffy.Conformance.RoleLocatorTest do
 
       if unquote(visible?) do
         session
-        |> expect(to_be_visible(target))
-        |> expect(target |> filter(visible: true) |> to_have_count(1))
-        |> expect(target |> filter(visible: false) |> to_have_count(0))
+        |> assert(visible(target))
+        |> assert(target |> filter(visible: true) |> count(1))
+        |> assert(target |> filter(visible: false) |> count(0))
       else
         session
-        |> expect(to_be_hidden(target))
-        |> expect(target |> filter(visible: true) |> to_have_count(0))
-        |> expect(target |> filter(visible: false) |> to_have_count(1))
+        |> assert(hidden(target))
+        |> assert(target |> filter(visible: true) |> count(0))
+        |> assert(target |> filter(visible: false) |> count(1))
       end
     end
   end
@@ -436,8 +436,8 @@ defmodule Fluffy.Conformance.RoleLocatorTest do
         session_for_html(unquote(driver), ~s(<button aria-hidden="true">Go</button>))
 
       session
-      |> expect(:button |> by_role() |> to_have_count(0))
-      |> expect("button" |> by_css() |> to_be_visible())
+      |> assert(:button |> by_role() |> count(0))
+      |> assert("button" |> by_css() |> visible())
     end
 
     @tag driver: driver
@@ -448,8 +448,8 @@ defmodule Fluffy.Conformance.RoleLocatorTest do
       session = session_for_html(unquote(driver), html)
 
       session
-      |> expect(:link |> by_role(name: "After") |> to_have_attribute("href", "/after"))
-      |> expect("#s" |> by_css() |> by_role(:link, name: "After") |> to_have_attribute("href", "/after"))
+      |> assert(:link |> by_role(name: "After") |> attribute("href", "/after"))
+      |> assert("#s" |> by_css() |> by_role(:link, name: "After") |> attribute("href", "/after"))
     end
 
     @tag driver: driver
@@ -460,7 +460,7 @@ defmodule Fluffy.Conformance.RoleLocatorTest do
       session = session_for_html(unquote(driver), html)
       button = by_role(:button, name: "Withdraw", exact: true)
 
-      expect(session, ".c" |> by_css() |> filter(has: button) |> to_have_count(1))
+      assert(session, ".c" |> by_css() |> filter(has: button) |> count(1))
     end
 
     @tag driver: driver
@@ -468,7 +468,7 @@ defmodule Fluffy.Conformance.RoleLocatorTest do
       html = ~s(<div class="s"><div class="s"><button>Go</button></div></div>)
       session = session_for_html(unquote(driver), html)
 
-      expect(session, ".s" |> by_css() |> by_role(:button) |> to_have_count(1))
+      assert(session, ".s" |> by_css() |> by_role(:button) |> count(1))
     end
   end
 end

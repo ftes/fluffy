@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LivePatchActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   @upload Path.expand("../support/fixtures/fluffy-upload.txt", __DIR__)
@@ -10,7 +10,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
 
   defp url_query(session), do: URI.parse(Fluffy.Session.current_page(session).url).query
 
-  defp visible(session, text), do: expect(session, text |> by_text(exact: true) |> to_be_visible())
+  defp assert_text(session, text), do: assert_has(session, by_text(text, exact: true))
 
   for driver <- Drivers.backends() do
     @tag driver: driver
@@ -19,7 +19,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/keys")
       |> press(by_label("Keys", exact: true), "Enter")
-      |> visible("Keyups: 1")
+      |> assert_text("Keyups: 1")
     end
 
     @tag driver: driver
@@ -28,7 +28,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/toggle")
       |> click(by_label("Toggle", exact: true))
-      |> visible("Changes: 1")
+      |> assert_text("Changes: 1")
     end
 
     @tag driver: driver
@@ -38,7 +38,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> visit("/live/patching/progress")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Saves: 1")
+      |> assert_text("Saves: 1")
     end
 
     @tag driver: driver
@@ -47,7 +47,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/auto-change")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
-      |> visible("Uploaded: 1")
+      |> assert_text("Uploaded: 1")
     end
 
     @tag driver: driver
@@ -57,7 +57,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> visit("/live/patching/progress-insert")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Saves: 1")
+      |> assert_text("Saves: 1")
     end
 
     @tag driver: driver
@@ -66,7 +66,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/auto-remove")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
-      |> visible("Uploaded: 1")
+      |> assert_text("Uploaded: 1")
     end
 
     @tag driver: driver
@@ -75,7 +75,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/keydown-remove")
       |> press(by_label("Keys", exact: true), "Enter")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/patching/keydown-remove?step=keydown"))
+      |> assert(page_url("/live/patching/keydown-remove?step=keydown"))
     end
 
     @tag driver: driver
@@ -86,7 +86,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/rows-append")
       |> press("Twin" |> by_label(exact: true) |> last(), "Enter")
-      |> visible("Row keyups: b.")
+      |> assert_text("Row keyups: b.")
     end
 
     @tag driver: driver
@@ -95,7 +95,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/keydown-rename")
       |> press(by_label("Keys", exact: true), "Enter")
-      |> visible("Keyups: 1")
+      |> assert_text("Keyups: 1")
     end
 
     @tag driver: driver
@@ -105,8 +105,8 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> visit("/live/patching/input-hide")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Saves: 1")
-      |> visible("Consumed: 1")
+      |> assert_text("Saves: 1")
+      |> assert_text("Consumed: 1")
     end
 
     # LiveViewTest's upload client before 1.2.10 stops after the first entry (phoenix_live_view #3480).
@@ -118,7 +118,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> visit("/live/patching/progress-insert-form")
       |> set_input_files(by_label("Attachment", exact: true), [@upload, @second_upload])
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Consumed: 2")
+      |> assert_text("Consumed: 2")
     end
 
     @tag driver: driver
@@ -128,7 +128,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> visit("/live/patching/validate-insert")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Consumed: 1")
+      |> assert_text("Consumed: 1")
     end
 
     @tag driver: driver
@@ -137,7 +137,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/keydown-unbind")
       |> press(by_label("Keys", exact: true), "Enter")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/patching/keydown-unbind?step=keydown"))
+      |> assert(page_url("/live/patching/keydown-unbind?step=keydown"))
     end
 
     @tag driver: driver
@@ -146,12 +146,12 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/validate-insert")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
-      |> visible("Upload received")
+      |> assert_text("Upload received")
       |> click(by_role(:button, name: "Cancel upload", exact: true))
-      |> expect(:button |> by_role(name: "Cancel upload", exact: true) |> to_be_visible() |> not_())
+      |> refute(:button |> by_role(name: "Cancel upload", exact: true) |> visible())
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Saves: 1")
-      |> visible("Consumed: 0")
+      |> assert_text("Saves: 1")
+      |> assert_text("Consumed: 0")
     end
 
     @tag driver: driver
@@ -160,14 +160,14 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/fill-upload")
       |> fill(by_label("Title", exact: true), "north")
-      |> visible("Validated title: north")
+      |> assert_text("Validated title: north")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
-      |> expect(:button |> by_role(name: "Cancel upload", exact: true) |> to_be_visible())
-      |> visible("Validated title: north")
-      |> expect("Title" |> by_label(exact: true) |> to_have_value("north"))
+      |> assert(:button |> by_role(name: "Cancel upload", exact: true) |> visible())
+      |> assert_text("Validated title: north")
+      |> assert("Title" |> by_label(exact: true) |> value("north"))
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Saved title: north")
-      |> visible("Consumed: 1")
+      |> assert_text("Saved title: north")
+      |> assert_text("Consumed: 1")
     end
 
     @tag driver: driver
@@ -176,9 +176,9 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/auto-hide")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
-      |> visible("Uploaded: 1")
+      |> assert_text("Uploaded: 1")
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Consumed: 1")
+      |> assert_text("Consumed: 1")
     end
 
     @tag driver: driver
@@ -187,10 +187,10 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/auto-hide")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
-      |> visible("Uploaded: 1")
+      |> assert_text("Uploaded: 1")
       |> click(by_role(:button, name: "Cancel upload", exact: true))
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Consumed: 0")
+      |> assert_text("Consumed: 0")
     end
 
     @tag driver: driver
@@ -200,7 +200,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> visit("/live/patching/outside-input")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Consumed: 1")
+      |> assert_text("Consumed: 1")
     end
 
     @tag driver: driver
@@ -210,9 +210,9 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> visit("/live/patching/submit")
       |> set_input_files(by_label("Attachment", exact: true), @upload)
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Saves: 1")
+      |> assert_text("Saves: 1")
       |> click(by_role(:button, name: "Save", exact: true))
-      |> visible("Saves: 2")
+      |> assert_text("Saves: 2")
     end
   end
 
@@ -234,8 +234,8 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> set_input_files(by_label("Attachment", exact: true), [@upload, @second_upload])
       |> click(by_role(:button, name: "Save", exact: true))
 
-    visible(session, "Uploaded: 1")
-    visible(session, "Saves: 0")
+    assert_text(session, "Uploaded: 1")
+    assert_text(session, "Saves: 0")
     assert url_query(session) == "step=uploaded"
   end
 
@@ -247,7 +247,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/patching/keydown-remove-unpatched")
     |> press(by_label("Keys", exact: true), "Enter")
-    |> visible("Keyups: 1")
+    |> assert_text("Keyups: 1")
   end
 
   @tag driver: :phoenix
@@ -256,7 +256,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/patching/keydown-unbind")
     |> press(by_label("Keys", exact: true), "Enter")
-    |> visible("Keyups: 1")
+    |> assert_text("Keyups: 1")
   end
 
   for {pick, row} <- [first: "a", last: "b"] do
@@ -268,7 +268,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
       |> start_session()
       |> visit("/live/patching/rows-remove")
       |> press(apply(Fluffy.Locator, unquote(pick), [input]), "Enter")
-      |> visible("Row keyups: #{unquote(row)}.")
+      |> assert_text("Row keyups: #{unquote(row)}.")
     end
   end
 
@@ -278,7 +278,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/patching/rows-prepend")
     |> press("Twin" |> by_label(exact: true) |> first(), "Enter")
-    |> visible("Row keyups: a.")
+    |> assert_text("Row keyups: a.")
   end
 
   @tag driver: :phoenix
@@ -287,7 +287,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/nested")
     |> press(by_label("Remove child key", exact: true), "Enter")
-    |> visible("Child removed")
+    |> assert_text("Child removed")
   end
 
   # LiveViewTest destroys the component before a keyup can reach it. A browser
@@ -298,7 +298,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/patching/component-myself")
     |> press(by_label("Component keys", exact: true), "Enter")
-    |> visible("Component keyups: 0")
+    |> assert_text("Component keyups: 0")
   end
 
   @tag driver: :phoenix
@@ -307,8 +307,8 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/patching/idless-row")
     |> press(by_label("Row keys", exact: true), "Enter")
-    |> visible("Keyups: 1")
-    |> visible("Inserted keyups: 0")
+    |> assert_text("Keyups: 1")
+    |> assert_text("Inserted keyups: 0")
   end
 
   @tag driver: :phoenix
@@ -317,7 +317,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/patching/idless-wrapper")
     |> press(by_label("Row keys", exact: true), "Enter")
-    |> visible("Keyups: 1")
+    |> assert_text("Keyups: 1")
   end
 
   @tag driver: :phoenix
@@ -326,7 +326,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/patching/idless-rename")
     |> press(by_label("Row keys", exact: true), "Enter")
-    |> visible("Keyups: 1")
+    |> assert_text("Keyups: 1")
   end
 
   @tag driver: :phoenix
@@ -335,7 +335,7 @@ defmodule Fluffy.Conformance.LivePatchActionTest do
     |> start_session()
     |> visit("/live/patching/idless-append")
     |> press(by_label("Row keys", exact: true), "Enter")
-    |> visible("Keyups: 1")
-    |> visible("Inserted keyups: 0")
+    |> assert_text("Keyups: 1")
+    |> assert_text("Inserted keyups: 0")
   end
 end

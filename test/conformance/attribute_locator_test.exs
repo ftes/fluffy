@@ -1,7 +1,7 @@
 defmodule Fluffy.Conformance.AttributeLocatorTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
-  import Fluffy.Expect
   import Fluffy.Locator
 
   cases = [
@@ -34,7 +34,7 @@ defmodule Fluffy.Conformance.AttributeLocatorTest do
           {:css, css} -> by_css(css)
         end
 
-      expect(session, to_have_count(locator, unquote(expected)))
+      assert(session, count(locator, unquote(expected)))
     end
   end
 
@@ -55,7 +55,7 @@ defmodule Fluffy.Conformance.AttributeLocatorTest do
           ~s(<section class="wanted"><input placeholder="Email"></section><input placeholder="Email">)
         )
 
-      expect(session, ".wanted" |> by_css() |> by_placeholder("Email", exact: true) |> to_have_count(1))
+      assert(session, ".wanted" |> by_css() |> by_placeholder("Email", exact: true) |> count(1))
     end
   end
 end

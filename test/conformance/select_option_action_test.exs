@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.SelectOptionActionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.html() do
@@ -16,22 +16,22 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
       unquote(driver)
       |> session_for_html(html)
       |> select_option(field, [])
-      |> expect(to_have_values(field, []))
-      |> expect(not_(to_have_values(field, ["red"])))
+      |> assert(values(field, []))
+      |> refute(values(field, ["red"]))
     end
 
     @tag driver: driver
-    test "to_have_values reads a disabled multiple select and fails on a single select with #{driver}" do
+    test "values reads a disabled multiple select and fails on a single select with #{driver}" do
       session =
         session_for_html(unquote(driver), """
         <select aria-label="Colours" multiple disabled><option selected>red</option></select>
         <select aria-label="Plan"><option>Free</option></select>
         """)
 
-      expect(session, to_have_values(by_label("Colours"), ["red"]))
+      assert(session, values(by_label("Colours"), ["red"]))
 
-      for expectation <- [to_have_values(by_label("Plan"), ["Free"]), not_(to_have_values(by_label("Plan"), ["Pro"]))] do
-        error = assert_raise ExUnit.AssertionError, fn -> expect(session, expectation) end
+      for {run, expected} <- [{&Fluffy.Assert.assert/2, ["Free"]}, {&Fluffy.Assert.refute/2, ["Pro"]}] do
+        error = assert_raise ExUnit.AssertionError, fn -> run.(session, values(by_label("Plan"), expected)) end
         assert error.message =~ ~r/not a select element with a multiple attribute/i
       end
     end
@@ -44,7 +44,7 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
       unquote(driver)
       |> session_for_html(html)
       |> select_option(field, [])
-      |> expect(to_have_value(field, ""))
+      |> assert(value(field, ""))
     end
 
     @tag driver: driver
@@ -66,21 +66,21 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
 
       session
       |> select_option(field, 42)
-      |> expect(to_have_values(field, ["42"]))
+      |> assert(values(field, ["42"]))
       |> select_option(field, nil)
-      |> expect(to_have_values(field, [""]))
+      |> assert(values(field, [""]))
       |> select_option(field, ~D[2026-09-30])
-      |> expect(to_have_values(field, ["2026-09-30"]))
+      |> assert(values(field, ["2026-09-30"]))
       |> select_option(field, %Fluffy.Support.FormValue{value: "<tag>&"})
-      |> expect(to_have_values(field, ["custom:<tag>&"]))
+      |> assert(values(field, ["custom:<tag>&"]))
       |> select_option(field, %{label: ~c"<tag>&"})
-      |> expect(to_have_values(field, ["literal"]))
+      |> assert(values(field, ["literal"]))
       |> select_option(field, %{index: 1})
-      |> expect(to_have_values(field, ["42"]))
+      |> assert(values(field, ["42"]))
       |> select_option(field, [%{value: 12.5}, %{value: :ready}, %{value: ~D[2026-09-30]}, %{label: :Number}])
-      |> expect(to_have_values(field, ["42", "12.5", "ready", "2026-09-30"]))
+      |> assert(values(field, ["42", "12.5", "ready", "2026-09-30"]))
       |> select_option(field, %{value: ~c"ready"})
-      |> expect(to_have_values(field, ["ready"]))
+      |> assert(values(field, ["ready"]))
 
       assert_raise Protocol.UndefinedError, fn -> select_option(session, field, %{value: %{}}) end
     end
@@ -99,11 +99,11 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(to_have_value(field, "us"))
+        |> assert(value(field, "us"))
         |> select_option(field, "gb")
-        |> expect(to_have_value(field, "gb"))
+        |> assert(value(field, "gb"))
         |> select_option(field, "United States")
-        |> expect(to_have_value(field, "us"))
+        |> assert(value(field, "us"))
       end)
     end
 
@@ -122,9 +122,9 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect(to_have_values(field, ["red"]))
+        |> assert(values(field, ["red"]))
         |> select_option(field, ["blue", "green"])
-        |> expect(to_have_values(field, ["green", "blue"]))
+        |> assert(values(field, ["green", "blue"]))
       end)
     end
 
@@ -144,9 +144,9 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> select_option(field, ["elf", "dwarf"])
-        |> expect(to_have_values(field, ["elf", "dwarf"]))
+        |> assert(values(field, ["elf", "dwarf"]))
         |> select_option(field, "human")
-        |> expect(to_have_values(field, ["human"]))
+        |> assert(values(field, ["human"]))
       end)
     end
 
@@ -158,7 +158,7 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
       with_html(unquote(driver), html, fn session ->
         session
         |> select_option(field, %{label: "Professional"})
-        |> expect(to_have_value(field, "pro"))
+        |> assert(value(field, "pro"))
       end)
     end
 
@@ -193,9 +193,9 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect("Plan" |> by_label() |> to_have_value("current"))
-        |> expect("Queue" |> by_label() |> to_have_value(""))
-        |> expect("Sloppy" |> by_label() |> to_have_value(""))
+        |> assert("Plan" |> by_label() |> value("current"))
+        |> assert("Queue" |> by_label() |> value(""))
+        |> assert("Sloppy" |> by_label() |> value(""))
       end)
     end
 
@@ -214,9 +214,9 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
 
       with_html(unquote(driver), html, fn session ->
         session
-        |> expect("Plain" |> by_label() |> to_have_value("first"))
-        |> expect("Own" |> by_label() |> to_have_value("second"))
-        |> expect("Group" |> by_label() |> to_have_value("second"))
+        |> assert("Plain" |> by_label() |> value("first"))
+        |> assert("Own" |> by_label() |> value("second"))
+        |> assert("Group" |> by_label() |> value("second"))
       end)
     end
 
@@ -259,7 +259,7 @@ defmodule Fluffy.Conformance.SelectOptionActionTest do
     with_html(:playwright, html, fn session ->
       session
       |> select_option(by_label("Plan"), "pro")
-      |> expect("Events" |> by_label() |> to_have_value("input:pro|change:pro|"))
+      |> assert("Events" |> by_label() |> value("input:pro|change:pro|"))
     end)
   end
 

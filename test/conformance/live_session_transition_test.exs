@@ -1,8 +1,8 @@
 defmodule Fluffy.Conformance.LiveSessionTransitionTest do
   use Fluffy.Support.Case, async: true
+  use Fluffy.Assert
 
   import Fluffy
-  import Fluffy.Expect
   import Fluffy.Locator
 
   for driver <- Drivers.backends() do
@@ -15,11 +15,11 @@ defmodule Fluffy.Conformance.LiveSessionTransitionTest do
 
       session
       |> visit("/session/start?identity=flute-keeper")
-      |> expect(Fluffy.Expect.page_to_have_url("/live/session"))
-      |> expect("Live identity: flute-keeper" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/session"))
+      |> assert("Live identity: flute-keeper" |> by_text() |> visible())
       |> click(by_role(:link, name: "Show static identity", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/session/show"))
-      |> expect("Static identity: flute-keeper" |> by_text() |> to_be_visible())
+      |> assert(page_url("/session/show"))
+      |> assert("Static identity: flute-keeper" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -31,13 +31,13 @@ defmodule Fluffy.Conformance.LiveSessionTransitionTest do
 
       session
       |> visit("/actions/live")
-      |> expect("Enter the live chamber" |> by_text() |> to_be_visible())
+      |> assert("Enter the live chamber" |> by_text() |> visible())
       |> click(by_role(:link, name: "Enter the live chamber", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/chamber-map"))
-      |> expect("Map position: initial" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/chamber-map"))
+      |> assert("Map position: initial" |> by_text() |> visible())
       |> click(by_role(:link, name: "Sleeping chamber", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/chamber"))
-      |> expect("The guardian sleeps" |> by_text() |> to_be_visible())
+      |> assert(page_url("/chamber"))
+      |> assert("The guardian sleeps" |> by_text() |> visible())
     end
 
     @tag driver: driver
@@ -48,8 +48,8 @@ defmodule Fluffy.Conformance.LiveSessionTransitionTest do
       session
       |> visit("/live/chamber-map")
       |> click(by_role(:button, name: "Open secret passage", exact: true))
-      |> expect(Fluffy.Expect.page_to_have_url("/live/secret-chamber"))
-      |> expect("The secret passage opened" |> by_text() |> to_be_visible())
+      |> assert(page_url("/live/secret-chamber"))
+      |> assert("The secret passage opened" |> by_text() |> visible())
     end
   end
 end
