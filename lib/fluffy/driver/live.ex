@@ -45,26 +45,17 @@ defmodule Fluffy.Driver.Live do
   def expect(%Session{} = session, %Expect{} = expectation) do
     deadline = deadline(expectation.options)
 
-    result =
-      eventually(session, deadline, fn session ->
-        case evaluate_expectation(session, expectation) do
-          {:ok, passed?, _actual} when passed? != expectation.negated? ->
-            {:ok, session}
-
-          {:ok, _passed?, actual} ->
-            {:retry, {:expectation, expectation, actual}}
-        end
-      end)
-
     # An expectation goes on on the page a navigation landed on, like an
     # action, so pages that keep navigating fail it at the redirect limit.
-    case result do
-      {:redirected, session, navigation} ->
-        retry_on_new_page(session, navigation, :expect, [expectation], deadline)
+    eventually(session, deadline, :expect, [expectation], fn session ->
+      case evaluate_expectation(session, expectation) do
+        {:ok, passed?, _actual} when passed? != expectation.negated? ->
+          {:ok, session}
 
-      session ->
-        session
-    end
+        {:ok, _passed?, actual} ->
+          {:retry, {:expectation, expectation, actual}}
+      end
+    end)
   end
 
   @impl true
@@ -535,13 +526,9 @@ defmodule Fluffy.Driver.Live do
     deadline = deadline(options)
     wait = &ClientDOM.wait_for(&1, locator, Keyword.fetch!(options, :state))
 
-    case eventually(session, deadline, &ActionResolver.attempt(&1, locator, wait)) do
-      {:redirected, session, navigation} ->
-        retry_on_new_page(session, navigation, :wait_for, [locator, options], deadline)
-
-      {%Session{} = session, :ok} ->
-        session
-    end
+    eventually(session, deadline, :wait_for, [locator, options], &ActionResolver.attempt(&1, locator, wait), fn
+      {%Session{} = session, :ok} -> session
+    end)
   end
 
   # As in Playwright, a read waits for its target to attach, on fresh renders as an
@@ -551,10 +538,7 @@ defmodule Fluffy.Driver.Live do
   defp read(session, operation, [locator | _rest] = arguments, read) do
     deadline = deadline(List.last(arguments))
 
-    case eventually(session, deadline, &ActionResolver.attempt(&1, locator, read)) do
-      {:redirected, session, navigation} -> retry_on_new_page(session, navigation, operation, arguments, deadline)
-      {%Session{} = session, value} -> {:return, value, session}
-    end
+    eventually(session, deadline, operation, arguments, &ActionResolver.attempt(&1, locator, read), &return_read/1)
   end
 
   # A page read reads the latest render once, on the page a navigation it finds lands on.
@@ -562,11 +546,10 @@ defmodule Fluffy.Driver.Live do
   defp page_read(session, operation, options, read) do
     deadline = TestTimeout.deadline(:infinity)
 
-    case eventually(session, deadline, &{:ok, {&1, read.(client_dom(&1))}}) do
-      {:redirected, session, navigation} -> retry_on_new_page(session, navigation, operation, [options], deadline)
-      {%Session{} = session, value} -> {:return, value, session}
-    end
+    eventually(session, deadline, operation, [options], &{:ok, {&1, read.(client_dom(&1))}}, &return_read/1)
   end
+
+  defp return_read({%Session{} = session, value}), do: {:return, value, session}
 
   @impl true
   def unwrap(%Session{} = session, fun) when is_function(fun, 1) do
@@ -608,8 +591,13 @@ defmodule Fluffy.Driver.Live do
     end
   end
 
-  defp eventually(session, deadline, attempt) do
-    Retry.run(session, deadline, attempt, &refresh/1, &wait_for_retry/2)
+  # Retries `attempt` on fresh renders and passes its value to `finish`. A navigation
+  # it finds sends `operation` on to the new page with its `arguments`, within `deadline`.
+  defp eventually(session, deadline, operation, arguments, attempt, finish \\ & &1) do
+    case Retry.run(session, deadline, attempt, &refresh/1, &wait_for_retry/2) do
+      {:redirected, session, navigation} -> retry_on_new_page(session, navigation, operation, arguments, deadline)
+      value -> finish.(value)
+    end
   end
 
   # A server-pushed render can drop upload entries, as an event's can.
