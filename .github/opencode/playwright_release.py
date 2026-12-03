@@ -23,7 +23,7 @@ Submit only the keys "members" and/or "events". Within each, group
 changed names by facade module. For example:
 {"members":{"Playwright.Page":{"new_member":["unwrap","reason"],"removed_member":null}}}
 Use ["wrapped"], ["unwrap","reason"], ["denied","reason"], ["na","reason"], or null for removals.
-Return {} if no classifications need changing. Leave renamed members and broader changes to the maintainer.
+Submit {} if no classifications need changing. Leave renamed members and broader changes to the maintainer.
 """
 
 CLASSIFICATION_GROUP = {

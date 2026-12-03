@@ -83,7 +83,7 @@ jobs:
           stage: prepare
       - name: Install pinned OpenCode and Claude Code
         if: steps.prepare.outputs.ready == 'true'
-        uses: ftes/ci/opencode-install@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
+        uses: ftes/ci/opencode-install@1057b12ed41604b22deae46d11ddb22cf2d56b76 # v1.0.31
       # No OIDC here: a Go selection falls back to the default Claude model.
       - name: Review with the repository's Claude model
         if: steps.prepare.outputs.ready == 'true'
