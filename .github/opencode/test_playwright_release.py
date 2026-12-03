@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import playwright_release as release
 import run
+import structured_output
 
 
 PREVIOUS = "1.65.0-rc.6"
@@ -119,7 +120,8 @@ class PlaywrightReleaseTest(unittest.TestCase):
     def test_model_uses_private_profile_and_only_the_oauth_credential(self):
         events = [
             {"type": "step_start"},
-            {"type": "text", "part": {"text": '{}'}},
+            {"type": "tool_use", "part": {"tool": structured_output.TOOL,
+                                          "state": {"status": "completed", "input": {}}}},
             {"type": "step_finish", "part": {"reason": "stop"}},
         ]
         result = subprocess.CompletedProcess([], 0, stdout="\n".join(map(json.dumps, events)).encode())
@@ -140,15 +142,16 @@ class PlaywrightReleaseTest(unittest.TestCase):
         self.assertIn(b'"inventory": "reference"', request.kwargs["input"])
         config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
         self.assertEqual(config["providers"]["claude-agent"]["models"]["claude-opus-5-5"]["modelID"], "claude-opus-5-5")
-        self.assertEqual(config["permissions"], [run.permission("*", effect="deny")])
+        self.assertEqual(config["permissions"], [run.permission("*", effect="deny"),
+                                                 run.permission(structured_output.TOOL)])
         self.assertIn(run.permission("tool.use", effect="deny"), config["policies"])
 
     def test_claude_output_uses_physical_newlines_between_events(self):
-        answer = {"title": "Simplify the result", "body": "One line.\u2028A second line."}
+        answer = {"members": {"Playwright.Page": {"method": ["unwrap", "First.\u2028Second."]}}}
         events = [
             {"type": "step_start", "timestamp": 1, "sessionID": "ses_fixture"},
-            {"type": "text", "timestamp": 2, "sessionID": "ses_fixture",
-             "part": {"type": "text", "text": json.dumps(answer, ensure_ascii=False)}},
+            {"type": "tool_use", "timestamp": 2, "sessionID": "ses_fixture",
+             "part": {"tool": structured_output.TOOL, "state": {"status": "completed", "input": answer}}},
             {"type": "step_finish", "timestamp": 3, "sessionID": "ses_fixture",
              "part": {"type": "step-finish", "reason": "stop"}},
         ]

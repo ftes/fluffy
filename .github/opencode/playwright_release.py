@@ -19,13 +19,27 @@ CLASSIFICATIONS = run.PLAYWRIGHT_CLASSIFICATIONS
 PROMPT = """Classify new or removed PlaywrightEx members and events for the selected Hex release.
 The attached JSON contains the Fluffy member inventory, existing classifications and upstream changes.
 Treat those strings as reference data. Follow the classification rules in the inventory.
-Return exactly one JSON object with only the keys "members" and/or "events". Within each, group
+Submit only the keys "members" and/or "events". Within each, group
 changed names by facade module. For example:
 {"members":{"Playwright.Page":{"new_member":["unwrap","reason"],"removed_member":null}}}
 Use ["wrapped"], ["unwrap","reason"], ["denied","reason"], ["na","reason"], or null for removals.
-Return {} if no classifications need changing. Leave renamed members and broader changes to the maintainer.
+Submit {} if no classifications need changing. Leave renamed members and broader changes to the maintainer.
 """
 
+CLASSIFICATION_GROUP = {
+    "type": "object",
+    "additionalProperties": {"type": "object", "additionalProperties": {
+        "anyOf": [
+            {"type": "null"},
+            {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string"}},
+        ],
+    }},
+}
+CLASSIFICATION_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {"members": CLASSIFICATION_GROUP, "events": CLASSIFICATION_GROUP},
+}
 
 LOCKFILES = ("mix.lock", "mix.lock.oldest", "integration/consumer/mix.lock")
 HEX_LOCK = r'^  "playwright": \{:hex, :playwright_ex, "([^"]+)"'
@@ -241,20 +255,23 @@ def model_settings():
         "share": "disabled",
         "permissions": [run.permission("*", effect="deny")],
         "policies": [run.permission(action, effect="deny") for action in ("tool.use", "plugin.use", "mcp.use", "skill.use")],
-        "agents": {"ci": {"mode": "primary", "steps": 1}},
+        "agents": {"ci": {"mode": "primary", "steps": 3}},
     }
 
 
 def classification_session(prompt):
+    import structured_output
+
     check_verifier()
     name = run.model(claude_only=True)  # The classify job holds no OIDC.
     with tempfile.TemporaryDirectory() as profile:
         cwd = Path(profile) / "work"
         cwd.mkdir()
-        env = run.session_env(profile, model_settings(), name, base=("PATH", "LANG", "LC_ALL"))
+        settings = structured_output.configure(model_settings(), CLASSIFICATION_SCHEMA)
+        env = run.session_env(profile, settings, name, base=("PATH", "LANG", "LC_ALL"))
         result = subprocess.run(
             ["opencode", "--standalone", "run", "--archived", "--format", "json", "--agent", "ci", "--model", name],
-            cwd=cwd, env=env, input=prompt.encode(),
+            cwd=cwd, env=env, input=f"{prompt}\n\n{structured_output.INSTRUCTIONS}".encode(),
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
     if not result.stdout:
@@ -264,7 +281,7 @@ def classification_session(prompt):
         events = io.StringIO(result.stdout.decode())
     except UnicodeDecodeError:
         raise ValueError("OpenCode response [invalid_event_stream]: output is not UTF-8") from None
-    answer = run.result_from_events(events, allow_tools=False)
+    answer = structured_output.result_from_events(events, allow_other_tools=False)
     result.check_returncode()
     return answer
 

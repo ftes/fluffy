@@ -24,7 +24,7 @@ runs:
           echo "::error::Set the OPENCODE_CLIENT_ID repository Actions variable."
           exit 1
         fi
-    - uses: ftes/ci/opencode-install@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
+    - uses: ftes/ci/opencode-install@1057b12ed41604b22deae46d11ddb22cf2d56b76 # v1.0.31
     - id: auth
       uses: ftes/ci/opencode-auth@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
       with:
