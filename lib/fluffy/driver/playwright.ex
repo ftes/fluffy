@@ -12,6 +12,7 @@ defmodule Fluffy.Driver.Playwright do
   alias Fluffy.Internal.NavigationFailure
   alias Fluffy.Internal.OperationFailure
   alias Fluffy.Locator
+  alias Fluffy.Options
   alias Fluffy.Session
   alias Fluffy.Timeouts
   alias Playwright.AbortController
@@ -60,12 +61,13 @@ defmodule Fluffy.Driver.Playwright do
   end
 
   defp execute_expectation(session, %Expect{} = expectation) do
-    {target, assertion, arguments, options} = native_expectation(session, expectation)
+    {target, arguments, options} = native_expectation(session, expectation)
+    matcher = Options.expectation_matcher(expectation.kind)
     target = if expectation.negated?, do: BrowserExpect.not_(target), else: target
 
     options = Keyword.put(options, :timeout, expect_timeout(expectation))
 
-    case apply(BrowserExpect, assertion, [target | arguments] ++ [options]) do
+    case apply(BrowserExpect, matcher, [target | arguments] ++ [options]) do
       :ok ->
         :ok
 
@@ -77,7 +79,8 @@ defmodule Fluffy.Driver.Playwright do
   # Upstream's expectScreenshot takes each screenshot under the expect timeout, so a
   # screenshot assertion can't check once at 1ms, as an action can't.
   defp expect_timeout(%Expect{kind: :screenshot, options: options}),
-    do: Deadline.playwright_operation!(:to_have_screenshot, Timeouts.get(options, &Timeouts.expect/0))
+    do:
+      Deadline.playwright_operation!(Options.expectation_matcher(:screenshot), Timeouts.get(options, &Timeouts.expect/0))
 
   defp expect_timeout(expectation), do: Timeouts.playwright_expect(expectation.options)
 
@@ -96,15 +99,10 @@ defmodule Fluffy.Driver.Playwright do
   end
 
   defp native_expectation(session, %Expect{target: :page, kind: :title, expected: expected}),
-    do: {Session.page_state(session).page, :to_have_title, [expected], []}
+    do: {Session.page_state(session).page, [expected], []}
 
-  defp native_expectation(session, %Expect{target: :page, kind: :url, expected: {expected, options}}),
-    do: {Session.page_state(session).page, :to_have_url, [expected], options}
-
-  defp native_expectation(session, %Expect{target: :page, kind: :aria_snapshot, expected: expected}) do
-    {assertion, arguments, options} = locator_assertion(:aria_snapshot, expected)
-    {Session.page_state(session).page, assertion, arguments, options}
-  end
+  defp native_expectation(session, %Expect{target: :page, kind: kind, expected: {expected, options}})
+       when kind in [:url, :aria_snapshot], do: {Session.page_state(session).page, [expected], options}
 
   defp native_expectation(session, %Expect{target: target, kind: :screenshot, expected: options}) do
     native =
@@ -113,59 +111,38 @@ defmodule Fluffy.Driver.Playwright do
         {:locator, locator} -> locator(session, locator)
       end
 
-    options = resolve_mask(options, session)
-    {native, :to_have_screenshot, [], options}
+    {native, [], resolve_mask(options, session)}
   end
-
-  @state_assertions %{
-    attached: :to_be_attached,
-    disabled: :to_be_disabled,
-    editable: :to_be_editable,
-    empty: :to_be_empty,
-    enabled: :to_be_enabled,
-    focused: :to_be_focused,
-    hidden: :to_be_hidden,
-    visible: :to_be_visible
-  }
-
-  @value_assertions %{
-    class: :to_have_class,
-    contain_class: :to_contain_class,
-    count: :to_have_count,
-    id: :to_have_id,
-    role: :to_have_role,
-    value: :to_have_value,
-    values: :to_have_values
-  }
 
   defp native_expectation(session, %Expect{target: {:locator, locator}, kind: kind, expected: expected}) do
-    {assertion, arguments, options} = locator_assertion(kind, expected)
-    {locator(session, locator), assertion, arguments, options}
+    {arguments, options} = locator_expectation_arguments(kind, expected)
+    {locator(session, locator), arguments, options}
   end
 
-  defp locator_assertion(:checked, :checked), do: {:to_be_checked, [], []}
-  defp locator_assertion(:checked, :unchecked), do: {:to_be_checked, [], [checked: false]}
-  defp locator_assertion(:checked, :indeterminate), do: {:to_be_checked, [], [indeterminate: true]}
-  defp locator_assertion(:text, {expected, options}), do: {:to_have_text, [expected], options}
-  defp locator_assertion(:contain_text, {expected, options}), do: {:to_contain_text, [expected], options}
-  defp locator_assertion(:attribute, {name, value, options}), do: {:to_have_attribute, [name, value], options}
-  defp locator_assertion(:in_viewport, options), do: {:to_be_in_viewport, [], options}
-  defp locator_assertion(:aria_snapshot, {expected, options}), do: {:to_match_aria_snapshot, [expected], options}
-  defp locator_assertion(:css, {name, value, options}), do: {:to_have_css, [name, value], options}
-  defp locator_assertion(:js_property, {name, value}), do: {:to_have_js_property, [name, value], []}
-  defp locator_assertion(:accessible_name, {expected, options}), do: {:to_have_accessible_name, [expected], options}
+  defp locator_expectation_arguments(:checked, :checked), do: {[], []}
+  defp locator_expectation_arguments(:checked, :unchecked), do: {[], [checked: false]}
+  defp locator_expectation_arguments(:checked, :indeterminate), do: {[], [indeterminate: true]}
+  defp locator_expectation_arguments(:in_viewport, options), do: {[], options}
+  defp locator_expectation_arguments(:js_property, {name, value}), do: {[name, value], []}
 
-  defp locator_assertion(:accessible_description, {expected, options}),
-    do: {:to_have_accessible_description, [expected], options}
+  defp locator_expectation_arguments(kind, {name, value, options}) when kind in [:attribute, :css],
+    do: {[name, value], options}
 
-  defp locator_assertion(:accessible_error_message, {expected, options}),
-    do: {:to_have_accessible_error_message, [expected], options}
+  defp locator_expectation_arguments(kind, {expected, options})
+       when kind in [
+              :text,
+              :contain_text,
+              :aria_snapshot,
+              :accessible_name,
+              :accessible_description,
+              :accessible_error_message
+            ], do: {[expected], options}
 
-  defp locator_assertion(kind, _expected) when is_map_key(@state_assertions, kind),
-    do: {Map.fetch!(@state_assertions, kind), [], []}
+  defp locator_expectation_arguments(kind, _expected)
+       when kind in [:attached, :disabled, :editable, :empty, :enabled, :focused, :hidden, :visible], do: {[], []}
 
-  defp locator_assertion(kind, expected) when is_map_key(@value_assertions, kind),
-    do: {Map.fetch!(@value_assertions, kind), [expected], []}
+  defp locator_expectation_arguments(kind, expected)
+       when kind in [:class, :contain_class, :count, :id, :role, :value, :values], do: {[expected], []}
 
   @impl true
   def click(%Session{} = session, %Locator{} = locator, options \\ []) do
@@ -331,7 +308,7 @@ defmodule Fluffy.Driver.Playwright do
   # The driver's end of `Fluffy.Playwright.__call__/7`, which documents the contract. As in
   # Playwright, a locator's `timeout:` limits finding its element, not a read of it.
   def native_call(session, kind, {operation, native}, target, arguments, options) do
-    {module, function, _arity} = Keyword.fetch!(Fluffy.Options.playwright_actions(), native)
+    {module, function, _arity} = Keyword.fetch!(Options.playwright_actions(), native)
     options = resolve_mask(options, session)
     arguments = native_arguments(session, native, arguments)
 

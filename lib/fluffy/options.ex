@@ -102,7 +102,7 @@ defmodule Fluffy.Options do
     unroute_all: {Playwright.BrowserContext, :unroute_all, 2},
     locator_screenshot: {Playwright.Locator, :screenshot, 2},
     page_screenshot: {Playwright.Page, :screenshot, 2},
-    to_have_screenshot: {Playwright.Expect, :to_have_screenshot, 2},
+    screenshot: {Playwright.Expect, :to_have_screenshot, 2},
     pdf: {Playwright.Page, :pdf, 2},
     emulate_media: {Playwright.Page, :emulate_media, 2},
     keyboard_press: {Playwright.Keyboard, :press, 3},
@@ -138,7 +138,7 @@ defmodule Fluffy.Options do
   # These replace the upstream option of the same name: a baseline's `path:`, which
   # Playwright requires outside a `Playwright.Test` test.
   @required_action_options [
-    to_have_screenshot: [
+    screenshot: [
       path: [
         type: :string,
         doc:
@@ -177,44 +177,51 @@ defmodule Fluffy.Options do
                     add_style_tag: NimbleOptions.new!(@tag_options)
                   })
 
-  # The upstream assertion behind each expectation and the options Fluffy mirrors on
-  # every driver. No assertion option passes through to the browser.
+  # Keyed by Fluffy expectation kind. Screenshot uses the action schema above
+  # because its options pass through; these expectations use only mirrored options.
   @native_expectations [
-    to_have_count: {Playwright.Expect, :to_have_count, 3, []},
-    to_be_visible: {Playwright.Expect, :to_be_visible, 2, [:visible]},
-    to_be_disabled: {Playwright.Expect, :to_be_disabled, 2, []},
-    to_be_editable: {Playwright.Expect, :to_be_editable, 2, [:editable]},
-    to_be_enabled: {Playwright.Expect, :to_be_enabled, 2, [:enabled]},
-    to_be_focused: {Playwright.Expect, :to_be_focused, 2, []},
-    to_be_in_viewport: {Playwright.Expect, :to_be_in_viewport, 2, [:ratio]},
-    to_have_css: {Playwright.Expect, :to_have_css, 4, [:pseudo]},
-    to_have_js_property: {Playwright.Expect, :to_have_js_property, 4, []},
-    to_have_role: {Playwright.Expect, :to_have_role, 3, []},
-    to_have_accessible_name: {Playwright.Expect, :to_have_accessible_name, 3, [:ignore_case]},
-    to_have_accessible_description: {Playwright.Expect, :to_have_accessible_description, 3, [:ignore_case]},
-    to_have_accessible_error_message: {Playwright.Expect, :to_have_accessible_error_message, 3, [:ignore_case]},
-    to_match_aria_snapshot: {Playwright.Expect, :to_match_aria_snapshot, 3, [:name, :path]},
-    to_be_checked: {Playwright.Expect, :to_be_checked, 2, [:checked, :indeterminate]},
-    to_have_value: {Playwright.Expect, :to_have_value, 3, []},
-    to_have_values: {Playwright.Expect, :to_have_values, 3, []},
-    to_have_text: {Playwright.Expect, :to_have_text, 3, [:ignore_case, :use_inner_text]},
-    to_contain_text: {Playwright.Expect, :to_contain_text, 3, [:ignore_case, :use_inner_text]},
-    to_have_attribute: {Playwright.Expect, :to_have_attribute, 4, [:ignore_case]},
-    to_have_class: {Playwright.Expect, :to_have_class, 3, []},
-    to_contain_class: {Playwright.Expect, :to_contain_class, 3, []},
-    to_have_id: {Playwright.Expect, :to_have_id, 3, []},
-    to_be_attached: {Playwright.Expect, :to_be_attached, 2, [:attached]},
-    to_be_hidden: {Playwright.Expect, :to_be_hidden, 2, []},
-    to_be_empty: {Playwright.Expect, :to_be_empty, 2, []},
-    page_to_have_title: {Playwright.Expect, :to_have_title, 3, []},
-    page_to_have_url: {Playwright.Expect, :to_have_url, 3, [:ignore_case]},
-    to_pass: {Playwright.Expect, :to_pass, 2, [:intervals]},
+    count: {Playwright.Expect, :to_have_count, 3, []},
+    visible: {Playwright.Expect, :to_be_visible, 2, [:visible]},
+    disabled: {Playwright.Expect, :to_be_disabled, 2, []},
+    editable: {Playwright.Expect, :to_be_editable, 2, [:editable]},
+    enabled: {Playwright.Expect, :to_be_enabled, 2, [:enabled]},
+    focused: {Playwright.Expect, :to_be_focused, 2, []},
+    in_viewport: {Playwright.Expect, :to_be_in_viewport, 2, [:ratio]},
+    css: {Playwright.Expect, :to_have_css, 4, [:pseudo]},
+    js_property: {Playwright.Expect, :to_have_js_property, 4, []},
+    role: {Playwright.Expect, :to_have_role, 3, []},
+    accessible_name: {Playwright.Expect, :to_have_accessible_name, 3, [:ignore_case]},
+    accessible_description: {Playwright.Expect, :to_have_accessible_description, 3, [:ignore_case]},
+    accessible_error_message: {Playwright.Expect, :to_have_accessible_error_message, 3, [:ignore_case]},
+    aria_snapshot: {Playwright.Expect, :to_match_aria_snapshot, 3, [:name, :path]},
+    checked: {Playwright.Expect, :to_be_checked, 2, [:checked, :indeterminate]},
+    value: {Playwright.Expect, :to_have_value, 3, []},
+    values: {Playwright.Expect, :to_have_values, 3, []},
+    text: {Playwright.Expect, :to_have_text, 3, [:ignore_case, :use_inner_text]},
+    contain_text: {Playwright.Expect, :to_contain_text, 3, [:ignore_case, :use_inner_text]},
+    attribute: {Playwright.Expect, :to_have_attribute, 4, [:ignore_case]},
+    class: {Playwright.Expect, :to_have_class, 3, []},
+    contain_class: {Playwright.Expect, :to_contain_class, 3, []},
+    id: {Playwright.Expect, :to_have_id, 3, []},
+    attached: {Playwright.Expect, :to_be_attached, 2, [:attached]},
+    hidden: {Playwright.Expect, :to_be_hidden, 2, []},
+    empty: {Playwright.Expect, :to_be_empty, 2, []},
+    title: {Playwright.Expect, :to_have_title, 3, []},
+    url: {Playwright.Expect, :to_have_url, 3, [:ignore_case]},
+    pass: {Playwright.Expect, :to_pass, 2, [:intervals]},
     poll: {Playwright.Expect, :poll, 3, [:intervals, :message]}
   ]
 
+  @screenshot_matcher elem(Keyword.fetch!(@playwright_actions, :screenshot), 1)
+  @expectation_matchers @native_expectations
+                        |> Map.new(fn {kind, {_module, fun, _arity, _mirrored}} ->
+                          {kind, fun}
+                        end)
+                        |> Map.put(:screenshot, @screenshot_matcher)
+
   # `to_pass` and `poll` run Playwright's retry loop, with its deadlines, on every driver.
   @retry_timeout_docs [
-    to_pass:
+    pass:
       "Maximum time in milliseconds to retry the block. Defaults, as Playwright's `toPass`, to the test's " <>
         "timeout, not the expect timeout (`config :playwright, :test, expect: [to_pass: [timeout: ...]]` " <>
         "sets another). `:once` makes one attempt and `:infinity` retries until the test times out.",
@@ -264,16 +271,16 @@ defmodule Fluffy.Options do
     message: [type: :string, doc: "A custom message, for the step title and the error."]
   ]
 
-  @expectation_schemas Map.new(@native_expectations, fn {matcher, {_module, _fun, _arity, mirrored}} ->
+  @expectation_schemas Map.new(@native_expectations, fn {kind, {_module, _fun, _arity, mirrored}} ->
                          mirrored = Keyword.take(@mirrored_expectation_options, mirrored)
 
                          timeout =
-                           case Keyword.fetch(@retry_timeout_docs, matcher) do
+                           case Keyword.fetch(@retry_timeout_docs, kind) do
                              {:ok, doc} -> [timeout: @timeout_type ++ [doc: doc]]
                              :error -> @timeout_options
                            end
 
-                         {matcher, NimbleOptions.new!(timeout ++ mirrored)}
+                         {kind, NimbleOptions.new!(timeout ++ mirrored)}
                        end)
 
   # The upstream factory behind each locator constructor and how Fluffy covers its
@@ -549,7 +556,10 @@ defmodule Fluffy.Options do
   def denied_expectation_keys, do: @denied_expectation_keys
 
   @doc false
-  def expectation_schema(matcher), do: Map.fetch!(@expectation_schemas, matcher)
+  def expectation_matcher(kind), do: Map.fetch!(@expectation_matchers, kind)
+
+  @doc false
+  def expectation_schema(kind), do: Map.fetch!(@expectation_schemas, kind)
 
   @doc false
   def native_reference(action) do
@@ -626,11 +636,11 @@ defmodule Fluffy.Options do
   def validate_expectation!(options), do: NimbleOptions.validate!(options, @expectation_schema)
 
   @spec validate_expectation!(atom(), keyword()) :: keyword()
-  def validate_expectation!(matcher, options), do: NimbleOptions.validate!(options, expectation_schema(matcher))
+  def validate_expectation!(kind, options), do: NimbleOptions.validate!(options, expectation_schema(kind))
 
   @doc "Splits an expectation's validated `timeout:` from the options that select how it matches."
   @spec split_expectation!(atom(), keyword()) :: {keyword(), keyword()}
-  def split_expectation!(matcher, options), do: Keyword.split(validate_expectation!(matcher, options), [:timeout])
+  def split_expectation!(kind, options), do: Keyword.split(validate_expectation!(kind, options), [:timeout])
 
   @spec validate_file_input!(keyword()) :: keyword()
   def validate_file_input!(options), do: NimbleOptions.validate!(options, @file_input_schema)
