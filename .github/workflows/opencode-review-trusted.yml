@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - name: Verify the request and dismiss superseded verdicts
         id: reconcile
-        uses: ftes/ci/opencode-review@1057b12ed41604b22deae46d11ddb22cf2d56b76 # v1.0.31
+        uses: ftes/ci/opencode-review@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           stage: reconcile
       - name: Keep Playwright release changes in manual review
@@ -78,16 +78,16 @@ jobs:
           persist-credentials: false
       - name: Read the exact PR snapshot as text
         id: prepare
-        uses: ftes/ci/opencode-review@1057b12ed41604b22deae46d11ddb22cf2d56b76 # v1.0.31
+        uses: ftes/ci/opencode-review@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           stage: prepare
       - name: Install pinned OpenCode and Claude Code
         if: steps.prepare.outputs.ready == 'true'
-        uses: ftes/ci/opencode-install@1057b12ed41604b22deae46d11ddb22cf2d56b76 # v1.0.31
+        uses: ftes/ci/opencode-install@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
       # No OIDC here: a Go selection falls back to the default Claude model.
       - name: Review with the repository's Claude model
         if: steps.prepare.outputs.ready == 'true'
-        uses: ftes/ci/opencode-review@1057b12ed41604b22deae46d11ddb22cf2d56b76 # v1.0.31
+        uses: ftes/ci/opencode-review@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           stage: infer
           model: ${{ vars.OPENCODE_MODEL }}
@@ -125,6 +125,6 @@ jobs:
           artifact-ids: ${{ needs.infer.outputs.artifact }}
           path: ${{ runner.temp }}/review-output
       - name: Validate and publish the review
-        uses: ftes/ci/opencode-review@1057b12ed41604b22deae46d11ddb22cf2d56b76 # v1.0.31
+        uses: ftes/ci/opencode-review@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           stage: publish
