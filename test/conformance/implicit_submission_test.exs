@@ -35,7 +35,7 @@ defmodule Fluffy.Conformance.ImplicitSubmissionTest do
       |> press(by_label("Name"), "Enter")
       |> assert("Submitted" |> by_text() |> visible())
 
-    assert Fluffy.Session.current_page(session).url == destination
+    assert Fluffy.Page.url(Fluffy.Playwright.current_page(session)) == destination
 
     [_source, submission] = HTTPFixtures.requests(fixture)
     assert submission.method == "POST"

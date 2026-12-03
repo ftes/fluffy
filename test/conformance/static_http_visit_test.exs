@@ -5,6 +5,7 @@ defmodule Fluffy.Conformance.StaticHTTPVisitTest do
   import Fluffy
   import Fluffy.Locator
 
+  alias Fluffy.Page
   alias Fluffy.Session
   alias Fluffy.Support.HTTPFixtures
 
@@ -28,7 +29,7 @@ defmodule Fluffy.Conformance.StaticHTTPVisitTest do
         |> assert(page_url(~r|/owls\?state=open#summary$|))
         |> refute(page_url(~r|/owls\?state=closed|))
 
-      assert Session.current_page(session).url ==
+      assert Page.url(Session.handle(session)) ==
                HTTPFixtures.url(fixture, "/owls?state=open#summary")
 
       assert [request] = HTTPFixtures.requests(fixture)

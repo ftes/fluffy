@@ -26,6 +26,7 @@ defmodule Fluffy.Session do
   @doc false
   def page_handle(session, page), do: Page.new(session.runtime, value!(SessionRuntime.resolve(session.runtime, page)))
   @doc false
+  # The stored record. Read a page's current URL through `Fluffy.Page.url/1`.
   def current_page(session), do: Page.record(handle(session))
   @doc false
   def current_driver(session), do: Page.record(handle(session)).driver
