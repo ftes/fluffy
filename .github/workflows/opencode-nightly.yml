@@ -91,6 +91,11 @@ jobs:
           path: ${{ runner.temp }}/proposal.json
           if-no-files-found: error
           retention-days: 1
+      - name: Require a repair proposal
+        if: env.EDITOR_PHASE == 'repair' && steps.upload.outputs.artifact-id == ''
+        run: |
+          echo '::error::Rejected nightly edit was not repaired.'
+          exit 1
 
   verify:
     needs: infer
@@ -146,6 +151,11 @@ jobs:
         with:
           phase: normalize
           exclude: ${{ env.NIGHTLY_EXCLUSIONS }}
+      - name: Require a different repaired tree
+        if: env.REJECTED_TREE != '' && (steps.normalize.outputs.tree == '' || steps.normalize.outputs.tree == env.REJECTED_TREE)
+        run: |
+          echo '::error::Nightly repair did not produce a new candidate after formatting.'
+          exit 1
       # Seal both the files and their tree before the checked code can run.
       - id: seal
         if: steps.normalize.outputs.tree != ''
@@ -188,7 +198,7 @@ jobs:
     steps: *editor_steps
 
   recheck:
-    needs: repair
+    needs: [verify, repair]
     if: needs.repair.outputs.artifact != ''
     runs-on: ${{ vars.RUNNER == 'github' && 'ubuntu-26.04' || 'ubicloud-standard-4-ubuntu-2604' }}
     timeout-minutes: 60
@@ -198,6 +208,7 @@ jobs:
     env:
       CAPTURE_DIAGNOSTIC: "false"
       PROPOSAL_ARTIFACT: ${{ needs.repair.outputs.artifact }}
+      REJECTED_TREE: ${{ needs.verify.outputs.tree }}
       MIX_ENV: test
     services: *check_services
     outputs: *check_outputs
