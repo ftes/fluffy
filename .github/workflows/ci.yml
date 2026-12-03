@@ -76,8 +76,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: opencode-output
+        if: matrix.lane == 'newest'
+        uses: ftes/ci/opencode-output@b6d718c5c39904a091b3ed60445076c749ed765e # ftes/ci#40
       - name: Test the OpenCode runners
         if: matrix.lane == 'newest'
+        env:
+          PYTHONPATH: ${{ steps.opencode-output.outputs.python-path }}
         run: python3 -B -m unittest discover -s .github/opencode
       - name: Set up toolchain and deps
         id: setup

@@ -109,8 +109,11 @@ jobs:
       - name: Fetch Playwright source
         continue-on-error: true
         run: mix fluffy.playwright_source
+      - id: opencode-output
+        uses: ftes/ci/opencode-output@b6d718c5c39904a091b3ed60445076c749ed765e # ftes/ci#40
       - name: Run command and publish
         env:
+          PYTHONPATH: ${{ steps.opencode-output.outputs.python-path }}
           GH_TOKEN: ${{ github.token }}
           OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
           OPENCODE_API_KEY: ${{ steps.auth.outputs.token }}

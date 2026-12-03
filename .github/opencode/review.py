@@ -75,17 +75,20 @@ def prepare(number, head, retargeted, directory):
 
 
 def infer(data):
+    import structured_output
+
     name = run.model(claude_only=True)  # The infer job holds no OIDC.
     settings = {
         "formatter": False, "lsp": False, "snapshots": False, "share": "disabled",
         "permissions": [run.permission("*", effect="deny")],
         "policies": [run.permission(action, effect="deny")
                      for action in ("tool.use", "plugin.use", "mcp.use", "skill.use")],
-        "agents": {"ci": {"mode": "primary", "steps": 1}},
+        "agents": {"ci": {"mode": "primary", "steps": 3}},
     }
+    structured_output.configure(settings, structured_output.REVIEW_SCHEMA)
     prompt = (Path(__file__).with_name("review.md").read_text()
               + "\n\nTrusted repository guidance:\n" + Path(__file__).parents[2].joinpath("AGENTS.md").read_text()
-              + "\n\nPR data:\n" + json.dumps(data))
+              + "\n\n" + structured_output.INSTRUCTIONS + "\n\nPR data:\n" + json.dumps(data))
     with tempfile.TemporaryDirectory() as profile:
         cwd = Path(profile) / "work"
         cwd.mkdir()
@@ -95,11 +98,10 @@ def infer(data):
             cwd=cwd, env=env, input=prompt.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
         )
     try:
-        events = list(io.StringIO(response.stdout.decode()))
-        run.check(not any(json.loads(line)["type"] == "tool_use" for line in events), "Unexpected tool use")
-        return run.result_from_events(events)
-    except (KeyError, ValueError) as error:
-        raise ValueError("The model did not return a complete JSON review") from error
+        events = io.StringIO(response.stdout.decode())
+    except UnicodeDecodeError:
+        raise ValueError("OpenCode response [invalid_event_stream]: output is not UTF-8") from None
+    return structured_output.result_from_events(events, allow_other_tools=False)
 
 
 def output(key, value):

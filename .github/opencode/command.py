@@ -129,8 +129,10 @@ def command(number, branch, default_branch, is_pr, run_id, prompt, request):
             run.save("pr.diff", run.snapshot_diff(pr)[1])
             run.save("checks.json", run.gh("pr", "view", str(number), "--json", "statusCheckRollup"))
         run.save("request.json", {key: request.get(key) for key in ("title", "body", "path", "line", "diff_hunk")})
+        import structured_output
+
         result = run.agent(f"{prompt}\nContext: {run.CONTEXT}/{number}.json.",
-                           '{"reply":"...", "title":"one-line commit title if you edited files; otherwise empty"}',
+                           structured_output.COMMAND_SCHEMA,
                            settings=settings())
         run.fields(result, "reply", "title")
         reply = run.text(result["reply"], 12000)

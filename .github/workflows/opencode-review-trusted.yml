@@ -78,10 +78,14 @@ jobs:
         run: | # zizmor: ignore[adhoc-packages] (exact CLI versions)
           npm install --prefix "$RUNNER_TEMP/review-tools" --no-audit --no-fund \
             @opencode/cli@2.4.2 @anthropic-ai/claude-code@2.1.332
+      - id: opencode-output
+        if: steps.prepare.outputs.ready == 'true'
+        uses: ftes/ci/opencode-output@b6d718c5c39904a091b3ed60445076c749ed765e # ftes/ci#40
       # No OIDC here: a Go selection falls back to the default Claude model.
       - name: Review with the repository's Claude model
         if: steps.prepare.outputs.ready == 'true'
         env:
+          PYTHONPATH: ${{ steps.opencode-output.outputs.python-path }}
           OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: PATH="$RUNNER_TEMP/review-tools/node_modules/.bin:$PATH" python3 -B .github/opencode/review.py infer

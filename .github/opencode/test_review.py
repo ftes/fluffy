@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import review
 import run
+import structured_output
 
 
 class ReviewWorkflowTest(unittest.TestCase):
@@ -97,7 +98,8 @@ class ReviewWorkflowTest(unittest.TestCase):
         result = {"summary": "first\u2028second"}
         events = [
             {"type": "step_start"},
-            {"type": "text", "part": {"text": json.dumps(result, ensure_ascii=False)}},
+            {"type": "tool_use", "part": {"tool": structured_output.TOOL,
+                                          "state": {"status": "completed", "input": result}}},
             {"type": "step_finish", "part": {"reason": "stop"}},
         ]
 
@@ -117,7 +119,7 @@ class ReviewWorkflowTest(unittest.TestCase):
             self.assertEqual(review.infer({"diff": "reference"}), result)
             login, request = command.call_args_list
             separator = "\r"
-            with self.assertRaisesRegex(ValueError, "did not return a complete JSON review"):
+            with self.assertRaisesRegex(ValueError, "invalid_event_stream"):
                 review.infer({"diff": "reference"})
         self.assertEqual(login.args[0], ["opencode", "--standalone", "auth", "login", "claude-agent",
                                          "--method", "claude-login"])
@@ -128,5 +130,6 @@ class ReviewWorkflowTest(unittest.TestCase):
         self.assertIn(b'"diff": "reference"', request.kwargs["input"])
         settings = json.loads(env["OPENCODE_CONFIG_CONTENT"])
         self.assertEqual(settings["providers"]["claude-agent"]["models"]["claude-opus-5-5"]["modelID"], "claude-opus-5-5")
-        self.assertEqual(settings["permissions"], [run.permission("*", effect="deny")])
+        self.assertEqual(settings["permissions"], [run.permission("*", effect="deny"),
+                                                    run.permission(structured_output.TOOL)])
         self.assertIn(run.permission("tool.use", effect="deny"), settings["policies"])

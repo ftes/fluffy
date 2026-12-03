@@ -13,6 +13,7 @@ import tempfile
 import urllib.request
 
 
+
 BOT = "opencode-agent[bot]"
 LEGACY_BOT = "claude[bot]"
 REVIEW_BOTS = (BOT, LEGACY_BOT)
@@ -154,79 +155,6 @@ def config():
     }
 
 
-def result_from_events(events, *, allow_tools=True):
-    chunks = []
-    finished = False
-    for number, line in enumerate(events, 1):
-        try:
-            event = json.loads(line)
-            kind = event["type"]
-            if not isinstance(kind, str):
-                raise TypeError
-            if kind in ("text", "step_finish"):
-                value = event["part"]["text" if kind == "text" else "reason"]
-                if not isinstance(value, str):
-                    raise TypeError
-        except (ValueError, KeyError, TypeError, RecursionError):
-            raise ValueError(f"OpenCode response [invalid_event_stream]: invalid record {number}") from None
-
-        if kind == "error":
-            error = event.get("error")
-            label = error.get("type") if isinstance(error, dict) else None
-            known = ("provider.auth", "provider.rate-limit", "provider.quota", "provider.content-filter",
-                     "provider.transport", "provider.internal", "provider.invalid-output", "provider.timeout",
-                     "permission.rejected", "tool.execution")
-            raise ValueError(f"OpenCode response [upstream_error]: {label if label in known else 'unknown'}")
-        if kind == "tool_use" and not allow_tools:
-            raise ValueError("OpenCode response [unexpected_tool]: tools were disabled")
-        if kind == "step_start":
-            chunks = []
-            finished = False
-        if kind == "text":
-            chunks.append(value)
-        if kind == "step_finish":
-            finished = value == "stop"
-    check(finished, "OpenCode response [not_final]: OpenCode did not finish its final answer")
-    final = "".join(chunks)
-    check(final.strip(), "OpenCode response [empty_final]: the completed step returned no text")
-    answer = final_object(final)
-    check(isinstance(answer, dict), "OpenCode response [invalid_final_json]: expected one JSON object")
-    return answer
-
-
-def closes(text, start):
-    """Whether the brace at start is balanced, so a failed candidate isn't a truncated answer."""
-    depth, quoted, escaped = 0, False, False
-    for char in text[start:]:
-        if quoted:
-            escaped, quoted = (False, quoted) if escaped else (char == "\\", char != '"')
-        elif char == '"':
-            quoted = True
-        elif char in "{}":
-            depth += 1 if char == "{" else -1
-            if depth == 0:
-                return True
-    return False
-
-
-def final_object(text):
-    """The JSON object that ends the answer; Claude models may put a sentence or a fence before it."""
-    text = re.sub(r"\s*```\s*$", "", text.strip())
-    decoder = json.JSONDecoder()
-    # The object must start the answer or a line, so a nested object can't stand in for a truncated one.
-    for match in re.finditer(r"(?:^|(?<=\n))\{", text):
-        try:
-            value, end = decoder.raw_decode(text, match.start())
-        except (ValueError, RecursionError):
-            if not closes(text, match.start()):
-                raise ValueError("OpenCode response [invalid_final_json]: expected one JSON object") from None
-            continue
-        if not text[end:].strip():
-            check(isinstance(value, dict), "OpenCode response [invalid_final_json]: expected one JSON object")
-            return value
-    raise ValueError("OpenCode response [invalid_final_json]: expected one JSON object")
-
-
 def model(*, claude_only=False):
     """vars.OPENCODE_MODEL, limited to the Claude subscription and OpenCode Go (as in ftes/ci).
 
@@ -266,16 +194,14 @@ def session_env(home, settings, name, *, base=SAFE_ENV):
     return env
 
 
-def agent(prompt, shape, *, settings=None, tool_env=()):
+def agent(prompt, schema, *, settings=None, tool_env=()):
+    import structured_output
+
     name = model()
+    settings = structured_output.configure(settings if settings is not None else config(), schema)
     with tempfile.TemporaryDirectory() as tmp:
-        env = session_env(tmp, settings if settings is not None else config(), name, base=(*SAFE_ENV, *tool_env))
-        message = (
-            f"{prompt}\n\n"
-            "Do not publish anything. "
-            "End with exactly one JSON object, without Markdown fences or prose, in this shape:\n"
-            f"{shape}"
-        )
+        env = session_env(tmp, settings, name, base=(*SAFE_ENV, *tool_env))
+        message = f"{prompt}\n\nDo not publish anything. {structured_output.INSTRUCTIONS}"
         events_path = Path(tmp) / "events"
         with events_path.open("w") as events:
             run = subprocess.run(
@@ -284,7 +210,7 @@ def agent(prompt, shape, *, settings=None, tool_env=()):
                 env=env, stdout=events, check=False,
             )
         with events_path.open() as events:
-            result = result_from_events(events)
+            result = structured_output.result_from_events(events)
         run.check_returncode()
         return result
 
