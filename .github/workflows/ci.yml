@@ -78,7 +78,7 @@ jobs:
           persist-credentials: false
       - id: opencode-output
         if: matrix.lane == 'newest'
-        uses: ftes/ci/opencode-output@1057b12ed41604b22deae46d11ddb22cf2d56b76 # v1.0.31
+        uses: ftes/ci/opencode-output@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
       - name: Test the OpenCode runners
         if: matrix.lane == 'newest'
         env:
@@ -86,7 +86,7 @@ jobs:
         run: python3 -B -m unittest discover -s .github/opencode
       - name: Set up toolchain and deps
         id: setup
-        uses: ftes/ci/setup@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
+        uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           lane: ${{ matrix.lane }}
       # After the deps and _build restore, so a fresher PLT wins. Keyed on the OTP build too: Dialyzer
@@ -197,11 +197,11 @@ jobs:
           persist-credentials: false
       - name: Set up toolchain and deps
         id: setup
-        uses: ftes/ci/setup@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
+        uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           lane: ${{ matrix.lane }}
       - name: Install Playwright browser
-        uses: ftes/ci/playwright-browser@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
+        uses: ftes/ci/playwright-browser@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           browser: ${{ matrix.browser }}
           # One job per browser saves (the action does on main only).
@@ -273,9 +273,9 @@ jobs:
           persist-credentials: false
       - name: Set up toolchain and deps
         id: setup
-        uses: ftes/ci/setup@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
+        uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
       - name: Install Playwright browser
-        uses: ftes/ci/playwright-browser@3435b714812dfa35aedf520be527f50adf2ad4b9 # v1.0.30
+        uses: ftes/ci/playwright-browser@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
       # Per commit, as the main deps and _build: the fixture compiles Fluffy as a path dep.
       - name: Restore consumer deps and _build
         id: consumer-cache
