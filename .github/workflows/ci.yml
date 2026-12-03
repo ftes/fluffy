@@ -78,7 +78,7 @@ jobs:
           persist-credentials: false
       - id: opencode-output
         if: matrix.lane == 'newest'
-        uses: ftes/ci/opencode-output@b6d718c5c39904a091b3ed60445076c749ed765e # ftes/ci#40
+        uses: ftes/ci/opencode-output@04bf963e65c48e7dee7c572bc50a7583451ed80e # ftes/ci#42
       - name: Test the OpenCode runners
         if: matrix.lane == 'newest'
         env:
