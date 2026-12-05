@@ -108,32 +108,36 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
 
   @spec targets_by_tag(t(), String.t() | [String.t()]) :: [Target.t()]
   def targets_by_tag(%__MODULE__{} = index, tags) do
-    tags = List.wrap(tags)
-
-    tags
-    |> Enum.flat_map(&Map.get(index.nodes_by_tag, &1, []))
-    |> Enum.sort_by(& &1.id)
+    index
+    |> entries_by_tag(tags)
     |> Enum.map(&light_target(index, &1))
   end
 
   @spec targets_with_attribute(t(), String.t(), String.t()) :: [Target.t()]
   def targets_with_attribute(%__MODULE__{} = index, tag, attribute) do
-    index.nodes_by_tag
-    |> Map.get(tag, [])
-    |> Enum.filter(&(&1.tag == tag and Semantics.has_attribute?(&1.attributes, attribute)))
+    index
+    |> entries_by_tag(tag)
+    |> Enum.filter(&Semantics.has_attribute?(&1.attributes, attribute))
     |> Enum.map(&light_target(index, &1))
   end
 
+  # Ids are assigned in document order, so a node's descendants are the ids after it up to
+  # its `last_id`.
   @spec descendants_by_tag(t(), non_neg_integer(), String.t() | [String.t()]) :: [Target.t()]
   def descendants_by_tag(%__MODULE__{} = index, parent_id, tags) do
-    parent_path = Map.fetch!(index.nodes_by_id, parent_id).path
-    tags = List.wrap(tags)
+    parent = Map.fetch!(index.nodes_by_id, parent_id)
 
+    index
+    |> entries_by_tag(tags)
+    |> Enum.filter(&(&1.id in (parent.id + 1)..parent.last_id//1))
+    |> Enum.map(&light_target(index, &1))
+  end
+
+  defp entries_by_tag(index, tags) do
     tags
+    |> List.wrap()
     |> Enum.flat_map(&Map.get(index.nodes_by_tag, &1, []))
     |> Enum.sort_by(& &1.id)
-    |> Enum.filter(&(&1.tag in tags and descendant?(&1.path, parent_path)))
-    |> Enum.map(&light_target(index, &1))
   end
 
   @spec selector_for_id!(t(), non_neg_integer()) :: String.t()
@@ -168,16 +172,11 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
 
   @spec target(t(), entry(), LazyHTML.t()) :: Target.t()
   def target(%__MODULE__{} = index, entry, %LazyHTML{} = element) do
-    %Target{
-      ancestors: ancestor_targets(index, entry),
-      attributes: entry.attributes,
-      children: entry.children,
-      disabled?: Aria.natively_disabled?(index, entry),
-      element: element,
-      form_control_disabled?: Aria.form_control_disabled?(index, entry),
-      id: entry.id,
-      selector: selector(entry.selector_path),
-      tag: entry.tag
+    %{
+      light_target(index, entry)
+      | ancestors: ancestor_targets(index, entry),
+        element: element,
+        selector: selector(entry.selector_path)
     }
   end
 
@@ -301,9 +300,5 @@ defmodule Fluffy.Driver.Phoenix.HTML.DocumentIndex do
       if owner_id, do: [{entry.id, owner_id}], else: []
     end)
     |> Map.new()
-  end
-
-  defp descendant?(path, ancestor_path) do
-    path != ancestor_path and Enum.take(path, length(ancestor_path)) == ancestor_path
   end
 end
