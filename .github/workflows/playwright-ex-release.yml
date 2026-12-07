@@ -22,7 +22,7 @@ env:
 jobs:
   prepare:
     if: github.repository == 'ftes/fluffy' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -61,7 +61,7 @@ jobs:
     env:
       PLAYWRIGHT_TO: ${{ needs.prepare.outputs.release }}
     if: needs.prepare.outputs.context != '' && github.actor == github.triggering_actor
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -149,7 +149,7 @@ jobs:
   publish:
     needs: [prepare, verify]
     if: github.actor == github.triggering_actor
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     # The App token triggers the ordinary PR CI. Only trusted Python and Git run in this job.
     permissions:
