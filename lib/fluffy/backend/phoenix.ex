@@ -94,12 +94,6 @@ defmodule Fluffy.Backend.Phoenix do
   @impl true
   def runtime_event(_context, _message), do: :ignore
 
-  @impl true
-  def base_url(%Session{} = session), do: Session.context(session).base_url
-
-  @impl true
-  def endpoint(%Session{} = session), do: Session.context(session).endpoint
-
   # The session's cookie jar plays the browser context's cookie store: requests send what
   # it holds when they are made, as a browser does.
   @impl true

@@ -25,8 +25,10 @@ defmodule Fluffy.Backend do
     dispatch(session, :close_page, [page_id])
   end
 
-  def base_url(session), do: dispatch(session, :base_url, [])
-  def endpoint(session), do: dispatch(session, :endpoint, [])
+  # Every backend's context carries the session's base URL and Phoenix endpoint (`nil` for a
+  # Playwright session without one).
+  def base_url(session), do: Session.context(session).base_url
+  def endpoint(session), do: Session.context(session).endpoint
 
   def add_cookies(session, cookies), do: dispatch(session, :add_cookies, [cookies])
   def cookies(session, urls), do: dispatch(session, :cookies, [urls])
