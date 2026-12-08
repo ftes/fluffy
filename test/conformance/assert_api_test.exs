@@ -28,6 +28,29 @@ defmodule Fluffy.Conformance.AssertAPITest do
 
   for driver <- Drivers.html() do
     @tag driver: driver
+    test "assert_has and refute_has check all matches for visibility with #{driver}" do
+      session =
+        session_for_html(unquote(driver), """
+        <p class="hidden mixed" hidden>Invisible ink</p>
+        <p class="hidden" hidden>Concealed message</p>
+        <p class="visible mixed">Owl post</p>
+        <p class="visible">Howler</p>
+        """)
+
+      for selector <- [".absent", ".hidden"] do
+        locator = by_css(selector)
+        assert refute_has(session, locator) == session
+        assert_raise ExUnit.AssertionError, fn -> assert_has(session, locator, timeout: 20) end
+      end
+
+      for selector <- [".mixed", ".visible"] do
+        locator = by_css(selector)
+        assert assert_has(session, locator) == session
+        assert_raise ExUnit.AssertionError, fn -> refute_has(session, locator, timeout: 20) end
+      end
+    end
+
+    @tag driver: driver
     test "pass, poll and refuting a block work with #{driver}" do
       session = session_for_html(unquote(driver), ~s(<p id="owl">Hedwig</p><p>Errol</p>))
       owl = by_css("#owl")

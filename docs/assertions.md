@@ -66,16 +66,17 @@ After dismissing a notice, do you care that the user can't see it, or that
 the app removed the element? Choose the assertion accordingly:
 
 ```elixir
-# Require a visible element.
+# Require at least one visible match.
 session |> assert_has(by_css("#notice"))
 
-# Allow the element to be absent or invisible.
+# Require that none of the matches are visible.
 session |> refute_has(by_css("#notice"))
 
 # Require DOM absence, including hidden elements.
 session |> assert(count(by_css("#notice"), 0))
 ```
 
+To require a single unambiguous visible element, use `assert(session, visible(locator))`.
 To require an element that is **both present and invisible**, use
 `assert(session, count(by_css("#notice") |> filter(visible: false), 1))`.
 Use CSS for presence checks: role locators can exclude hidden
