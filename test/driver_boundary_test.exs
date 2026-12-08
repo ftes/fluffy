@@ -1,6 +1,8 @@
 defmodule Fluffy.DriverBoundaryTest do
   use ExUnit.Case, async: true
 
+  Mix.ensure_application!(:tools)
+
   test "drivers do not call backends directly" do
     {:ok, xref} = :xref.start([])
     on_exit(fn -> :xref.stop(xref) end)

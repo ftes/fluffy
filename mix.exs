@@ -52,7 +52,7 @@ defmodule Fluffy.MixProject do
 
   def application do
     [
-      extra_applications: [:inets, :logger] ++ if(Mix.env() == :test, do: [:tools], else: []),
+      extra_applications: [:inets, :logger],
       mod: {Fluffy.Application, []}
     ]
   end
