@@ -104,7 +104,7 @@ defmodule Fluffy.Conformance.LiveTimingTest do
       focus(session, by_label("Bare debounce"))
 
       assert_receive {:timing_change, ^probe, %{"numeric" => "flush on focus"}}, 1_000
-      Clock.run_for(session, 25)
+      Clock.run_for(session, 100)
       refute_receive {:timing_change, ^probe, _payload}, 350
     end
 
