@@ -5,6 +5,8 @@ defmodule Fluffy.Conformance.LiveTimingTest do
   import Fluffy.Locator
   import Fluffy.Playwright
 
+  alias Fluffy.Playwright.Clock
+
   describe "Phoenix eager change synchronization" do
     for {label, field} <- [
           {"Bare debounce", "bare"},
@@ -88,17 +90,21 @@ defmodule Fluffy.Conformance.LiveTimingTest do
     @tag driver: :playwright
     test "numeric debounce flushes once when focus moves" do
       probe = probe("browser-blur")
+      noon = ~U[2024-02-02 12:00:00Z]
 
       session =
         :playwright
         |> start_session()
+        |> Clock.install(time: noon)
         |> visit("/live/timing?probe=#{probe}")
+        |> Clock.pause_at(DateTime.shift(noon, minute: 1))
         |> fill(by_label("Numeric debounce"), "flush on focus")
 
       refute_receive {:timing_change, ^probe, _payload}, 10
       focus(session, by_label("Bare debounce"))
 
       assert_receive {:timing_change, ^probe, %{"numeric" => "flush on focus"}}, 1_000
+      Clock.run_for(session, 25)
       refute_receive {:timing_change, ^probe, _payload}, 350
     end
 
