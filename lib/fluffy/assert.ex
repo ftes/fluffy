@@ -151,23 +151,25 @@ defmodule Fluffy.Assert do
 
   @doc group: "Running expectations"
   @doc """
-  Asserts that the locator resolves to a visible element and returns the session.
+  Asserts that at least one match is visible and returns the session.
 
-  Equivalent to `assert(session, visible(locator), options)`.
+  Use `assert(session, visible(locator))` to require a single unambiguous element.
   For DOM presence regardless of visibility, use a `count` expectation.
   """
   @spec assert_has(Session.t(), Locator.t(), [option()]) :: Session.t()
-  def assert_has(session, %Locator{} = locator, options \\ []), do: assert(session, visible(locator), options)
+  def assert_has(session, %Locator{} = locator, options \\ []),
+    do: refute(session, count(Locator.filter(locator, visible: true), 0), options)
 
   @doc group: "Running expectations"
   @doc """
-  Asserts that the locator is absent or hidden and returns the session.
+  Asserts that none of the matches are visible and returns the session.
 
-  Equivalent to `refute(session, visible(locator), options)`.
+  Passes when nothing matches or all matches are hidden.
   Use `count(locator, 0)` to require DOM absence.
   """
   @spec refute_has(Session.t(), Locator.t(), [option()]) :: Session.t()
-  def refute_has(session, %Locator{} = locator, options \\ []), do: refute(session, visible(locator), options)
+  def refute_has(session, %Locator{} = locator, options \\ []),
+    do: assert(session, count(Locator.filter(locator, visible: true), 0), options)
 
   @doc group: "Locator assertions"
   @doc """

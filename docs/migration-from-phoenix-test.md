@@ -55,11 +55,9 @@ need `import Fluffy.Locator.Roles`):
 
 When rewriting, preserve the original assertion's intent:
 
-- Fluffy's `assert_has` and `refute_has` (like `visible`) reject multiple matches.
-  Locate the text itself, or use a named role for a heading, link, or control. Scope
-  the locator to the relevant section when possible. If any visible occurrence is
-  enough, use `assert_has(by_text("Shared spellbook") |> filter(visible: true) |> first())`.
-  For no visible occurrences, use `assert(count(by_text("Shared spellbook") |> filter(visible: true), 0))`.
+- Use `assert_has(by_text("Shared spellbook"))` when at least one match must be visible,
+  and `refute_has` when none may be visible. To require a single unambiguous element,
+  use `assert(session, visible(locator))`.
 - For DOM presence or absence, use `attached` or `count`. This matters for
   [options in a closed dropdown](actions.md#selects-and-options): assert the option
   is present to test availability, or assert the select's value or selected option text
