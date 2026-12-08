@@ -41,6 +41,10 @@ defmodule Fluffy do
   alias Fluffy.SelectedFile
   alias Fluffy.Session
 
+  require Fluffy.MixProject
+
+  Fluffy.MixProject.boundary(check: [in: false, out: false])
+
   @native_values [Fluffy.Download, Fluffy.FileChooser]
 
   @typedoc "A browser value that `unwrap_and_return/2` resolves to its Playwright counterpart."

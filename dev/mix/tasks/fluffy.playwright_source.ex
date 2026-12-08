@@ -8,6 +8,7 @@ defmodule Mix.Tasks.Fluffy.PlaywrightSource do
       mix fluffy.playwright_source
   """
   use Mix.Task
+  use Boundary, classify_to: Fluffy
 
   @repo "https://github.com/microsoft/playwright"
 

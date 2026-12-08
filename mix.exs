@@ -39,6 +39,7 @@ defmodule Fluffy.MixProject do
       source_url: @source_url,
       homepage_url: @hex_url,
       elixir: "~> 1.18",
+      compilers: if(Mix.env() in [:dev, :test], do: [:boundary | Mix.compilers()], else: Mix.compilers()),
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       docs: docs(),
@@ -61,6 +62,15 @@ defmodule Fluffy.MixProject do
     [preferred_envs: [lint: :test, check: :test]]
   end
 
+  # A dependency normally compiles in :prod, without Fluffy's development dependencies.
+  defmacro boundary(options) do
+    if :boundary in Mix.Project.config()[:compilers] do
+      quote do
+        use Boundary, unquote(options)
+      end
+    end
+  end
+
   # `dev/` holds maintainer tasks, kept out of the package and consumers' builds.
   defp elixirc_paths(:test), do: ["lib", "dev", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev"]
@@ -77,6 +87,7 @@ defmodule Fluffy.MixProject do
       {:phoenix_ecto, "~> 4.6 and >= 4.6.6", optional: true},
       {:ecto_sql, "~> 3.10", optional: true},
       {:ex_doc, "~> 0.40.3", only: :dev, runtime: false},
+      {:boundary, "~> 0.12.0", only: [:dev, :test], runtime: false},
       {:usage_rules, "~> 1.3", only: [:dev, :test], runtime: false},
       {:styler, "~> 1.12", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},

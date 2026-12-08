@@ -5,6 +5,10 @@ defmodule Fluffy.Backend do
   alias Fluffy.Internal.OperationFailure
   alias Fluffy.Session
 
+  require Fluffy.MixProject
+
+  Fluffy.MixProject.boundary(top_level?: true, deps: [Fluffy.Driver], exports: :all)
+
   def start_session(name, options) when is_list(options) do
     options = name |> Fluffy.Options.validate_session!(options) |> session_options(name)
     Fluffy.Backend.Registry.module(name).start_session(options)
