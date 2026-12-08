@@ -571,9 +571,6 @@ defmodule Fluffy.Options do
   def fluffy_native_keys, do: @fluffy_native_keys
 
   @doc false
-  def denied_native_keys, do: @denied_native_keys
-
-  @doc false
   def expectation_schema, do: @expectation_schema
 
   @doc false
