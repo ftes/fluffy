@@ -1,0 +1,380 @@
+# .github/workflows/ci.yml on RWX (rwx.com), next to it for now, to compare, as playwright_ex's. Each
+# task is a cached layer, keyed on its inputs (`use`, `filter`, its definition): a code change reruns
+# compile, lint and the tests only, an unchanged commit nothing. Publishing stays on GitHub Actions
+# (Hex's workload identity names that workflow). Try a change without pushing: `rwx run .rwx/ci.yml`
+# (needs access to the RWX org).
+on:
+  cli:
+    # `--init fresh=true` reruns the tests, which are otherwise cache hits on an unchanged commit.
+    init:
+      ref: ${{ event.git.sha }}
+      pr: ""
+      fresh: "false"
+      docs-endpoint: fluffy-docs-cli
+  github:
+    # Draft PRs skip CI until marked ready, and in a stack only the top PR runs it (the scope task).
+    pull_request:
+      actions: [opened, reopened, synchronize, ready_for_review]
+      if: ${{ !event.github.pull_request.pull_request.draft }}
+      init:
+        ref: ${{ event.git.sha }}
+        pr: ${{ event.github.pull_request.number }}
+        fresh: "false"
+        docs-endpoint: fluffy-docs-pr-${{ event.github.pull_request.number }}
+    push:
+      if: ${{ event.git.branch == 'main' }}
+      init:
+        ref: ${{ event.git.sha }}
+        pr: ""
+        fresh: "false"
+        docs-endpoint: fluffy-docs-main
+
+# A new push to a PR cancels its running CI (keyed on the PR number: forks can share a branch
+# name); main and cli runs stay outside, so every push gets a result.
+concurrency-pools:
+  - id: ftes/fluffy:pr-${{ init.pr }}
+    if: ${{ init.pr != '' }}
+    capacity: 1
+    on-overflow: cancel-running
+
+base:
+  # As GitHub Actions' ubuntu-26.04, which Hex builds Erlang for.
+  image: ubuntu:26.04
+  config: rwx/base 1.2.2
+
+defaults:
+  runner:
+    cpus: 2
+    memory: 8gb
+
+aliases:
+  # What neither compile nor the tests read: a change to only these reuses their results. Negated
+  # only, so it keeps the rest of the workspace (deps and _build too). Not docs/ and mix.lock.oldest,
+  # which tests read (capability_matrix_test.exs, dependency_floors_test.exs).
+  code-filter: &code-filter
+    - "!.agents"
+    - "!.claude"
+    - "!.coderabbit.yaml"
+    - "!.github"
+    - "!.gitignore"
+    - "!.rwx"
+    - "!AGENTS.md"
+    - "!CHANGELOG.md"
+    - "!CONTRIBUTING.md"
+    - "!integration"
+    - "!renovate.json"
+
+  # A lane's toolchain, deps and build. `oldest` is .tool-versions.oldest with mix.lock.oldest
+  # (mix.exs's floor). The dev deps too, for `mix docs` (lint and the docs preview). esbuild's
+  # binary goes in _build, so compile's `assets.build` doesn't download it.
+  deps-run: &deps-run |
+    if [ "$LANE" = oldest ]; then cp mix.lock.oldest mix.lock; fi
+    mix local.hex --force
+    mix local.rebar --force
+    # git/clone drops .git: compare with a copy, so a lock deps.get changes fails the task.
+    cp mix.lock /tmp/mix.lock.committed
+    mix deps.get
+    diff /tmp/mix.lock.committed mix.lock
+    mix deps.compile
+    if [ "$LANE" = newest ]; then MIX_ENV=dev mix deps.compile; fi
+    mix esbuild.install --if-missing
+
+  # What a task keyed on the deps alone sees: deps-<lane>'s outputs, no code.
+  deps-filter: &deps-filter [mix.exs, mix.lock, config/**/*, deps, _build]
+
+  # The browser and its system packages, with the lane's driver (playwright_ex's DRIVER_VERSION on
+  # its NODE_VERSION). The TTL picks up Ubuntu package updates.
+  browser: &browser
+    filter: *deps-filter
+    env: {MIX_ENV: test}
+    cache:
+      ttl: 7 days
+    run: |
+      sudo apt-get update
+      mix playwright.install --with-deps "$BROWSER"
+      sudo apt-get clean
+
+  # A browser's suite in $RWX_PARALLEL_TOTAL partitions, run by Captain: it reads playwright_ex's
+  # port of Playwright's json reporter, retries the failed tests ($RETRY_COMMAND) up to 3 times, and
+  # gives RWX the merged results. Over 10 failures are a broken build, not retried. Captain picks
+  # each partition's test files, balanced by their recorded durations. The report's paths are
+  # relative to test/ (upstream's rootDir), hence the trim. Without a report (a crash, a compile
+  # error) or with a failed `setup_all` the task fails, nothing retried.
+  test: &test
+    timeout: 30m
+    filter: *code-filter
+    cache: ${{ init.fresh != 'true' }}
+    background-processes:
+      - key: postgres
+        run: postgres -D "$HOME/pgdata" -k /tmp -c listen_addresses=127.0.0.1 -c fsync=off
+        ready-check: pg_isready -h 127.0.0.1 -U postgres
+    run: |
+      # Fluffy.Support.ModuleTimesFormatter's wall ms per module (setup_all included): the floor of
+      # a partition's time, printed at the end.
+      export FLUFFY_MODULE_TIMES_FILE=/tmp/module-times.txt
+      # Keeps the tests' exit status: `head` closing the pipe fails sort (SIGPIPE) under pipefail.
+      trap 'rc=$?; echo "Slowest modules:"; sort -rn /tmp/module-times.txt 2>/dev/null | head -n 10 || true; exit $rc' EXIT
+      captain run \
+        --language JavaScript --framework Playwright --test-results results/report.json \
+        --partition-globs 'test/**/*_test.exs' --partition-trim-prefix test/ \
+        --partition-command "mix test ${WARNINGS_AS_ERRORS:+--warnings-as-errors} $FORMATTERS --formatter Fluffy.Support.ModuleTimesFormatter {{ testFiles }}" \
+        --retries 3 --max-tests-to-retry 10 --retry-command "$RETRY_COMMAND" \
+        --pre-retry "$KEEP_RESULTS" --print-summary || { rc=$?; eval "$KEEP_RESULTS"; exit $rc; }
+
+  test-env: &test-env
+    MIX_ENV: test
+    PLAYWRIGHT_JSON_OUTPUT_DIR: results
+    PLAYWRIGHT_JSON_OUTPUT_NAME: report.json
+    FORMATTERS: --formatter ExUnit.CLIFormatter --formatter Playwright.Test.JSONFormatter
+    # Each failed test's screenshot and the retries' traces (config/test.exs).
+    FLUFFY_ARTIFACT_DIR: /tmp/fluffy-artifacts
+    # test_helper.exs's default is half the cores: 1 on 2 vCPU. GitHub Actions' 4-vCPU jobs run 2.
+    FLUFFY_MAX_CASES: "2"
+    # Captain execs it without a shell. `tests` are the report's `file:line`s, relative to test/.
+    # Captain requires `project` (empty without `parameterize:`); it is only bash's $0.
+    RETRY_COMMAND: >-
+      bash -c 'mix test $FORMATTERS "${@/#/test/}"' 'project={{ project }}' {{ tests }}
+    # The failed tests' artifacts, as ci.yml uploads them: the artifact `fluffy-artifacts`
+    # (`rwx artifacts download`). Moved there before each retry, which would overwrite them, and
+    # after a final failure. No artifact when the first attempt is green.
+    KEEP_RESULTS: >-
+      bash -c 'if [ -d /tmp/fluffy-artifacts ]; then mkdir -p "$RWX_ARTIFACTS/fluffy-artifacts" &&
+      mv /tmp/fluffy-artifacts "$RWX_ARTIFACTS/fluffy-artifacts/${CAPTAIN_RETRY_COMMAND_ID:+before-retry-}${CAPTAIN_RETRY_COMMAND_ID:-last}"; fi'
+
+tasks:
+  # What to run. `top`: false below the top of a stack, whose top PR holds every change below it; the
+  # skipped `code` then skips every task that needs it. From the API, not the event, whose `stack`
+  # exists only in a stack. Anonymous, as `code`; when the API fails (60 requests an hour per IP) as
+  # for a PR without stack.
+  - key: scope
+    cache: false
+    env:
+      PR: ${{ init.pr }}
+    run: |
+      top=true
+      if [ -n "$PR" ]; then
+        if curl -fsSL --retry 3 -o /tmp/pr.json "https://api.github.com/repos/ftes/fluffy/pulls/$PR"; then
+          top=$(jq '.stack == null or .stack.position == .stack.size' /tmp/pr.json)
+        else
+          echo "No answer from the GitHub API: ignoring the PR's stack"
+        fi
+      fi
+      echo "top=$top"
+      echo -n "$top" > "$RWX_VALUES/top"
+
+  # A public repo: no `github-token` (the `github` context isn't available to pull_request runs).
+  - key: code
+    if: ${{ tasks.scope.values.top == 'true' }}
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/ftes/fluffy.git
+      ref: ${{ init.ref }}
+
+  # Toolchains. elixir-lang/install picks the build for the installed OTP major itself, and its
+  # version check fails on an "-otp-N" suffix.
+  - key: versions-newest
+    use: code
+    call: rwx/tool-versions 1.1.0
+    filter: [.tool-versions]
+
+  - key: versions-oldest
+    use: code
+    call: rwx/tool-versions 1.1.0
+    with:
+      tool-versions-file: .tool-versions.oldest
+    filter: [.tool-versions.oldest]
+
+  - key: erlang-newest
+    call: erlang/install 1.2.1
+    with:
+      erlang-version: ${{ tasks.versions-newest.values.erlang }}
+
+  - key: erlang-oldest
+    call: erlang/install 1.2.1
+    with:
+      erlang-version: ${{ tasks.versions-oldest.values.erlang }}
+
+  - key: elixir-version
+    run: |
+      echo -n "${NEWEST%-otp-*}" > "$RWX_VALUES/newest"
+      echo -n "${OLDEST%-otp-*}" > "$RWX_VALUES/oldest"
+    env:
+      NEWEST: ${{ tasks.versions-newest.values.elixir }}
+      OLDEST: ${{ tasks.versions-oldest.values.elixir }}
+
+  - key: elixir-newest
+    use: erlang-newest
+    call: elixir-lang/install 1.2.1
+    with:
+      elixir-version: ${{ tasks.elixir-version.values.newest }}
+
+  - key: elixir-oldest
+    use: erlang-oldest
+    call: elixir-lang/install 1.2.1
+    with:
+      elixir-version: ${{ tasks.elixir-version.values.oldest }}
+
+  # Hex deps: keyed on mix.exs, the lock and config, not the code.
+  - key: deps-newest
+    use: [code, elixir-newest]
+    env: {MIX_ENV: test, LANE: newest}
+    filter: [mix.exs, mix.lock, config/**/*]
+    run: *deps-run
+
+  - key: deps-oldest
+    use: [code, elixir-oldest]
+    env: {MIX_ENV: test, LANE: oldest}
+    filter: [mix.exs, mix.lock.oldest, config/**/*]
+    run: *deps-run
+
+  # Warnings fail the newest lane only, as on GitHub Actions: newer, backwards-compatible features
+  # may warn on the floor. With the lane's test assets (its Phoenix and LiveView client JS).
+  - key: compile-newest
+    use: deps-newest
+    env: {MIX_ENV: test}
+    filter: *code-filter
+    run: |
+      mix compile --warnings-as-errors
+      mix assets.build
+
+  - key: compile-oldest
+    use: deps-oldest
+    env: {MIX_ENV: test}
+    filter: *code-filter
+    run: |
+      mix compile
+      mix assets.build
+
+  # PostgreSQL, a cluster of the current user's that trusts local connections as `postgres`
+  # (config/test.exs's defaults).
+  - key: postgres
+    run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends postgresql
+      sudo apt-get clean
+      bin=$(echo /usr/lib/postgresql/*/bin)
+      "$bin/initdb" -D "$HOME/pgdata" -U postgres --auth=trust
+      echo "$bin" > "$RWX_ENV/PATH"
+
+  # The driver (Node and playwright-core, in Playwright.Driver's cache dir), per lane: the lanes'
+  # playwright_ex versions can differ.
+  - key: driver-newest
+    use: deps-newest
+    filter: *deps-filter
+    env: {MIX_ENV: test}
+    run: mix playwright.install --no-browsers
+
+  - key: driver-oldest
+    use: deps-oldest
+    filter: *deps-filter
+    env: {MIX_ENV: test}
+    run: mix playwright.install --no-browsers
+
+  - key: browser-newest-chromium
+    <<: *browser
+    use: driver-newest
+    env: {MIX_ENV: test, BROWSER: chromium}
+
+  - key: browser-newest-firefox
+    <<: *browser
+    use: driver-newest
+    env: {MIX_ENV: test, BROWSER: firefox}
+
+  - key: browser-newest-webkit
+    <<: *browser
+    use: driver-newest
+    env: {MIX_ENV: test, BROWSER: webkit}
+
+  - key: browser-oldest-chromium
+    <<: *browser
+    use: driver-oldest
+    env: {MIX_ENV: test, BROWSER: chromium}
+
+  - key: captain
+    call: rwx/install-captain 1.2.0
+
+  # The tests, as ci.yml's matrix: the newest lane on every browser, the oldest on chromium. The
+  # compiled code last, over the deps layer the browser task's chain carries.
+  - key: test-newest-chromium
+    <<: *test
+    use: [browser-newest-chromium, postgres, captain, compile-newest]
+    parallel: 3
+    env: {<<: *test-env, CAPTAIN_SUITE_ID: fluffy-newest-chromium, FLUFFY_BROWSER: chromium, WARNINGS_AS_ERRORS: "1"}
+
+  - key: test-newest-firefox
+    <<: *test
+    use: [browser-newest-firefox, postgres, captain, compile-newest]
+    parallel: 4
+    env: {<<: *test-env, CAPTAIN_SUITE_ID: fluffy-newest-firefox, FLUFFY_BROWSER: firefox, WARNINGS_AS_ERRORS: "1"}
+
+  - key: test-newest-webkit
+    <<: *test
+    use: [browser-newest-webkit, postgres, captain, compile-newest]
+    parallel: 4
+    env: {<<: *test-env, CAPTAIN_SUITE_ID: fluffy-newest-webkit, FLUFFY_BROWSER: webkit, WARNINGS_AS_ERRORS: "1"}
+
+  - key: test-oldest-chromium
+    <<: *test
+    use: [browser-oldest-chromium, postgres, captain, compile-oldest]
+    parallel: 3
+    env: {<<: *test-env, CAPTAIN_SUITE_ID: fluffy-oldest-chromium, FLUFFY_BROWSER: chromium}
+
+  # The Dialyzer PLT: deps, OTP and Elixir only (Dialyxir analyses the app itself each run), so it
+  # is keyed on what deps-newest is. With lib/ filtered out the app compiles empty.
+  - key: plt
+    use: deps-newest
+    env: {MIX_ENV: test}
+    filter: *deps-filter
+    run: mix dialyzer --plt
+
+  # mix.exs's `lint`: format, strict compile, the usage rules, Credo, the docs and Dialyzer. Its
+  # compile replaces plt's empty app.
+  - key: lint
+    use: plt
+    env: {MIX_ENV: test}
+    run: mix lint
+
+  # integration/consumer: a Phoenix app with Fluffy as a path dependency, on the newest lane's
+  # chromium (its lock pins the same playwright_ex).
+  - key: consumer-deps
+    use: [code, elixir-newest]
+    env: {MIX_ENV: test}
+    filter: [mix.exs, integration/consumer/mix.exs, integration/consumer/mix.lock, integration/consumer/config/**/*]
+    run: |
+      mix local.hex --force
+      mix local.rebar --force
+      cd integration/consumer
+      mix deps.get --check-locked
+      mix deps.compile
+
+  - key: consumer
+    use: [browser-newest-chromium, consumer-deps]
+    env: {MIX_ENV: test}
+    filter: ["!.agents", "!.claude", "!.github", "!.rwx", "!test", "!docs", "!CHANGELOG.md"]
+    cache: ${{ init.fresh != 'true' }}
+    run: |
+      cd integration/consumer
+      mix playwright.install --no-browsers
+      mix test
+
+  # The docs, as hexdocs.pm would show them, and a preview on rwx.run: the PR's at
+  # https://fluffy-docs-pr-<number>--ftes.rwx.run, main's at https://fluffy-docs-main--ftes.rwx.run.
+  # Public, as the repo. It spins down when idle and up again on the next visit.
+  - key: docs
+    use: deps-newest
+    filter: ["!.agents", "!.claude", "!.coderabbit.yaml", "!.github", "!.rwx", "!integration", "!test", "!renovate.json"]
+    run: MIX_ENV=dev mix docs --warnings-as-errors
+
+  - key: docs-preview
+    use: docs
+    filter: [doc]
+    app:
+      endpoint: ${{ init.docs-endpoint }}
+      port: 8000
+      public: true
+    run: python3 -m http.server "$PORT" --bind 0.0.0.0 --directory doc
+
+  - key: docs-url
+    run: echo "$URL"
+    env:
+      URL: ${{ tasks.docs-preview.app.url.friendly }}
