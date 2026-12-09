@@ -60,7 +60,8 @@ and CI changes get no entry.
   `rwx lint .rwx/ci.yml`, and `rwx run .rwx/ci.yml` runs it without pushing: it sends the local
   commits and edits that aren't on the remote. Each run previews the docs at
   `https://fluffy-docs-pr-<number>--ftes.rwx.run` (`fluffy-docs-main`, `fluffy-docs-cli` for main
-  and `rwx run`). Draft PRs and those below the top of a stack get no run, so no preview.
+  and `rwx run`). Draft PRs get no run, and below the top of a stack the run skips every task, the
+  preview too (unless the GitHub API lookup fails; then it runs them).
 
 ## Architecture
 
