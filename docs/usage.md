@@ -188,7 +188,7 @@ cookies across tabs, [open a second page in one Playwright session](advanced-eve
 ## Accessibility testing
 
 Follow PlaywrightEx's
-[Accessibility testing](https://hexdocs.pm/playwright_ex/1.65.0-rc.6/testing-with-exunit.html#accessibility-testing)
+[Accessibility testing](https://hexdocs.pm/playwright_ex/1.65.0/testing-with-exunit.html#accessibility-testing)
 recipe on a Playwright session, with `Fluffy.Playwright.add_script_tag/2` and
 `Fluffy.Playwright.evaluate/2` in place of its `Page` calls:
 
