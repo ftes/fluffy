@@ -24,7 +24,7 @@ def updated_files():
     lock = f'  "playwright": {{:hex, :playwright_ex, "{RELEASE}", ...}}\n'
     return dict.fromkeys(release.LOCKFILES, lock) | {
         "mix.exs": f'{{:playwright, "~> {RELEASE}", hex: :playwright_ex}}',
-        "CHANGELOG.md": f"## Unreleased\n\n- Requires PlaywrightEx {RELEASE}.\n",
+        "CHANGELOG.md": f"## Unreleased\n\n### Changed\n\n- Requires PlaywrightEx {RELEASE}.\n",
     }
 
 

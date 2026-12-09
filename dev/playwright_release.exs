@@ -62,9 +62,13 @@ defmodule Fluffy.Dev.PlaywrightRelease do
   end
 
   defp update_notes(previous, release) do
-    heading = ~r/^## Unreleased$/m
-    changelog = File.read!("CHANGELOG.md")
-    if !Regex.match?(heading, changelog), do: raise("CHANGELOG.md needs an Unreleased section")
+    heading = "## Unreleased\n"
+
+    [head, rest] =
+      case String.split(File.read!("CHANGELOG.md"), ~r/^#{heading}/m, parts: 2) do
+        [_, _] = parts -> parts
+        _ -> raise "CHANGELOG.md needs an Unreleased section"
+      end
 
     for path <- @guides do
       original = File.read!(path)
@@ -72,10 +76,35 @@ defmodule Fluffy.Dev.PlaywrightRelease do
       if updated != original, do: File.write!(path, updated)
     end
 
-    File.write!(
-      "CHANGELOG.md",
-      Regex.replace(heading, changelog, "## Unreleased\n\n- Requires PlaywrightEx #{release}.", global: false)
-    )
+    [section | later] = String.split(rest, ~r/^(?=## )/m, parts: 2)
+    File.write!("CHANGELOG.md", head <> heading <> requires(section, release, later != []) <> Enum.join(later))
+  end
+
+  # Lists the requirement first under the Unreleased section's Changed subsection, removing an older one.
+  defp requires(section, release, followed?) do
+    bullet = "- Requires PlaywrightEx #{release}.\n"
+    changed = ~r/^### Changed\n+(- )?/m
+    other = ~r/^(?=### )/m
+
+    section =
+      section
+      # A bullet alone in its paragraph takes its blank line with it.
+      |> String.replace(~r/(^|\n)\n- Requires PlaywrightEx [^\n]*\n(?=\n|\z)/, "\\1")
+      |> String.replace(~r/^- Requires PlaywrightEx [^\n]*\n/m, "")
+
+    cond do
+      Regex.match?(changed, section) ->
+        # An empty Changed subsection keeps a blank line after the bullet.
+        first = fn _, item -> "### Changed\n\n#{bullet}#{if item == "", do: "\n", else: item}" end
+        Regex.replace(changed, section, first, global: false)
+
+      Regex.match?(other, section) ->
+        Regex.replace(other, section, "### Changed\n\n#{bullet}\n", global: false)
+
+      true ->
+        intro = if String.trim(section) == "", do: "", else: String.trim(section) <> "\n\n"
+        "\n#{intro}### Changed\n\n#{bullet}" <> if(followed?, do: "\n", else: "")
+    end
   end
 
   defp version!(value) do
