@@ -137,12 +137,6 @@ defmodule Fluffy.Backend.Playwright do
 
   def runtime_event(_context, _message), do: :ignore
 
-  @impl true
-  def base_url(%Session{} = session), do: Session.context(session).base_url
-
-  @impl true
-  def endpoint(%Session{} = session), do: Session.context(session).endpoint
-
   # As in Playwright, these have no timeout.
   @impl true
   def add_cookies(%Session{} = session, cookies) do
