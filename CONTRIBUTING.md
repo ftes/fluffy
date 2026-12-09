@@ -40,6 +40,12 @@ mix check
 `mix lint` runs the checks without the tests. Rules for compatibility code and the changelog are
 in `AGENTS.md`.
 
+CI runs on GitHub Actions (`.github/workflows/ci.yml`) and, for now in parallel, on
+[RWX](https://www.rwx.com) (`.rwx/ci.yml`), whose run also previews the PR's docs at
+`https://fluffy-docs-pr-<number>--ftes.rwx.run`. RWX doesn't run on draft PRs, and below the top
+of a stack its run skips every task that needs the code, the preview too (unless the GitHub API
+can't say where the PR is). GitHub Actions still runs on the bots' draft PRs.
+
 ## Updating PlaywrightEx
 
 **PlaywrightEx Release Update** checks Hex daily at 04:37 UTC. Maintainers can also run it on

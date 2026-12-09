@@ -56,6 +56,12 @@ and CI changes get no entry.
   and LiveView 1.1.32, and every direct runtime dependency at its floor (`mix.lock.oldest`), which CI's
   oldest lane runs. Move a floor in `mix.exs` and `mix.lock.oldest` together; a test checks
   they match. A test that needs a newer dependency takes `@tag requires(app: requirement)`.
+- `.rwx/ci.yml` is CI on RWX, next to `ci.yml` for now. With access to the RWX org:
+  `rwx lint .rwx/ci.yml`, and `rwx run .rwx/ci.yml` runs it without pushing: it sends the local
+  commits and edits that aren't on the remote. Each run previews the docs at
+  `https://fluffy-docs-pr-<number>--ftes.rwx.run` (`fluffy-docs-main`, `fluffy-docs-cli` for main
+  and `rwx run`). Draft PRs get no run, and below the top of a stack the run skips every task
+  that needs the code, the preview too (unless the GitHub API lookup fails; then it runs them).
 
 ## Architecture
 
