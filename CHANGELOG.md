@@ -1,5 +1,7 @@
 # Changelog for v0.9
 
+## Unreleased
+
 ## 0.9.0 — 2026-12-09
 
 Fluffy 0.9 follows Playwright on every driver: the same options, timeouts, assertions and
