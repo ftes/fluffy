@@ -54,7 +54,8 @@ defaults:
     memory: 8gb
 
 aliases:
-  # What no task but lint reads: a change to only these reuses the others' results. Negated only,
+  # What only lint reads (and the versions tasks, through their own filters): a change to only
+  # these reuses the others' results. Negated only,
   # so it keeps the rest of the workspace (deps and _build too). Filters merge nested arrays.
   meta-filter: &meta-filter
     - "!.agents"
@@ -70,7 +71,8 @@ aliases:
     - "!CONTRIBUTING.md"
     - "!renovate.json"
 
-  # What compile and the tests don't read either: the docs' extras but docs/, and the consumer.
+  # What compile and the tests don't read either: the docs' extras outside docs/, usage-rules.md
+  # and the consumer.
   # Not docs/ and mix.lock.oldest, which tests read (capability_matrix_test.exs,
   # dependency_floors_test.exs).
   code-filter: &code-filter [*meta-filter, "!CHANGELOG.md", "!LICENSE.md", "!README.md", "!integration", "!usage-rules.md"]
@@ -106,8 +108,9 @@ aliases:
 
   # A browser's suite in $RWX_PARALLEL_TOTAL partitions, run by Captain: it reads playwright_ex's
   # port of Playwright's json reporter, retries the failed tests ($RETRY_COMMAND) up to 3 times, as
-  # playwright_ex (upstream's CI), and gives RWX the merged results. Over 10 failures are a broken build, not retried. Captain picks
-  # each partition's test files, balanced by their recorded durations. The report's paths are
+  # playwright_ex and upstream's CI do, and gives RWX the merged results. Over 10 failures are a
+  # broken build, not retried. Captain picks each partition's test files, balanced by their
+  # recorded durations. The report's paths are
   # relative to test/ (upstream's rootDir), hence the trim. Without a report (a crash, a compile
   # error) or with a failed `setup_all` the task fails, nothing retried.
   test: &test
