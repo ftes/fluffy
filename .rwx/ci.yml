@@ -117,10 +117,11 @@ aliases:
     timeout: 30m
     filter: *code-filter
     cache: ${{ init.fresh != 'true' }}
+    docker: true
     background-processes:
       - key: postgres
-        run: postgres -D "$HOME/pgdata" -k /tmp -c listen_addresses=127.0.0.1 -c fsync=off
-        ready-check: pg_isready -h 127.0.0.1 -U postgres
+        run: docker run --pull=never --name postgres -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=postgres fluffy-postgres
+        ready-check: docker exec postgres pg_isready -h 127.0.0.1 -U postgres
     run: |
       # Fluffy.Support.ModuleTimesFormatter's wall ms per module (setup_all included): the floor of
       # a partition's time, printed at the end.
@@ -258,16 +259,13 @@ tasks:
       mix compile
       mix assets.build
 
-  # PostgreSQL, a cluster of the current user's that trusts local connections as `postgres`
-  # (config/test.exs's defaults).
+  # PostgreSQL, the image of ci.yml's service (Renovate updates both), pulled once into a layer.
   - key: postgres
+    docker: preserve-data
     run: |
-      sudo apt-get update
-      sudo apt-get install -y --no-install-recommends postgresql
-      sudo apt-get clean
-      bin=$(echo /usr/lib/postgresql/*/bin)
-      "$bin/initdb" -D "$HOME/pgdata" -U postgres --auth=trust
-      echo "$bin" > "$RWX_ENV/PATH"
+      image=postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+      docker pull "$image"
+      docker tag "$image" fluffy-postgres
 
   # The driver (Node and playwright-core, in Playwright.Driver's cache dir), per lane: the lanes'
   # playwright_ex versions can differ.
