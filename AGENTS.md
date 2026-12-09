@@ -35,11 +35,11 @@ warnings-as-errors compilation, the usage rules check, Credo, the docs build, Di
 test suite. When reviewing a change or fixing review findings, follow
 [Reviewing](CONTRIBUTING.md#reviewing).
 
-0.9 is a breaking release candidate: don't add compatibility code for earlier versions or release
-candidates (deprecations, aliases, fallbacks for removed options). A change users can see gets an
-entry under `## Unreleased` in `CHANGELOG.md`, written as a change from the last release (0.8.0),
-and, if it breaks a suite, a step in `docs/upgrading.md`. Refactors, tests, docs fixes and CI
-changes get no entry.
+A change users can see gets an entry under `## Unreleased` in `CHANGELOG.md`, written as a change
+from the last final release. One that breaks a suite is a one-line **Breaking:** item under
+Changed, with the porting steps in the upgrade notes (`docs/upgrading.md`). The section becomes
+the GitHub release notes, so its links are absolute HexDocs links. Refactors, tests, docs fixes
+and CI changes get no entry.
 
 - `mix setup` installs deps, builds test assets and installs Chromium. Tests need PostgreSQL
   (`FLUFFY_DB_*` overrides the defaults in `config/test.exs`); `FLUFFY_BROWSER` picks
