@@ -57,10 +57,10 @@ and CI changes get no entry.
   oldest lane runs. Move a floor in `mix.exs` and `mix.lock.oldest` together; a test checks
   they match. A test that needs a newer dependency takes `@tag requires(app: requirement)`.
 - `.rwx/ci.yml` is CI on RWX, next to `ci.yml` for now. With access to the RWX org:
-  `rwx lint .rwx/ci.yml`, and `rwx run .rwx/ci.yml` runs it without pushing, from a git checkout
-  (it patches the uncommitted changes). Without `.git`, as in a jj workspace, push the commit and
-  pass `--init ref=<sha>`. Each run previews the docs at `https://fluffy-docs-pr-<number>--ftes.rwx.run`
-  (`fluffy-docs-main`, `fluffy-docs-cli` for main and `rwx run`).
+  `rwx lint .rwx/ci.yml`, and `rwx run .rwx/ci.yml` runs it without pushing: it sends the local
+  commits and edits that aren't on the remote. Each run previews the docs at
+  `https://fluffy-docs-pr-<number>--ftes.rwx.run` (`fluffy-docs-main`, `fluffy-docs-cli` for main
+  and `rwx run`). Draft PRs and those below the top of a stack get no run, so no preview.
 
 ## Architecture
 

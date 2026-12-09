@@ -42,7 +42,8 @@ in `AGENTS.md`.
 
 CI runs on GitHub Actions (`.github/workflows/ci.yml`) and, for now in parallel, on
 [RWX](https://www.rwx.com) (`.rwx/ci.yml`), whose run also previews the PR's docs at
-`https://fluffy-docs-pr-<number>--ftes.rwx.run`.
+`https://fluffy-docs-pr-<number>--ftes.rwx.run`. Both skip draft PRs and those below the top of
+a stack.
 
 ## Updating PlaywrightEx
 

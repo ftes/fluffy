@@ -1,8 +1,9 @@
 # .github/workflows/ci.yml on RWX (rwx.com), next to it for now, to compare, as playwright_ex's. Each
 # task is a cached layer, keyed on its inputs (`use`, `filter`, its definition): a code change reruns
-# compile, lint and the tests only, an unchanged commit nothing. Publishing stays on GitHub Actions
-# (Hex's workload identity names that workflow). Try a change without pushing: `rwx run .rwx/ci.yml`
-# (needs access to the RWX org).
+# the compile, lint, test, consumer and docs tasks, an unchanged commit nothing. Publishing stays on
+# GitHub Actions (Hex's workload identity names that workflow). Not mirrored yet: the nightly, the
+# OpenCode runners' unittests and CI on the bots' draft PRs. Try a change without pushing:
+# `rwx run .rwx/ci.yml` (needs access to the RWX org).
 on:
   cli:
     # `--init fresh=true` reruns the tests, which are otherwise cache hits on an unchanged commit.
@@ -13,9 +14,14 @@ on:
       docs-endpoint: fluffy-docs-cli
   github:
     # Draft PRs skip CI until marked ready, and in a stack only the top PR runs it (the scope task).
+    # A fork's PR runs only once an org member starts it in RWX (the repo's "Enable runs on forks";
+    # off, RWX skips them), and its check stays pending until then. The run takes the PR's own
+    # .rwx/ci.yml, docs endpoint included: check its changes before starting it.
     pull_request:
       actions: [opened, reopened, synchronize, ready_for_review]
       if: ${{ !event.github.pull_request.pull_request.draft }}
+      status-checks:
+        start-manually-behavior: waiting
       init:
         ref: ${{ event.git.sha }}
         pr: ${{ event.github.pull_request.number }}
@@ -48,21 +54,26 @@ defaults:
     memory: 8gb
 
 aliases:
-  # What neither compile nor the tests read: a change to only these reuses their results. Negated
-  # only, so it keeps the rest of the workspace (deps and _build too). Not docs/ and mix.lock.oldest,
-  # which tests read (capability_matrix_test.exs, dependency_floors_test.exs).
-  code-filter: &code-filter
+  # What no task but lint reads: a change to only these reuses the others' results. Negated only,
+  # so it keeps the rest of the workspace (deps and _build too). Filters merge nested arrays.
+  meta-filter: &meta-filter
     - "!.agents"
     - "!.claude"
     - "!.coderabbit.yaml"
+    - "!.credo.exs"
+    - "!.formatter.exs"
     - "!.github"
     - "!.gitignore"
     - "!.rwx"
+    - "!.tool-versions*"
     - "!AGENTS.md"
-    - "!CHANGELOG.md"
     - "!CONTRIBUTING.md"
-    - "!integration"
     - "!renovate.json"
+
+  # What compile and the tests don't read either: the docs' extras but docs/, and the consumer.
+  # Not docs/ and mix.lock.oldest, which tests read (capability_matrix_test.exs,
+  # dependency_floors_test.exs).
+  code-filter: &code-filter [*meta-filter, "!CHANGELOG.md", "!LICENSE.md", "!README.md", "!integration", "!usage-rules.md"]
 
   # A lane's toolchain, deps and build. `oldest` is .tool-versions.oldest with mix.lock.oldest
   # (mix.exs's floor). The dev deps too, for `mix docs` (lint and the docs preview). esbuild's
@@ -86,7 +97,6 @@ aliases:
   # its NODE_VERSION). The TTL picks up Ubuntu package updates.
   browser: &browser
     filter: *deps-filter
-    env: {MIX_ENV: test}
     cache:
       ttl: 7 days
     run: |
@@ -95,8 +105,8 @@ aliases:
       sudo apt-get clean
 
   # A browser's suite in $RWX_PARALLEL_TOTAL partitions, run by Captain: it reads playwright_ex's
-  # port of Playwright's json reporter, retries the failed tests ($RETRY_COMMAND) up to 3 times, and
-  # gives RWX the merged results. Over 10 failures are a broken build, not retried. Captain picks
+  # port of Playwright's json reporter, retries the failed tests ($RETRY_COMMAND) up to 3 times, as
+  # playwright_ex (upstream's CI), and gives RWX the merged results. Over 10 failures are a broken build, not retried. Captain picks
   # each partition's test files, balanced by their recorded durations. The report's paths are
   # relative to test/ (upstream's rootDir), hence the trim. Without a report (a crash, a compile
   # error) or with a failed `setup_all` the task fails, nothing retried.
@@ -126,7 +136,8 @@ aliases:
     PLAYWRIGHT_JSON_OUTPUT_DIR: results
     PLAYWRIGHT_JSON_OUTPUT_NAME: report.json
     FORMATTERS: --formatter ExUnit.CLIFormatter --formatter Playwright.Test.JSONFormatter
-    # Each failed test's screenshot and the retries' traces (config/test.exs).
+    # Each failed test's screenshot (config/test.exs). No traces: only `mix test --failed` makes a
+    # run a retry to Playwright.Test, and Captain retries by location.
     FLUFFY_ARTIFACT_DIR: /tmp/fluffy-artifacts
     # test_helper.exs's default is half the cores: 1 on 2 vCPU. GitHub Actions' 4-vCPU jobs run 2.
     FLUFFY_MAX_CASES: "2"
@@ -350,7 +361,7 @@ tasks:
   - key: consumer
     use: [browser-newest-chromium, consumer-deps]
     env: {MIX_ENV: test}
-    filter: ["!.agents", "!.claude", "!.github", "!.rwx", "!test", "!docs", "!CHANGELOG.md"]
+    filter: [*meta-filter, "!CHANGELOG.md", "!LICENSE.md", "!README.md", "!docs", "!test", "!usage-rules.md"]
     cache: ${{ init.fresh != 'true' }}
     run: |
       cd integration/consumer
@@ -362,7 +373,7 @@ tasks:
   # Public, as the repo. It spins down when idle and up again on the next visit.
   - key: docs
     use: deps-newest
-    filter: ["!.agents", "!.claude", "!.coderabbit.yaml", "!.github", "!.rwx", "!integration", "!test", "!renovate.json"]
+    filter: [*meta-filter, "!integration", "!test"]
     run: MIX_ENV=dev mix docs --warnings-as-errors
 
   - key: docs-preview
