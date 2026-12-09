@@ -136,8 +136,7 @@ aliases:
     PLAYWRIGHT_JSON_OUTPUT_DIR: results
     PLAYWRIGHT_JSON_OUTPUT_NAME: report.json
     FORMATTERS: --formatter ExUnit.CLIFormatter --formatter Playwright.Test.JSONFormatter
-    # Each failed test's screenshot (config/test.exs). No traces: only `mix test --failed` makes a
-    # run a retry to Playwright.Test, and Captain retries by location.
+    # Each failed test's trace and screenshot (config/test.exs).
     FLUFFY_ARTIFACT_DIR: /tmp/fluffy-artifacts
     # test_helper.exs's default is half the cores: 1 on 2 vCPU. GitHub Actions' 4-vCPU jobs run 2.
     FLUFFY_MAX_CASES: "2"

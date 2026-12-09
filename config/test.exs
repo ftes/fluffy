@@ -59,10 +59,11 @@ config :playwright, :test,
   # The tests write their baselines on first use: written and passed, not failed at the test's end.
   update_snapshots: :missing
 
-# CI keeps a screenshot of each failed test's pages in FLUFFY_ARTIFACT_DIR, and traces the
-# `--failed` retry, as Playwright's CI default (`trace: 'on-first-retry'`).
+# CI keeps each failed test's trace and a screenshot of its pages in FLUFFY_ARTIFACT_DIR, as
+# playwright_ex's recommended setup (and installation.md's): also a first failure, and whichever
+# way the retry runs (RWX's Captain retries by location, not `--failed`).
 if artifact_dir = System.get_env("FLUFFY_ARTIFACT_DIR") do
-  config :playwright, :test, output_dir: artifact_dir, screenshot: :only_on_failure, trace: :on_first_retry
+  config :playwright, :test, output_dir: artifact_dir, screenshot: :only_on_failure, trace: :retain_on_failure
 end
 
 config :logger, level: :warning
