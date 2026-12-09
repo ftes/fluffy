@@ -13,8 +13,8 @@ session
 |> assert(page_path("/creatures/basilisk"))
 ```
 
-Constructors return `Fluffy.Expect` values, so your own function can name a recurring check, such as
-[a select's selected label](actions.md#selects-and-options).
+Constructors return `t:Fluffy.Assert.expectation/0` values, so your own function can name a
+recurring check, such as [a select's selected label](actions.md#selects-and-options).
 
 Ordinary ExUnit assertions still work, including pattern bindings and custom messages.
 `assert_steps: false` disables ExUnit assertion steps in the trace; Playwright

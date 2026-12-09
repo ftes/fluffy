@@ -103,6 +103,7 @@ commit; once every job passed, its publish job stages the release on Hex. Approv
 the job then creates the GitHub release.
 
 `## Unreleased` gathers every change since the last final release, across the release candidates.
-For a final release, drop the `**RC only:**` entries first: the script refuses while they remain.
-0.9.0 also ends the release-candidate rules in `AGENTS.md`. `release/release.exs` lists the
-conventions it relies on.
+For a final release, drop the entries that only matter to release-candidate users (fixes for bugs
+an RC introduced, changes to APIs first shipped in an RC); the script refuses `RC only:` entries.
+The publish job copies the release's section verbatim into the GitHub release notes.
+`release/release.exs` lists the conventions it relies on.

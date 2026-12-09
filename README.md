@@ -30,7 +30,7 @@ for the imports and session setup used above.
 
 Coming from PhoenixTest? The [migration guide](docs/migration-from-phoenix-test.md)
 maps common helpers to Fluffy's API. For an existing
-Fluffy suite, see [Upgrading to 0.9](docs/upgrading.md).
+Fluffy suite, see [Upgrading from 0.8](docs/upgrading.md).
 
 ## Guides
 

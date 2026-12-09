@@ -1,8 +1,7 @@
 defmodule Fluffy.Expect do
-  @moduledoc """
-  A typed expectation built by `Fluffy.Assert` when asserting on a locator,
-  page or callback. Run it with `Fluffy.Assert.assert/2` or `Fluffy.Assert.refute/2`.
-  """
+  # The value `Fluffy.Assert`'s constructors build (`t:Fluffy.Assert.expectation/0`), run by
+  # `Fluffy.Assert.assert/2` and `refute/2`.
+  @moduledoc false
 
   alias Fluffy.Locator
 
