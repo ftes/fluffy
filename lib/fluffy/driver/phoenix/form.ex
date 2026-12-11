@@ -45,7 +45,6 @@ defmodule Fluffy.Driver.Phoenix.Form do
       %{
         dispatcher_id: dispatcher_id,
         fields: add_unused_fields(fields, index, properties, form),
-        form_id: node_id(form),
         target_name: attribute(target.attributes, "name")
       }
     else

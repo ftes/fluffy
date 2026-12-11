@@ -52,10 +52,6 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM do
   @spec index(%__MODULE__{}) :: DocumentIndex.t()
   def index(%__MODULE__{document: document}), do: Aria.for_document(document).index
 
-  def reconcile(%__MODULE__{} = client_dom, html) when is_binary(html) do
-    reconcile(client_dom, LazyHTML.from_fragment(html))
-  end
-
   def reconcile(%__MODULE__{} = client_dom, %LazyHTML{} = new_document) do
     old_nodes = index(client_dom).entries
     new_index = index(%__MODULE__{document: new_document})
@@ -280,39 +276,20 @@ defmodule Fluffy.Driver.Phoenix.ClientDOM do
     Form.triggered(index(client_dom), client_dom.properties)
   end
 
-  def change_event(%__MODULE__{} = client_dom, %Locator{} = locator) do
-    target = target!(client_dom, locator)
-    change_event(client_dom, target)
-  end
-
   def change_event(%__MODULE__{} = client_dom, %Target{} = target) do
-    build_change_event(client_dom, index(client_dom), target)
+    build_change_event(client_dom, &Form.change/3, target)
   end
 
   @doc false
   def dispatch_change_event(%__MODULE__{} = client_dom, target) do
-    index = index(client_dom)
-
-    case Form.dispatch_change(index, client_dom.properties, target) do
-      nil ->
-        nil
-
-      event ->
-        event
-        |> Map.put(:dispatcher_selector, DocumentIndex.selector_for_id!(index, event.dispatcher_id))
-        |> Map.put(:form_selector, DocumentIndex.selector_for_id!(index, event.form_id))
-    end
+    build_change_event(client_dom, &Form.dispatch_change/3, target)
   end
 
-  defp build_change_event(client_dom, index, target) do
-    case Form.change(index, client_dom.properties, target) do
-      nil ->
-        nil
+  defp build_change_event(client_dom, build, target) do
+    index = index(client_dom)
 
-      event ->
-        event
-        |> Map.put(:dispatcher_selector, DocumentIndex.selector_for_id!(index, event.dispatcher_id))
-        |> Map.put(:form_selector, DocumentIndex.selector_for_id!(index, event.form_id))
+    with %{} = event <- build.(index, client_dom.properties, target) do
+      Map.put(event, :dispatcher_selector, DocumentIndex.selector_for_id!(index, event.dispatcher_id))
     end
   end
 
