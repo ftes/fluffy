@@ -205,6 +205,10 @@ defmodule Fluffy.PlaywrightArtifactsTest.BoxedStepsTest do
          {~s|visit "/live/three-heads"|, ~s|visit("/live/three-heads")|},
          {@flute, ~s|click(by_role(:button, name: "Play the flute"))|},
          {@heads, ~s|assert_has(by_text("Sleeping heads: 1"))|},
+         # Playwright's steps inside them, as Fluffy's frames are library frames.
+         {"Navigate", ~s|visit("/live/three-heads")|},
+         {"Click", ~s|click(by_role(:button, name: "Play the flute"))|},
+         {~s(Expect "not toHaveCount"), ~s|assert_has(by_text("Sleeping heads: 1"))|},
          # Its step is in a private helper that every `evaluate` clause tail-calls.
          {~s|evaluate "document.title"|, ~s|evaluate(session, "document.title")|}
        ]

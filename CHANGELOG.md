@@ -5,8 +5,9 @@
 ### Added
 
 - Fluffy's calls and assertions are boxed steps in the trace and the HTML report, located at
-  the test's line, and their errors' stacktraces start there; those that run the test's
-  callbacks, such as `unwrap/2` and `pass/2`, aren't
+  the test's line, as are Playwright's actions and checks inside them, and their errors'
+  stacktraces start there; those that run the test's callbacks, such as `unwrap/2` and
+  `pass/2`, aren't
   ([Replay the failing step](https://fluffy.hexdocs.pm/debugging.html#replay-the-failing-step)).
 
 ## 0.9.0 — 2026-12-09

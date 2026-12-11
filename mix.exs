@@ -73,7 +73,8 @@ defmodule Fluffy.MixProject do
       {:lazy_html, ">= 0.1.13 and < 1.0.0"},
       {:phoenix, "~> 1.7 and >= 1.7.10"},
       {:phoenix_live_view, "~> 1.1 and >= 1.1.32"},
-      {:playwright, "~> 1.65.0", hex: :playwright_ex},
+      # Until a release has `Playwright.Test.add_library_apps/1` (ftes/playwright_ex#538).
+      {:playwright, github: "ftes/playwright_ex", ref: "6fc4d95213720492c1a70f8d2272462fbcb6b93d"},
       {:phoenix_ecto, "~> 4.6 and >= 4.6.6", optional: true},
       {:ecto_sql, "~> 3.10", optional: true},
       {:ex_doc, "~> 0.40.3", only: :dev, runtime: false},

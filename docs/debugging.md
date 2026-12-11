@@ -70,8 +70,8 @@ titled after the call, such as `click by_role(:button, name: "Brew")`. Event wai
 are the calls that run your callbacks (`unwrap/2`, `assert_event/3`, `pass/2`, `poll/3`), so an
 error in a callback keeps its own line.
 It is boxed (`box: true` of `Playwright.Test.step/3`): the trace, the HTML report and the
-stacktrace of its error point at the test's line, not into Fluffy. Playwright's own actions
-and checks inside it keep their locations in Fluffy.
+stacktrace of its error point at the test's line, not into Fluffy, and so do Playwright's
+own actions and checks inside it.
 
 ### The server in the trace
 
