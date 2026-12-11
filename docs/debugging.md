@@ -65,6 +65,14 @@ drivers; a Phoenix-only trace contains steps but no browser pages. To keep
 traces only for failures, configure `trace: :retain_on_failure`
 ([CI](installation.md#ci)).
 
+Each Fluffy call that acts on, reads or waits for the page, and each assertion, is a step
+titled after the call, such as `click by_role(:button, name: "Brew")`. Event waits aren't, nor
+are the calls that run your callbacks (`unwrap/2`, `assert_event/3`, `pass/2`, `poll/3`), so an
+error in a callback keeps its own line.
+It is boxed (`box: true` of `Playwright.Test.step/3`): the trace, the HTML report and the
+stacktrace of its error point at the test's line, not into Fluffy. Playwright's own actions
+and checks inside it keep their locations in Fluffy.
+
 ### The server in the trace
 
 A Playwright session's trace also shows what the app did for the test. Its requests, router

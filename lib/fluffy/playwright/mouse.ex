@@ -13,6 +13,9 @@ defmodule Fluffy.Playwright.Mouse do
   the next action; the session adopts the new document then.
   """
 
+  import Fluffy.Internal.Step, only: [boxed: 2]
+
+  alias Fluffy.Internal.Step
   alias Fluffy.Options
   alias Fluffy.Session
   alias Playwright.Mouse, as: BrowserMouse
@@ -35,8 +38,10 @@ defmodule Fluffy.Playwright.Mouse do
   """
   @spec click(Session.t(), number(), number(), [click_option()]) :: Session.t()
   def click(%Session{} = session, x, y, options \\ []) when is_number(x) and is_number(y) do
-    native = Options.validate_action!(:mouse_click, options)
-    input(session, :"Mouse.click", &BrowserMouse.click(&1, x, y, native))
+    boxed Step.title("Mouse.click", [x, y]) do
+      native = Options.validate_action!(:mouse_click, options)
+      input(session, :"Mouse.click", &BrowserMouse.click(&1, x, y, native))
+    end
   end
 
   @doc playwright_only: true
@@ -51,8 +56,10 @@ defmodule Fluffy.Playwright.Mouse do
   """
   @spec dblclick(Session.t(), number(), number(), [dblclick_option()]) :: Session.t()
   def dblclick(%Session{} = session, x, y, options \\ []) when is_number(x) and is_number(y) do
-    native = Options.validate_action!(:mouse_dblclick, options)
-    input(session, :"Mouse.dblclick", &BrowserMouse.dblclick(&1, x, y, native))
+    boxed Step.title("Mouse.dblclick", [x, y]) do
+      native = Options.validate_action!(:mouse_dblclick, options)
+      input(session, :"Mouse.dblclick", &BrowserMouse.dblclick(&1, x, y, native))
+    end
   end
 
   @doc playwright_only: true
@@ -67,8 +74,10 @@ defmodule Fluffy.Playwright.Mouse do
   """
   @spec down(Session.t(), [down_option()]) :: Session.t()
   def down(%Session{} = session, options \\ []) do
-    native = Options.validate_action!(:mouse_down, options)
-    input(session, :"Mouse.down", &BrowserMouse.down(&1, native))
+    boxed Step.title("Mouse.down") do
+      native = Options.validate_action!(:mouse_down, options)
+      input(session, :"Mouse.down", &BrowserMouse.down(&1, native))
+    end
   end
 
   @doc playwright_only: true
@@ -83,8 +92,10 @@ defmodule Fluffy.Playwright.Mouse do
   """
   @spec up(Session.t(), [up_option()]) :: Session.t()
   def up(%Session{} = session, options \\ []) do
-    native = Options.validate_action!(:mouse_up, options)
-    input(session, :"Mouse.up", &BrowserMouse.up(&1, native))
+    boxed Step.title("Mouse.up") do
+      native = Options.validate_action!(:mouse_up, options)
+      input(session, :"Mouse.up", &BrowserMouse.up(&1, native))
+    end
   end
 
   @doc playwright_only: true
@@ -99,16 +110,20 @@ defmodule Fluffy.Playwright.Mouse do
   """
   @spec move(Session.t(), number(), number(), [move_option()]) :: Session.t()
   def move(%Session{} = session, x, y, options \\ []) when is_number(x) and is_number(y) do
-    native = Options.validate_action!(:mouse_move, options)
-    input(session, :"Mouse.move", &BrowserMouse.move(&1, x, y, native))
+    boxed Step.title("Mouse.move", [x, y]) do
+      native = Options.validate_action!(:mouse_move, options)
+      input(session, :"Mouse.move", &BrowserMouse.move(&1, x, y, native))
+    end
   end
 
   @doc playwright_only: true
   @doc "Scrolls by `delta_x`, `delta_y` with the wheel. See `Playwright.Mouse.wheel/3`."
   @spec wheel(Session.t(), number(), number(), []) :: Session.t()
   def wheel(%Session{} = session, delta_x, delta_y, options \\ []) when is_number(delta_x) and is_number(delta_y) do
-    Options.validate_untimed!(options)
-    input(session, :"Mouse.wheel", &BrowserMouse.wheel(&1, delta_x, delta_y))
+    boxed Step.title("Mouse.wheel", [delta_x, delta_y]) do
+      Options.validate_untimed!(options)
+      input(session, :"Mouse.wheel", &BrowserMouse.wheel(&1, delta_x, delta_y))
+    end
   end
 
   defp input(session, operation, fun),

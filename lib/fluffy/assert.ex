@@ -36,16 +36,21 @@ defmodule Fluffy.Assert do
   """
   @moduledoc groups: ["Running expectations", "Locator assertions", "Page assertions", "Polling and retrying", "Events"]
 
+  import Fluffy.Internal.Step, only: [boxed: 2]
   import Fluffy.Options, only: [is_text: 1]
 
   alias Fluffy.Expect
   alias Fluffy.Expect.Internal
+  alias Fluffy.Internal.Step
   alias Fluffy.Locator
   alias Fluffy.Options
   alias Fluffy.Session
   alias Playwright.Test.Assertions
 
   @dialyzer {:nowarn_function, run: 3}
+
+  # `pass/2` and `poll/3` run the test's callbacks, as `unwrap/2` and `assert_event/3` do.
+  @callback_kinds [:pass, :poll]
 
   @typedoc "An assertion built by a constructor. Run it with `assert/2` or `refute/2`."
   @type expectation :: %Expect{}
@@ -140,7 +145,15 @@ defmodule Fluffy.Assert do
   #{NimbleOptions.docs(Options.expectation_schema())}
   """
   @spec assert(Session.t(), expectation(), [option()]) :: Session.t()
-  def assert(session, %Expect{} = expectation, options), do: run(session, expectation, options)
+  # Not boxed: a box would locate an error in the callback at this call, not at its line.
+  def assert(session, %Expect{kind: kind} = expectation, options) when kind in @callback_kinds,
+    do: run(session, expectation, options)
+
+  def assert(session, %Expect{} = expectation, options) do
+    boxed Step.assertion_title("assert", Internal.describe(expectation)) do
+      run(session, expectation, options)
+    end
+  end
 
   @doc group: "Running expectations"
   @doc """
@@ -149,7 +162,14 @@ defmodule Fluffy.Assert do
   To refute a polled value, refute inside the assertion callback of `poll/3`.
   """
   @spec refute(Session.t(), expectation(), [option()]) :: Session.t()
-  def refute(session, %Expect{} = expectation, options), do: run(session, negate!(expectation), options)
+  def refute(session, %Expect{kind: kind} = expectation, options) when kind in @callback_kinds,
+    do: run(session, negate!(expectation), options)
+
+  def refute(session, %Expect{} = expectation, options) do
+    boxed Step.assertion_title("refute", Internal.describe(expectation)) do
+      run(session, negate!(expectation), options)
+    end
+  end
 
   @doc group: "Running expectations"
   @doc """
@@ -159,8 +179,11 @@ defmodule Fluffy.Assert do
   For DOM presence regardless of visibility, use a `count` expectation.
   """
   @spec assert_has(Session.t(), Locator.t(), [option()]) :: Session.t()
-  def assert_has(session, %Locator{} = locator, options \\ []),
-    do: refute(session, count(Locator.filter(locator, visible: true), 0), options)
+  def assert_has(session, %Locator{} = locator, options \\ []) do
+    boxed Step.title("assert_has", [locator]) do
+      run(session, negate!(count(Locator.filter(locator, visible: true), 0)), options)
+    end
+  end
 
   @doc group: "Running expectations"
   @doc """
@@ -170,8 +193,11 @@ defmodule Fluffy.Assert do
   Use `count(locator, 0)` to require DOM absence.
   """
   @spec refute_has(Session.t(), Locator.t(), [option()]) :: Session.t()
-  def refute_has(session, %Locator{} = locator, options \\ []),
-    do: assert(session, count(Locator.filter(locator, visible: true), 0), options)
+  def refute_has(session, %Locator{} = locator, options \\ []) do
+    boxed Step.title("refute_has", [locator]) do
+      run(session, count(Locator.filter(locator, visible: true), 0), options)
+    end
+  end
 
   @doc group: "Locator assertions"
   @doc """

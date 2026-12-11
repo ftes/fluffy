@@ -8,7 +8,10 @@ defmodule Fluffy.Playwright.Clock do
   [Controlling time](actions.md#controlling-time).
   """
 
+  import Fluffy.Internal.Step, only: [boxed: 2]
+
   alias Fluffy.Backend
+  alias Fluffy.Internal.Step
   alias Fluffy.Options
   alias Fluffy.Session
 
@@ -39,9 +42,11 @@ defmodule Fluffy.Playwright.Clock do
   """
   @spec install(Session.t(), [install_option()]) :: Session.t()
   def install(%Session{} = session, options \\ []) do
-    Fluffy.CapabilityError.require_playwright!(session, :clock, :"Clock.install")
-    native = Options.validate_action!(:install_clock, options)
-    clock(session, :"Clock.install", &Playwright.Clock.install(&1, native))
+    boxed Step.title("Clock.install") do
+      Fluffy.CapabilityError.require_playwright!(session, :clock, :"Clock.install")
+      native = Options.validate_action!(:install_clock, options)
+      clock(session, :"Clock.install", &Playwright.Clock.install(&1, native))
+    end
   end
 
   @doc playwright_only: true
@@ -59,7 +64,9 @@ defmodule Fluffy.Playwright.Clock do
   """
   @spec pause_at(Session.t(), time(), []) :: Session.t()
   def pause_at(%Session{} = session, time, options \\ []) do
-    clock_call(session, :"Clock.pause_at", options, &Playwright.Clock.pause_at(&1, time))
+    boxed Step.title("Clock.pause_at", [time]) do
+      clock_call(session, :"Clock.pause_at", options, &Playwright.Clock.pause_at(&1, time))
+    end
   end
 
   @doc playwright_only: true
@@ -80,7 +87,9 @@ defmodule Fluffy.Playwright.Clock do
   """
   @spec run_for(Session.t(), ticks(), []) :: Session.t()
   def run_for(%Session{} = session, ticks, options \\ []) do
-    clock_call(session, :"Clock.run_for", options, &Playwright.Clock.run_for(&1, ticks))
+    boxed Step.title("Clock.run_for", [ticks]) do
+      clock_call(session, :"Clock.run_for", options, &Playwright.Clock.run_for(&1, ticks))
+    end
   end
 
   @doc playwright_only: true
@@ -92,7 +101,9 @@ defmodule Fluffy.Playwright.Clock do
   """
   @spec fast_forward(Session.t(), ticks(), []) :: Session.t()
   def fast_forward(%Session{} = session, ticks, options \\ []) do
-    clock_call(session, :"Clock.fast_forward", options, &Playwright.Clock.fast_forward(&1, ticks))
+    boxed Step.title("Clock.fast_forward", [ticks]) do
+      clock_call(session, :"Clock.fast_forward", options, &Playwright.Clock.fast_forward(&1, ticks))
+    end
   end
 
   @doc playwright_only: true
@@ -103,7 +114,9 @@ defmodule Fluffy.Playwright.Clock do
   """
   @spec resume(Session.t(), []) :: Session.t()
   def resume(%Session{} = session, options \\ []) do
-    clock_call(session, :"Clock.resume", options, &Playwright.Clock.resume/1)
+    boxed Step.title("Clock.resume") do
+      clock_call(session, :"Clock.resume", options, &Playwright.Clock.resume/1)
+    end
   end
 
   @doc playwright_only: true
@@ -114,7 +127,9 @@ defmodule Fluffy.Playwright.Clock do
   """
   @spec set_fixed_time(Session.t(), time(), []) :: Session.t()
   def set_fixed_time(%Session{} = session, time, options \\ []) do
-    clock_call(session, :"Clock.set_fixed_time", options, &Playwright.Clock.set_fixed_time(&1, time))
+    boxed Step.title("Clock.set_fixed_time", [time]) do
+      clock_call(session, :"Clock.set_fixed_time", options, &Playwright.Clock.set_fixed_time(&1, time))
+    end
   end
 
   @doc playwright_only: true
@@ -126,7 +141,9 @@ defmodule Fluffy.Playwright.Clock do
   """
   @spec set_system_time(Session.t(), time(), []) :: Session.t()
   def set_system_time(%Session{} = session, time, options \\ []) do
-    clock_call(session, :"Clock.set_system_time", options, &Playwright.Clock.set_system_time(&1, time))
+    boxed Step.title("Clock.set_system_time", [time]) do
+      clock_call(session, :"Clock.set_system_time", options, &Playwright.Clock.set_system_time(&1, time))
+    end
   end
 
   defp clock_call(session, operation, options, fun) do

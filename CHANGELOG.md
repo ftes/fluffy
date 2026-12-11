@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- Fluffy's calls and assertions are boxed steps in the trace and the HTML report, located at
+  the test's line, and their errors' stacktraces start there; those that run the test's
+  callbacks, such as `unwrap/2` and `pass/2`, aren't
+  ([Replay the failing step](https://fluffy.hexdocs.pm/debugging.html#replay-the-failing-step)).
+
 ## 0.9.0 — 2026-12-09
 
 Fluffy 0.9 follows Playwright on every driver: the same options, timeouts, assertions and

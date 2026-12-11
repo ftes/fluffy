@@ -25,9 +25,38 @@ defmodule Fluffy.PlaywrightArtifactsTest.TraceCase do
       methods = action_methods(entries)
       for expected <- context[:actions_has] || [], do: assert(expected in methods)
       for unexpected <- context[:actions_lack] || [], do: refute(unexpected in methods)
+
+      events = test_events(entries)
+
+      for {title, source} <- context[:steps_at] || [] do
+        assert %{"stack" => [frame | _]} = Enum.find(events, &match?(%{"type" => "before", "title" => ^title}, &1))
+        assert_at_source!(context.file, frame, source)
+      end
+
+      if source = context[:error_at] do
+        assert %{"stack" => [frame | _]} = Enum.find(events, &match?(%{"type" => "error"}, &1))
+        assert_at_source!(context.file, frame, source)
+      end
     end)
 
     %{trace_path: path}
+  end
+
+  @doc "Asserts that `frame` (a stack frame of the trace or report) is the line of `file` with `source`."
+  def assert_at_source!(file, %{"file" => frame_file, "line" => line}, source),
+    do: assert_at_source!(file, %{file: frame_file, line: line}, source)
+
+  def assert_at_source!(file, %{file: frame_file, line: line}, source) do
+    assert frame_file == file
+    assert file |> File.read!() |> String.split("\n") |> Enum.at(line - 1) =~ source
+  end
+
+  # The events of `test.trace`: the test's steps and errors.
+  defp test_events(entries) do
+    for {name, contents} <- entries,
+        Path.basename(List.to_string(name)) == "test.trace",
+        line <- String.split(contents, "\n", trim: true),
+        do: JSON.decode!(line)
   end
 
   # The protocol methods of the actions the browser recorded, in every context's `trace.trace`
@@ -148,6 +177,153 @@ defmodule Fluffy.PlaywrightArtifactsTest do
   end
 
   defp html(body), do: "<!doctype html><html><body>#{body}</body></html>"
+end
+
+defmodule Fluffy.PlaywrightArtifactsTest.BoxedStepsTest do
+  # Fluffy's calls are boxed steps: the trace, the report and the stacktrace of their errors
+  # locate them at the test's line, not in Fluffy.
+  use Fluffy.PlaywrightArtifactsTest.TraceCase, async: true, trace: :on
+  use Fluffy.Assert
+
+  import Fluffy
+  import Fluffy.Locator
+  import Fluffy.PlaywrightArtifactsTest.TraceCase, only: [assert_at_source!: 3]
+
+  alias Fluffy.Support.Server
+  alias Playwright.Test.Results
+
+  @flute ~s|click by_role(:button, name: "Play the flute")|
+  @heads ~s|assert_has by_text("Sleeping heads: 1")|
+  @basilisk ~s|assert_has by_text("Basilisk")|
+
+  setup %{trace_path: path} do
+    trace_path = Playwright.Test.output_path("trace.zip")
+    Agent.update(path, fn _ -> trace_path end)
+  end
+
+  @tag steps_at: [
+         {~s|visit "/live/three-heads"|, ~s|visit("/live/three-heads")|},
+         {@flute, ~s|click(by_role(:button, name: "Play the flute"))|},
+         {@heads, ~s|assert_has(by_text("Sleeping heads: 1"))|},
+         # Its step is in a private helper that every `evaluate` clause tail-calls.
+         {~s|evaluate "document.title"|, ~s|evaluate(session, "document.title")|}
+       ]
+  test "locates an action and an assertion at the test's lines" do
+    session =
+      :playwright
+      |> start_session(base_url: Server.base_url())
+      |> visit("/live/three-heads")
+      |> click(by_role(:button, name: "Play the flute"))
+      |> assert_has(by_text("Sleeping heads: 1"))
+
+    Fluffy.Playwright.evaluate(session, "document.title")
+
+    steps = report_steps()
+    assert_at_source!(__ENV__.file, steps[@flute].location, ~s|click(by_role(:button, name: "Play the flute"))|)
+    assert_at_source!(__ENV__.file, steps[@heads].location, ~s|assert_has(by_text("Sleeping heads: 1"))|)
+  end
+
+  # The last call is a tail call: Playwright.Test's `test` keeps the test's frame.
+  @tag steps_at: [{@flute, ~s|click(by_role(:button, name: "Play the flute"))|}]
+  test "locates the test's last call at its line" do
+    :playwright
+    |> start_session(base_url: Server.base_url())
+    |> visit("/live/three-heads")
+    |> click(by_role(:button, name: "Play the flute"))
+  end
+
+  @tag steps_at: [{~s|visit "/chamber"|, ~s|visit("/chamber")|}, {@basilisk, "assert_has(session, "}]
+  test "reports a failed assertion's error at the test's line" do
+    session = :playwright |> start_session(base_url: Server.base_url()) |> visit("/chamber")
+
+    stacktrace =
+      try do
+        assert_has(session, by_text("Basilisk"), timeout: :once)
+      rescue
+        ExUnit.AssertionError -> __STACKTRACE__
+      end
+
+    assert [{__MODULE__, _function, _arity, location} | _] = stacktrace
+
+    assert_at_source!(
+      __ENV__.file,
+      %{file: Path.expand(to_string(location[:file])), line: location[:line]},
+      "assert_has(session, "
+    )
+
+    assert %{error: %{stack: stack}} = report_steps()[@basilisk]
+
+    first_frame = stack |> String.split("\n") |> Enum.find(&String.starts_with?(&1, "    at "))
+    assert first_frame =~ "(#{__ENV__.file}:#{location[:line]}:"
+  end
+
+  # An expected failure: the test's error, from its last call, is at that call.
+  @tag Playwright.Test.fail()
+  @tag steps_at: [{@basilisk, ~s|assert_has(by_text("Basilisk"), timeout: :once)|}],
+       error_at: ~s|assert_has(by_text("Basilisk"), timeout: :once)|
+  test "reports the error of the test's last call at its line" do
+    :playwright
+    |> start_session(base_url: Server.base_url())
+    |> visit("/chamber")
+    |> assert_has(by_text("Basilisk"), timeout: :once)
+  end
+
+  @tag steps_at: [
+         {~s|visit "/chamber"|, ~s|visit("/chamber")|},
+         {~s|refute_has by_text("Basilisk")|, ~s|refute_has(by_text("Basilisk"))|}
+       ]
+  test "locates a Phoenix session's calls at the test's lines" do
+    :phoenix
+    |> start_session()
+    |> visit("/chamber")
+    |> refute_has(by_text("Basilisk"))
+  end
+
+  test "runs the calls outside a test, with nothing to record into" do
+    session = :phoenix |> start_session() |> visit("/chamber")
+    test = self()
+
+    spawn(fn -> send(test, {:outside, session |> refute_has(by_text("Basilisk")) |> title()}) end)
+
+    assert_receive {:outside, "Sleeping chamber"}
+  end
+
+  # Its callback is the test's, so its error keeps the callback's line.
+  test "doesn't box pass and poll" do
+    session = :phoenix |> start_session() |> visit("/chamber")
+
+    stacktrace =
+      try do
+        # On its own line, not the assert's.
+        expectation =
+          pass(
+            fn _session ->
+              raise "The Basilisk wakes"
+            end,
+            timeout: :once
+          )
+
+        assert(session, expectation)
+      rescue
+        ExUnit.AssertionError -> __STACKTRACE__
+      end
+
+    assert Enum.any?(stacktrace, fn {_module, _function, _arity, location} ->
+             Path.expand(to_string(location[:file])) == __ENV__.file and
+               __ENV__.file |> File.read!() |> String.split("\n") |> Enum.at(location[:line] - 1) =~
+                 "raise \"The Basilisk"
+           end)
+
+    refute Map.has_key?(report_steps(), "assert the block to pass")
+  end
+
+  # The report's steps by title: the rows the reporter reads (`take_steps/1`), which
+  # `Playwright.Test.TestInfo`, private to the pinned PlaywrightEx, keeps while the test runs.
+  defp report_steps do
+    for {_key, step} <- :ets.match_object(Results.table(), {{:test_info, self(), {:step, :_}}, :_}),
+        into: %{},
+        do: {step.title, step}
+  end
 end
 
 defmodule Fluffy.PlaywrightArtifactsTest.UseOptionsTest do

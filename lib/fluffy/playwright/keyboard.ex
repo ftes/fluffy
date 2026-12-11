@@ -13,6 +13,9 @@ defmodule Fluffy.Playwright.Keyboard do
   the next action; the session adopts the new document then.
   """
 
+  import Fluffy.Internal.Step, only: [boxed: 2]
+
+  alias Fluffy.Internal.Step
   alias Fluffy.Options
   alias Fluffy.Session
   alias Playwright.Keyboard, as: BrowserKeyboard
@@ -32,8 +35,10 @@ defmodule Fluffy.Playwright.Keyboard do
   """
   @spec press(Session.t(), String.t(), [press_option()]) :: Session.t()
   def press(%Session{} = session, key, options \\ []) when is_binary(key) do
-    native = Options.validate_action!(:keyboard_press, options)
-    input(session, :"Keyboard.press", &BrowserKeyboard.press(&1, key, native))
+    boxed Step.title("Keyboard.press", [key]) do
+      native = Options.validate_action!(:keyboard_press, options)
+      input(session, :"Keyboard.press", &BrowserKeyboard.press(&1, key, native))
+    end
   end
 
   @doc playwright_only: true
@@ -48,24 +53,30 @@ defmodule Fluffy.Playwright.Keyboard do
   """
   @spec type(Session.t(), String.t(), [type_option()]) :: Session.t()
   def type(%Session{} = session, text, options \\ []) when is_binary(text) do
-    native = Options.validate_action!(:keyboard_type, options)
-    input(session, :"Keyboard.type", &BrowserKeyboard.type(&1, text, native))
+    boxed Step.title("Keyboard.type", [text]) do
+      native = Options.validate_action!(:keyboard_type, options)
+      input(session, :"Keyboard.type", &BrowserKeyboard.type(&1, text, native))
+    end
   end
 
   @doc playwright_only: true
   @doc "Holds `key` down until `up/3`. See `Playwright.Keyboard.down/2`."
   @spec down(Session.t(), String.t(), []) :: Session.t()
   def down(%Session{} = session, key, options \\ []) when is_binary(key) do
-    Options.validate_untimed!(options)
-    input(session, :"Keyboard.down", &BrowserKeyboard.down(&1, key))
+    boxed Step.title("Keyboard.down", [key]) do
+      Options.validate_untimed!(options)
+      input(session, :"Keyboard.down", &BrowserKeyboard.down(&1, key))
+    end
   end
 
   @doc playwright_only: true
   @doc "Releases `key`. See `Playwright.Keyboard.up/2`."
   @spec up(Session.t(), String.t(), []) :: Session.t()
   def up(%Session{} = session, key, options \\ []) when is_binary(key) do
-    Options.validate_untimed!(options)
-    input(session, :"Keyboard.up", &BrowserKeyboard.up(&1, key))
+    boxed Step.title("Keyboard.up", [key]) do
+      Options.validate_untimed!(options)
+      input(session, :"Keyboard.up", &BrowserKeyboard.up(&1, key))
+    end
   end
 
   @doc playwright_only: true
@@ -75,8 +86,10 @@ defmodule Fluffy.Playwright.Keyboard do
   """
   @spec insert_text(Session.t(), String.t(), []) :: Session.t()
   def insert_text(%Session{} = session, text, options \\ []) when is_binary(text) do
-    Options.validate_untimed!(options)
-    input(session, :"Keyboard.insert_text", &BrowserKeyboard.insert_text(&1, text))
+    boxed Step.title("Keyboard.insert_text", [text]) do
+      Options.validate_untimed!(options)
+      input(session, :"Keyboard.insert_text", &BrowserKeyboard.insert_text(&1, text))
+    end
   end
 
   defp input(session, operation, fun),
