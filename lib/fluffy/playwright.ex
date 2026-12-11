@@ -18,10 +18,13 @@ defmodule Fluffy.Playwright do
                "Diagnostics and native access"
              ]
 
+  import Fluffy.Internal.Step, only: [as_step: 2]
+
   alias Fluffy.Backend
   alias Fluffy.Backend.Playwright, as: PlaywrightBackend
   alias Fluffy.CapabilityError
   alias Fluffy.Driver.Playwright.Document
+  alias Fluffy.Internal.Step
   alias Fluffy.Options
   alias Fluffy.Session
   alias Playwright.BrowserContext
@@ -173,8 +176,10 @@ defmodule Fluffy.Playwright do
   """
   @spec go_back(Session.t(), [go_back_option()]) :: Session.t()
   def go_back(%Session{} = session, options \\ []) do
-    CapabilityError.require_playwright!(session, :browser_history, :go_back)
-    Backend.history(session, :go_back, Options.validate_action!(:go_back, options))
+    as_step Step.title("go_back") do
+      CapabilityError.require_playwright!(session, :browser_history, :go_back)
+      Backend.history(session, :go_back, Options.validate_action!(:go_back, options))
+    end
   end
 
   @doc group: "Lifecycle and navigation"
@@ -190,8 +195,10 @@ defmodule Fluffy.Playwright do
   """
   @spec go_forward(Session.t(), [go_forward_option()]) :: Session.t()
   def go_forward(%Session{} = session, options \\ []) do
-    CapabilityError.require_playwright!(session, :browser_history, :go_forward)
-    Backend.history(session, :go_forward, Options.validate_action!(:go_forward, options))
+    as_step Step.title("go_forward") do
+      CapabilityError.require_playwright!(session, :browser_history, :go_forward)
+      Backend.history(session, :go_forward, Options.validate_action!(:go_forward, options))
+    end
   end
 
   @doc group: "Lifecycle and navigation"
@@ -217,22 +224,31 @@ defmodule Fluffy.Playwright do
   def wait_for_load_state(%Session{} = session, options, []) when is_list(options),
     do: wait_for_load_state(session, nil, options)
 
-  def wait_for_load_state(%Session{} = session, state, options),
-    do: __call__(session, :wait, :pages, :wait_for_load_state, :page, [state], options)
+  def wait_for_load_state(%Session{} = session, state, options) do
+    as_step Step.title("wait_for_load_state", List.wrap(state)) do
+      __call__(session, :wait, :pages, :wait_for_load_state, :page, [state], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
   @doc "Focuses the target in the active browser page. Accepts `timeout:`."
   @spec focus(Session.t(), Fluffy.Locator.t(), [Fluffy.action_option()]) :: Session.t()
-  def focus(%Session{} = session, locator, options \\ []),
-    do: __call__(session, :action, :focus, :focus, locator, [], options)
+  def focus(%Session{} = session, locator, options \\ []) do
+    as_step Step.title("focus", [locator]) do
+      __call__(session, :action, :focus, :focus, locator, [], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
   @doc "Blurs the target in the active browser page. Accepts `timeout:`."
   @spec blur(Session.t(), Fluffy.Locator.t(), [Fluffy.action_option()]) :: Session.t()
-  def blur(%Session{} = session, locator, options \\ []),
-    do: __call__(session, :action, :focus, :blur, locator, [], options)
+  def blur(%Session{} = session, locator, options \\ []) do
+    as_step Step.title("blur", [locator]) do
+      __call__(session, :action, :focus, :blur, locator, [], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
@@ -246,8 +262,11 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:hover))}
   """
   @spec hover(Session.t(), Fluffy.Locator.t(), [hover_option()]) :: Session.t()
-  def hover(%Session{} = session, locator, options \\ []),
-    do: __call__(session, :action, :browser_pointer_typing, :hover, locator, [], options)
+  def hover(%Session{} = session, locator, options \\ []) do
+    as_step Step.title("hover", [locator]) do
+      __call__(session, :action, :browser_pointer_typing, :hover, locator, [], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
@@ -261,8 +280,11 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:drag_to))}
   """
   @spec drag_to(Session.t(), Fluffy.Locator.t(), Fluffy.Locator.t(), [drag_to_option()]) :: Session.t()
-  def drag_to(%Session{} = session, source, target, options \\ []),
-    do: __call__(session, :action, :browser_pointer_typing, :drag_to, source, [target], options)
+  def drag_to(%Session{} = session, source, target, options \\ []) do
+    as_step Step.title("drag_to", [source, target]) do
+      __call__(session, :action, :browser_pointer_typing, :drag_to, source, [target], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
@@ -276,8 +298,11 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:press_sequentially))}
   """
   @spec press_sequentially(Session.t(), Fluffy.Locator.t(), String.t(), [press_sequentially_option()]) :: Session.t()
-  def press_sequentially(%Session{} = session, locator, text, options \\ []) when is_binary(text),
-    do: __call__(session, :action, :browser_pointer_typing, :press_sequentially, locator, [text], options)
+  def press_sequentially(%Session{} = session, locator, text, options \\ []) when is_binary(text) do
+    as_step Step.title("press_sequentially", [locator, text]) do
+      __call__(session, :action, :browser_pointer_typing, :press_sequentially, locator, [text], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
@@ -291,8 +316,11 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:dblclick))}
   """
   @spec dblclick(Session.t(), Fluffy.Locator.t(), [dblclick_option()]) :: Session.t()
-  def dblclick(%Session{} = session, locator, options \\ []),
-    do: __call__(session, :action, :browser_pointer_typing, :dblclick, locator, [], options)
+  def dblclick(%Session{} = session, locator, options \\ []) do
+    as_step Step.title("dblclick", [locator]) do
+      __call__(session, :action, :browser_pointer_typing, :dblclick, locator, [], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
@@ -309,8 +337,11 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:tap))}
   """
   @spec tap(Session.t(), Fluffy.Locator.t(), [tap_option()]) :: Session.t()
-  def tap(%Session{} = session, locator, options),
-    do: __call__(session, :action, :browser_pointer_typing, :tap, locator, [], options)
+  def tap(%Session{} = session, locator, options) do
+    as_step Step.title("tap", [locator]) do
+      __call__(session, :action, :browser_pointer_typing, :tap, locator, [], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
@@ -329,8 +360,11 @@ defmodule Fluffy.Playwright do
   """
   @spec dispatch_event(Session.t(), Fluffy.Locator.t(), String.t(), map() | nil, [Fluffy.action_option()]) :: Session.t()
   def dispatch_event(%Session{} = session, locator, type, event_init \\ nil, options \\ [])
-      when is_binary(type) and (is_map(event_init) or is_nil(event_init)),
-      do: __call__(session, :action, :browser_pointer_typing, :dispatch_event, locator, [type, event_init], options)
+      when is_binary(type) and (is_map(event_init) or is_nil(event_init)) do
+    as_step Step.title("dispatch_event", [locator, type]) do
+      __call__(session, :action, :browser_pointer_typing, :dispatch_event, locator, [type, event_init], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
@@ -344,15 +378,21 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:select_text))}
   """
   @spec select_text(Session.t(), Fluffy.Locator.t(), [select_text_option()]) :: Session.t()
-  def select_text(%Session{} = session, locator, options \\ []),
-    do: __call__(session, :action, :browser_pointer_typing, :select_text, locator, [], options)
+  def select_text(%Session{} = session, locator, options \\ []) do
+    as_step Step.title("select_text", [locator]) do
+      __call__(session, :action, :browser_pointer_typing, :select_text, locator, [], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
   @doc "Scrolls a locator into view unless it is already visible. Accepts `timeout:`."
   @spec scroll_into_view_if_needed(Session.t(), Fluffy.Locator.t(), [Fluffy.action_option()]) :: Session.t()
-  def scroll_into_view_if_needed(%Session{} = session, locator, options \\ []),
-    do: __call__(session, :action, :browser_pointer_typing, :scroll_into_view_if_needed, locator, [], options)
+  def scroll_into_view_if_needed(%Session{} = session, locator, options \\ []) do
+    as_step Step.title("scroll_into_view_if_needed", [locator]) do
+      __call__(session, :action, :browser_pointer_typing, :scroll_into_view_if_needed, locator, [], options)
+    end
+  end
 
   @doc group: "Page inspection"
   @doc playwright_only: true
@@ -371,8 +411,11 @@ defmodule Fluffy.Playwright do
   """
   @spec bounding_box(Session.t(), Fluffy.Locator.t(), [bounding_box_option()]) ::
           %{x: number(), y: number(), width: number(), height: number()} | nil
-  def bounding_box(%Session{} = session, %Fluffy.Locator{} = locator, options \\ []),
-    do: __call__(session, :read, :computed_browser_semantics, :bounding_box, locator, [], options)
+  def bounding_box(%Session{} = session, %Fluffy.Locator{} = locator, options \\ []) do
+    as_step Step.title("bounding_box", [locator]) do
+      __call__(session, :read, :computed_browser_semantics, :bounding_box, locator, [], options)
+    end
+  end
 
   @doc group: "Page inspection"
   @doc playwright_only: true
@@ -389,8 +432,11 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:inner_text))}
   """
   @spec inner_text(Session.t(), Fluffy.Locator.t(), [inner_text_option()]) :: String.t()
-  def inner_text(%Session{} = session, %Fluffy.Locator{} = locator, options \\ []),
-    do: __call__(session, :read, :computed_browser_semantics, :inner_text, locator, [], options)
+  def inner_text(%Session{} = session, %Fluffy.Locator{} = locator, options \\ []) do
+    as_step Step.title("inner_text", [locator]) do
+      __call__(session, :read, :computed_browser_semantics, :inner_text, locator, [], options)
+    end
+  end
 
   @doc group: "Page inspection"
   @doc playwright_only: true
@@ -403,8 +449,10 @@ defmodule Fluffy.Playwright do
   """
   @spec all_inner_texts(Session.t(), Fluffy.Locator.t()) :: [String.t()]
   def all_inner_texts(%Session{} = session, %Fluffy.Locator{} = locator) do
-    CapabilityError.require_playwright!(session, :computed_browser_semantics, :all_inner_texts)
-    Backend.driver(session, :all_inner_texts, [locator])
+    as_step Step.title("all_inner_texts", [locator]) do
+      CapabilityError.require_playwright!(session, :computed_browser_semantics, :all_inner_texts)
+      Backend.driver(session, :all_inner_texts, [locator])
+    end
   end
 
   @doc group: "Page inspection"
@@ -424,11 +472,17 @@ defmodule Fluffy.Playwright do
   @spec aria_snapshot(Session.t(), Fluffy.Locator.t() | [aria_snapshot_option()], [aria_snapshot_option()]) :: String.t()
   def aria_snapshot(session, locator_or_options \\ [], options \\ [])
 
-  def aria_snapshot(%Session{} = session, options, []) when is_list(options),
-    do: __call__(session, :read, :computed_browser_semantics, {:aria_snapshot, :page_aria_snapshot}, :page, [], options)
+  def aria_snapshot(%Session{} = session, options, []) when is_list(options) do
+    as_step Step.title("aria_snapshot") do
+      __call__(session, :read, :computed_browser_semantics, {:aria_snapshot, :page_aria_snapshot}, :page, [], options)
+    end
+  end
 
-  def aria_snapshot(%Session{} = session, %Fluffy.Locator{} = locator, options),
-    do: __call__(session, :read, :computed_browser_semantics, :aria_snapshot, locator, [], options)
+  def aria_snapshot(%Session{} = session, %Fluffy.Locator{} = locator, options) do
+    as_step Step.title("aria_snapshot", [locator]) do
+      __call__(session, :read, :computed_browser_semantics, :aria_snapshot, locator, [], options)
+    end
+  end
 
   @doc group: "Actions"
   @doc playwright_only: true
@@ -447,8 +501,12 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:drop))}
   """
   @spec drop(Session.t(), Fluffy.Locator.t(), map(), [drop_option()]) :: Session.t()
-  def drop(%Session{} = session, %Fluffy.Locator{} = locator, payload, options \\ []) when is_map(payload),
-    do: __call__(session, :action, :browser_pointer_typing, :drop, locator, [payload], options)
+  # Not the payload, whose files' contents the trace leaves out.
+  def drop(%Session{} = session, %Fluffy.Locator{} = locator, payload, options \\ []) when is_map(payload) do
+    as_step Step.title("drop", [locator]) do
+      __call__(session, :action, :browser_pointer_typing, :drop, locator, [payload], options)
+    end
+  end
 
   @doc group: "Diagnostics and native access"
   @doc playwright_only: true
@@ -469,9 +527,11 @@ defmodule Fluffy.Playwright do
   """
   @spec pdf(Session.t(), [pdf_option()]) :: binary()
   def pdf(%Session{} = session, options \\ []) do
-    CapabilityError.require_playwright!(session, :computed_browser_semantics, :pdf)
-    native = Options.validate_action!(:pdf, options)
-    page_read(session, :pdf, &Playwright.Page.pdf(&1, native))
+    as_step Step.title("pdf") do
+      CapabilityError.require_playwright!(session, :computed_browser_semantics, :pdf)
+      native = Options.validate_action!(:pdf, options)
+      page_read(session, :pdf, &Playwright.Page.pdf(&1, native))
+    end
   end
 
   @doc group: "Lifecycle and navigation"
@@ -479,9 +539,11 @@ defmodule Fluffy.Playwright do
   @doc "Brings the active page to the front and returns the session."
   @spec bring_to_front(Session.t(), []) :: Session.t()
   def bring_to_front(%Session{} = session, options \\ []) do
-    CapabilityError.require_playwright!(session, :pages, :bring_to_front)
-    Options.validate_untimed!(options)
-    page_action(session, :bring_to_front, &Playwright.Page.bring_to_front/1)
+    as_step Step.title("bring_to_front") do
+      CapabilityError.require_playwright!(session, :pages, :bring_to_front)
+      Options.validate_untimed!(options)
+      page_action(session, :bring_to_front, &Playwright.Page.bring_to_front/1)
+    end
   end
 
   @doc group: "Page inspection"
@@ -493,9 +555,11 @@ defmodule Fluffy.Playwright do
   """
   @spec local_storage(Session.t(), []) :: [%{name: String.t(), value: String.t()}]
   def local_storage(%Session{} = session, options \\ []) do
-    CapabilityError.require_playwright!(session, :browser_context_state, :local_storage)
-    Options.validate_untimed!(options)
-    page_read(session, :local_storage, fn page -> WebStorage.items(Playwright.Page.local_storage(page)) end)
+    as_step Step.title("local_storage") do
+      CapabilityError.require_playwright!(session, :browser_context_state, :local_storage)
+      Options.validate_untimed!(options)
+      page_read(session, :local_storage, fn page -> WebStorage.items(Playwright.Page.local_storage(page)) end)
+    end
   end
 
   @doc group: "Page inspection"
@@ -506,9 +570,11 @@ defmodule Fluffy.Playwright do
   """
   @spec session_storage(Session.t(), []) :: [%{name: String.t(), value: String.t()}]
   def session_storage(%Session{} = session, options \\ []) do
-    CapabilityError.require_playwright!(session, :browser_context_state, :session_storage)
-    Options.validate_untimed!(options)
-    page_read(session, :session_storage, fn page -> WebStorage.items(Playwright.Page.session_storage(page)) end)
+    as_step Step.title("session_storage") do
+      CapabilityError.require_playwright!(session, :browser_context_state, :session_storage)
+      Options.validate_untimed!(options)
+      page_read(session, :session_storage, fn page -> WebStorage.items(Playwright.Page.session_storage(page)) end)
+    end
   end
 
   defp page_read(session, operation, fun), do: Backend.driver(session, :page_read, [operation, fun])
@@ -532,9 +598,11 @@ defmodule Fluffy.Playwright do
   """
   @spec set_viewport_size(Session.t(), %{width: integer(), height: integer()}, []) :: Session.t()
   def set_viewport_size(%Session{} = session, %{width: _, height: _} = size, options \\ []) do
-    CapabilityError.require_playwright!(session, :browser_pointer_typing, :set_viewport_size)
-    Options.validate_untimed!(options)
-    page_action(session, :set_viewport_size, &Playwright.Page.set_viewport_size(&1, size))
+    as_step Step.title("set_viewport_size", [size]) do
+      CapabilityError.require_playwright!(session, :browser_pointer_typing, :set_viewport_size)
+      Options.validate_untimed!(options)
+      page_action(session, :set_viewport_size, &Playwright.Page.set_viewport_size(&1, size))
+    end
   end
 
   @doc group: "Actions"
@@ -550,9 +618,11 @@ defmodule Fluffy.Playwright do
   """
   @spec emulate_media(Session.t(), [emulate_media_option()]) :: Session.t()
   def emulate_media(%Session{} = session, options \\ []) do
-    CapabilityError.require_playwright!(session, :browser_pointer_typing, :emulate_media)
-    native = Options.validate_action!(:emulate_media, options)
-    page_action(session, :emulate_media, &Playwright.Page.emulate_media(&1, native))
+    as_step Step.title("emulate_media") do
+      CapabilityError.require_playwright!(session, :browser_pointer_typing, :emulate_media)
+      native = Options.validate_action!(:emulate_media, options)
+      page_action(session, :emulate_media, &Playwright.Page.emulate_media(&1, native))
+    end
   end
 
   defp page_action(session, operation, fun), do: Backend.driver(session, :page_action, [operation, fun])
@@ -731,8 +801,11 @@ defmodule Fluffy.Playwright do
   @spec screenshot(Session.t(), Fluffy.Locator.t()) :: binary()
   def screenshot(session, locator_or_options \\ [])
 
-  def screenshot(%Session{} = session, options) when is_list(options),
-    do: __call__(session, :read, :computed_browser_semantics, {:screenshot, :page_screenshot}, :page, [], options)
+  def screenshot(%Session{} = session, options) when is_list(options) do
+    as_step Step.title("screenshot") do
+      __call__(session, :read, :computed_browser_semantics, {:screenshot, :page_screenshot}, :page, [], options)
+    end
+  end
 
   def screenshot(session, %Fluffy.Locator{} = locator), do: screenshot(session, locator, [])
 
@@ -749,8 +822,11 @@ defmodule Fluffy.Playwright do
   #{NimbleOptions.docs(Options.action_schema(:locator_screenshot))}
   """
   @spec screenshot(Session.t(), Fluffy.Locator.t(), [locator_screenshot_option()]) :: binary()
-  def screenshot(%Session{} = session, %Fluffy.Locator{} = locator, options) when is_list(options),
-    do: __call__(session, :read, :computed_browser_semantics, {:screenshot, :locator_screenshot}, locator, [], options)
+  def screenshot(%Session{} = session, %Fluffy.Locator{} = locator, options) when is_list(options) do
+    as_step Step.title("screenshot", [locator]) do
+      __call__(session, :read, :computed_browser_semantics, {:screenshot, :locator_screenshot}, locator, [], options)
+    end
+  end
 
   @doc group: "JavaScript"
   @doc playwright_only: true
@@ -837,9 +913,12 @@ defmodule Fluffy.Playwright do
   def evaluate(session, %Fluffy.Locator{} = locator, expression, arg, options) when is_binary(expression),
     do: run_evaluate(session, locator, expression, arg, options)
 
+  # The step of every `evaluate` clause.
   defp run_evaluate(session, target, expression, arg, options) do
-    {arg, options} = arg_and_options(arg, options)
-    evaluate_target(session, target, expression, arg, options)
+    as_step Step.title("evaluate", List.wrap(target) ++ [expression]) do
+      {arg, options} = arg_and_options(arg, options)
+      evaluate_target(session, target, expression, arg, options)
+    end
   end
 
   # A non-empty keyword list in the place of `arg` is options; `[]` stays a JavaScript array.
@@ -885,10 +964,12 @@ defmodule Fluffy.Playwright do
   @spec evaluate_all(Session.t(), Fluffy.Locator.t(), String.t(), term(), []) :: term()
   def evaluate_all(%Session{} = session, %Fluffy.Locator{} = locator, expression, arg \\ nil, options \\ [])
       when is_binary(expression) do
-    CapabilityError.require_playwright!(session, :javascript_evaluation, :evaluate_all)
-    {arg, options} = arg_and_options(arg, options)
-    Options.validate_untimed!(options)
-    Backend.driver(session, :evaluate_all, [locator, expression, arg])
+    as_step Step.title("evaluate_all", [locator, expression]) do
+      CapabilityError.require_playwright!(session, :javascript_evaluation, :evaluate_all)
+      {arg, options} = arg_and_options(arg, options)
+      Options.validate_untimed!(options)
+      Backend.driver(session, :evaluate_all, [locator, expression, arg])
+    end
   end
 
   @doc group: "JavaScript"
@@ -962,9 +1043,12 @@ defmodule Fluffy.Playwright do
   def wait_for_function(%Session{} = session, %Fluffy.Locator{} = locator, expression, arg, options)
       when is_binary(expression), do: run_wait_for_function(session, locator, expression, arg, options)
 
+  # The step of every `wait_for_function` clause.
   defp run_wait_for_function(session, target, expression, arg, options) do
-    {arg, options} = arg_and_options(arg, options)
-    wait_for_target(session, target, expression, arg, options)
+    as_step Step.title("wait_for_function", List.wrap(target) ++ [expression]) do
+      {arg, options} = arg_and_options(arg, options)
+      wait_for_target(session, target, expression, arg, options)
+    end
   end
 
   defp wait_for_target(session, nil, expression, arg, options),
@@ -1021,8 +1105,10 @@ defmodule Fluffy.Playwright do
   """
   @spec add_script_tag(Session.t(), [add_script_tag_option()]) :: Session.t()
   def add_script_tag(%Session{} = session, options) do
-    CapabilityError.require_playwright!(session, :javascript_evaluation, :add_script_tag)
-    add_tag(session, :add_script_tag, &Playwright.Page.add_script_tag/2, options)
+    as_step Step.title("add_script_tag") do
+      CapabilityError.require_playwright!(session, :javascript_evaluation, :add_script_tag)
+      add_tag(session, :add_script_tag, &Playwright.Page.add_script_tag/2, options)
+    end
   end
 
   @doc group: "JavaScript"
@@ -1040,8 +1126,10 @@ defmodule Fluffy.Playwright do
   """
   @spec add_style_tag(Session.t(), [add_style_tag_option()]) :: Session.t()
   def add_style_tag(%Session{} = session, options) do
-    CapabilityError.require_playwright!(session, :javascript_evaluation, :add_style_tag)
-    add_tag(session, :add_style_tag, &Playwright.Page.add_style_tag/2, options)
+    as_step Step.title("add_style_tag") do
+      CapabilityError.require_playwright!(session, :javascript_evaluation, :add_style_tag)
+      add_tag(session, :add_style_tag, &Playwright.Page.add_style_tag/2, options)
+    end
   end
 
   defp add_tag(session, operation, add, options) do
