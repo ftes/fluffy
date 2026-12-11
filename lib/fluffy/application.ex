@@ -7,6 +7,10 @@ defmodule Fluffy.Application do
   # drivers after the suite.
   @impl true
   def start(_type, _args) do
+    # Fluffy's frames are library frames, as Playwright's: its steps (`Fluffy.Internal.Step`) and
+    # Playwright's inside them are located at the test's call. In Fluffy's own tests, that hides
+    # the frames of `test/support` too, which is compiled into the app.
+    Playwright.Test.add_library_apps([:fluffy])
     Fluffy.Sandbox.config()
     _config = Fluffy.Options.config!()
     Fluffy.ServerTrace.attach()

@@ -34,10 +34,13 @@ defmodule Fluffy do
                "Diagnostics and native access"
              ]
 
+  import Fluffy.Internal.Step, only: [as_step: 2]
+
   alias Fluffy.Backend
   alias Fluffy.Event
   alias Fluffy.Event.Pending
   alias Fluffy.Internal.SessionCookie
+  alias Fluffy.Internal.Step
   alias Fluffy.SelectedFile
   alias Fluffy.Session
 
@@ -170,7 +173,11 @@ defmodule Fluffy do
 
   The Phoenix backend selects the Static or LiveView driver for the returned page.
   """
-  def visit(%Session{} = session, path), do: Backend.visit(session, path)
+  def visit(%Session{} = session, path) do
+    as_step Step.title("visit", [path]) do
+      Backend.visit(session, path)
+    end
+  end
 
   @doc group: "Lifecycle and navigation"
   @doc """
@@ -188,8 +195,10 @@ defmodule Fluffy do
   """
   @spec reload(Session.t(), [reload_option()]) :: Session.t()
   def reload(%Session{} = session, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :reload, options)
-    Backend.reload(session, options)
+    as_step Step.title("reload") do
+      options = Fluffy.Options.validate_action!(session, :reload, options)
+      Backend.reload(session, options)
+    end
   end
 
   @doc group: "Lifecycle and navigation"
@@ -374,8 +383,10 @@ defmodule Fluffy do
   def wait_for(%Session{} = session, %Event{} = event, options), do: Event.wait(session, event, options)
 
   def wait_for(%Session{} = session, %Fluffy.Locator{} = locator, options) do
-    options = Fluffy.Options.validate_action!(session, :wait_for, options)
-    dispatch_driver(session, :wait_for, [locator, options])
+    as_step Step.title("wait_for", [locator]) do
+      options = Fluffy.Options.validate_action!(session, :wait_for, options)
+      dispatch_driver(session, :wait_for, [locator, options])
+    end
   end
 
   @doc group: "Events"
@@ -412,8 +423,10 @@ defmodule Fluffy do
   """
   @spec click(Session.t(), Fluffy.Locator.t(), [click_option()]) :: Session.t()
   def click(%Session{} = session, locator, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :click, options)
-    dispatch_driver(session, :click, [locator, options])
+    as_step Step.title("click", [locator]) do
+      options = Fluffy.Options.validate_action!(session, :click, options)
+      dispatch_driver(session, :click, [locator, options])
+    end
   end
 
   @doc group: "Actions"
@@ -431,8 +444,10 @@ defmodule Fluffy do
   """
   @spec submit(Session.t(), Fluffy.Locator.t(), [action_option()]) :: Session.t()
   def submit(%Session{} = session, locator, options \\ []) do
-    options = Fluffy.Options.validate_action!(options)
-    dispatch_driver(session, :submit, [locator, options])
+    as_step Step.title("submit", [locator]) do
+      options = Fluffy.Options.validate_action!(options)
+      dispatch_driver(session, :submit, [locator, options])
+    end
   end
 
   @doc group: "Actions"
@@ -453,8 +468,10 @@ defmodule Fluffy do
   """
   @spec fill(Session.t(), Fluffy.Locator.t(), String.Chars.t(), [fill_option()]) :: Session.t()
   def fill(%Session{} = session, locator, value, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :fill, options)
-    dispatch_driver(session, :fill, [locator, to_string(value), options])
+    as_step Step.title("fill", [locator, value]) do
+      options = Fluffy.Options.validate_action!(session, :fill, options)
+      dispatch_driver(session, :fill, [locator, to_string(value), options])
+    end
   end
 
   @doc group: "Actions"
@@ -469,8 +486,10 @@ defmodule Fluffy do
   """
   @spec clear(Session.t(), Fluffy.Locator.t(), [clear_option()]) :: Session.t()
   def clear(%Session{} = session, locator, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :clear, options)
-    dispatch_driver(session, :clear, [locator, options])
+    as_step Step.title("clear", [locator]) do
+      options = Fluffy.Options.validate_action!(session, :clear, options)
+      dispatch_driver(session, :clear, [locator, options])
+    end
   end
 
   @doc group: "Actions"
@@ -515,6 +534,12 @@ defmodule Fluffy do
           [file_input_option()]
         ) :: Session.t()
   def set_input_files(%Session{} = session, locator_or_chooser, selection, options \\ []) do
+    as_step Step.title("set_input_files", [locator_or_chooser, selection]) do
+      run_set_input_files(session, locator_or_chooser, selection, options)
+    end
+  end
+
+  defp run_set_input_files(session, locator_or_chooser, selection, options) do
     options = Fluffy.Options.validate_file_input!(options)
 
     {max_bytes, driver_options} =
@@ -550,8 +575,10 @@ defmodule Fluffy do
   """
   @spec check(Session.t(), Fluffy.Locator.t(), [check_option()]) :: Session.t()
   def check(%Session{} = session, locator, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :check, options)
-    dispatch_driver(session, :set_checked, [locator, true, options])
+    as_step Step.title("check", [locator]) do
+      options = Fluffy.Options.validate_action!(session, :check, options)
+      dispatch_driver(session, :set_checked, [locator, true, options])
+    end
   end
 
   @doc group: "Actions"
@@ -566,8 +593,10 @@ defmodule Fluffy do
   """
   @spec uncheck(Session.t(), Fluffy.Locator.t(), [uncheck_option()]) :: Session.t()
   def uncheck(%Session{} = session, locator, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :uncheck, options)
-    dispatch_driver(session, :set_checked, [locator, false, options])
+    as_step Step.title("uncheck", [locator]) do
+      options = Fluffy.Options.validate_action!(session, :uncheck, options)
+      dispatch_driver(session, :set_checked, [locator, false, options])
+    end
   end
 
   @doc group: "Actions"
@@ -582,8 +611,10 @@ defmodule Fluffy do
   """
   @spec set_checked(Session.t(), Fluffy.Locator.t(), boolean(), [set_checked_option()]) :: Session.t()
   def set_checked(%Session{} = session, locator, checked, options \\ []) when is_boolean(checked) do
-    options = Fluffy.Options.validate_action!(session, :set_checked, options)
-    dispatch_driver(session, :set_checked, [locator, checked, options])
+    as_step Step.title("set_checked", [locator, checked]) do
+      options = Fluffy.Options.validate_action!(session, :set_checked, options)
+      dispatch_driver(session, :set_checked, [locator, checked, options])
+    end
   end
 
   @doc group: "Actions"
@@ -605,6 +636,12 @@ defmodule Fluffy do
   """
   @spec select_option(Session.t(), Fluffy.Locator.t(), term(), [select_option_option()]) :: Session.t()
   def select_option(%Session{} = session, locator, requested, options \\ []) do
+    as_step Step.title("select_option", [locator, requested]) do
+      run_select_option(session, locator, requested, options)
+    end
+  end
+
+  defp run_select_option(session, locator, requested, options) do
     options = Fluffy.Options.validate_action!(session, :select_option, options)
     requested = if is_list(requested), do: requested, else: [requested]
     requested = Enum.map(requested, &stringify_option/1)
@@ -652,9 +689,10 @@ defmodule Fluffy do
   """
   @spec press(Session.t(), Fluffy.Locator.t(), String.t(), [press_option()]) :: Session.t()
   def press(%Session{} = session, locator, key, options \\ []) when is_binary(key) do
-    options = Fluffy.Options.validate_action!(session, :press, options)
-
-    dispatch_driver(session, :press, [locator, key, options])
+    as_step Step.title("press", [locator, key]) do
+      options = Fluffy.Options.validate_action!(session, :press, options)
+      dispatch_driver(session, :press, [locator, key, options])
+    end
   end
 
   @doc group: "Reads"
@@ -678,8 +716,10 @@ defmodule Fluffy do
   """
   @spec text_content(Session.t(), Fluffy.Locator.t(), [text_content_option()]) :: String.t() | nil
   def text_content(%Session{} = session, %Fluffy.Locator{} = locator, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :text_content, options)
-    dispatch_driver(session, :text_content, [locator, options])
+    as_step Step.title("text_content", [locator]) do
+      options = Fluffy.Options.validate_action!(session, :text_content, options)
+      dispatch_driver(session, :text_content, [locator, options])
+    end
   end
 
   @doc group: "Reads"
@@ -692,8 +732,11 @@ defmodule Fluffy do
   the texts directly with `assert(session, text(locator, ["Fluffy", "Norbert"]))`.
   """
   @spec all_text_contents(Session.t(), Fluffy.Locator.t()) :: [String.t()]
-  def all_text_contents(%Session{} = session, %Fluffy.Locator{} = locator),
-    do: dispatch_driver(session, :all_text_contents, [locator, []])
+  def all_text_contents(%Session{} = session, %Fluffy.Locator{} = locator) do
+    as_step Step.title("all_text_contents", [locator]) do
+      dispatch_driver(session, :all_text_contents, [locator, []])
+    end
+  end
 
   @doc group: "Reads"
   @doc """
@@ -711,8 +754,10 @@ defmodule Fluffy do
   """
   @spec get_attribute(Session.t(), Fluffy.Locator.t(), String.t(), [get_attribute_option()]) :: String.t() | nil
   def get_attribute(%Session{} = session, %Fluffy.Locator{} = locator, name, options \\ []) when is_binary(name) do
-    options = Fluffy.Options.validate_action!(session, :get_attribute, options)
-    dispatch_driver(session, :get_attribute, [locator, name, options])
+    as_step Step.title("get_attribute", [locator, name]) do
+      options = Fluffy.Options.validate_action!(session, :get_attribute, options)
+      dispatch_driver(session, :get_attribute, [locator, name, options])
+    end
   end
 
   @doc group: "Reads"
@@ -736,8 +781,10 @@ defmodule Fluffy do
   """
   @spec input_value(Session.t(), Fluffy.Locator.t(), [input_value_option()]) :: String.t()
   def input_value(%Session{} = session, %Fluffy.Locator{} = locator, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :input_value, options)
-    dispatch_driver(session, :input_value, [locator, options])
+    as_step Step.title("input_value", [locator]) do
+      options = Fluffy.Options.validate_action!(session, :input_value, options)
+      dispatch_driver(session, :input_value, [locator, options])
+    end
   end
 
   @doc group: "Reads"
@@ -753,8 +800,10 @@ defmodule Fluffy do
   """
   @spec all(Session.t(), Fluffy.Locator.t()) :: [Fluffy.Locator.t()]
   def all(%Session{} = session, %Fluffy.Locator{} = locator) do
-    count = dispatch_driver(session, :all, [locator, []])
-    for index <- 0..(count - 1)//1, do: Fluffy.Locator.nth(locator, index)
+    as_step Step.title("all", [locator]) do
+      count = dispatch_driver(session, :all, [locator, []])
+      for index <- 0..(count - 1)//1, do: Fluffy.Locator.nth(locator, index)
+    end
   end
 
   @doc group: "Reads"
@@ -777,8 +826,10 @@ defmodule Fluffy do
   """
   @spec content(Session.t(), [content_option()]) :: String.t()
   def content(%Session{} = session, options \\ []) do
-    options = Fluffy.Options.validate_action!(session, :content, options)
-    dispatch_driver(session, :content, [options])
+    as_step Step.title("content") do
+      options = Fluffy.Options.validate_action!(session, :content, options)
+      dispatch_driver(session, :content, [options])
+    end
   end
 
   @doc group: "Reads"
@@ -790,8 +841,10 @@ defmodule Fluffy do
   """
   @spec title(Session.t(), []) :: String.t()
   def title(%Session{} = session, options \\ []) do
-    Fluffy.Options.validate_untimed!(options)
-    dispatch_driver(session, :title, [[]])
+    as_step Step.title("title") do
+      Fluffy.Options.validate_untimed!(options)
+      dispatch_driver(session, :title, [[]])
+    end
   end
 
   defp dispatch_driver(session, operation, arguments), do: Backend.driver(session, operation, arguments)

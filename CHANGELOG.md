@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Fluffy's calls and assertions are steps in the trace and the HTML report, which locate
+  them, the Playwright actions and checks inside them, and their errors at the test's line
+  ([Replay the failing step](https://fluffy.hexdocs.pm/debugging.html#replay-the-failing-step)).
+
 ## 0.9.0 — 2026-12-09
 
 Fluffy 0.9 follows Playwright on every driver: the same options, timeouts, assertions and

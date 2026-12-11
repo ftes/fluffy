@@ -36,10 +36,12 @@ defmodule Fluffy.Assert do
   """
   @moduledoc groups: ["Running expectations", "Locator assertions", "Page assertions", "Polling and retrying", "Events"]
 
+  import Fluffy.Internal.Step, only: [as_step: 2]
   import Fluffy.Options, only: [is_text: 1]
 
   alias Fluffy.Expect
   alias Fluffy.Expect.Internal
+  alias Fluffy.Internal.Step
   alias Fluffy.Locator
   alias Fluffy.Options
   alias Fluffy.Session
@@ -140,7 +142,11 @@ defmodule Fluffy.Assert do
   #{NimbleOptions.docs(Options.expectation_schema())}
   """
   @spec assert(Session.t(), expectation(), [option()]) :: Session.t()
-  def assert(session, %Expect{} = expectation, options), do: run(session, expectation, options)
+  def assert(session, %Expect{} = expectation, options) do
+    as_step Step.assertion_title("assert", Internal.describe(expectation)) do
+      run(session, expectation, options)
+    end
+  end
 
   @doc group: "Running expectations"
   @doc """
@@ -149,7 +155,11 @@ defmodule Fluffy.Assert do
   To refute a polled value, refute inside the assertion callback of `poll/3`.
   """
   @spec refute(Session.t(), expectation(), [option()]) :: Session.t()
-  def refute(session, %Expect{} = expectation, options), do: run(session, negate!(expectation), options)
+  def refute(session, %Expect{} = expectation, options) do
+    as_step Step.assertion_title("refute", Internal.describe(expectation)) do
+      run(session, negate!(expectation), options)
+    end
+  end
 
   @doc group: "Running expectations"
   @doc """
@@ -159,8 +169,11 @@ defmodule Fluffy.Assert do
   For DOM presence regardless of visibility, use a `count` expectation.
   """
   @spec assert_has(Session.t(), Locator.t(), [option()]) :: Session.t()
-  def assert_has(session, %Locator{} = locator, options \\ []),
-    do: refute(session, count(Locator.filter(locator, visible: true), 0), options)
+  def assert_has(session, %Locator{} = locator, options \\ []) do
+    as_step Step.title("assert_has", [locator]) do
+      run(session, negate!(count(Locator.filter(locator, visible: true), 0)), options)
+    end
+  end
 
   @doc group: "Running expectations"
   @doc """
@@ -170,8 +183,11 @@ defmodule Fluffy.Assert do
   Use `count(locator, 0)` to require DOM absence.
   """
   @spec refute_has(Session.t(), Locator.t(), [option()]) :: Session.t()
-  def refute_has(session, %Locator{} = locator, options \\ []),
-    do: assert(session, count(Locator.filter(locator, visible: true), 0), options)
+  def refute_has(session, %Locator{} = locator, options \\ []) do
+    as_step Step.title("refute_has", [locator]) do
+      run(session, count(Locator.filter(locator, visible: true), 0), options)
+    end
+  end
 
   @doc group: "Locator assertions"
   @doc """

@@ -65,6 +65,14 @@ drivers; a Phoenix-only trace contains steps but no browser pages. To keep
 traces only for failures, configure `trace: :retain_on_failure`
 ([CI](installation.md#ci)).
 
+Each Fluffy call that acts on, reads or waits for the page, and each assertion, is a step
+titled after the call, such as `click by_role(:button, name: "Brew")`. Calls that set up the
+session or its browser context, wait for events or hand you native values (`unwrap/2`,
+`assert_event/3`) aren't. The trace and the HTML report locate each step, the Playwright
+actions and checks inside it, and its error at the first frame outside Fluffy: the test's
+line, or the code that raised. ExUnit's stacktrace keeps every frame, Fluffy's too. Titles
+show the values you type, as Playwright's do, so mind that before sharing a trace.
+
 ### The server in the trace
 
 A Playwright session's trace also shows what the app did for the test. Its requests, router
