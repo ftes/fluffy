@@ -42,6 +42,7 @@ need `import Fluffy.Locator.Roles`):
 | `click_link("Potions")` | `click(link("Potions"))` |
 | `refute_has("#notice")` | `refute_has(by_css("#notice"))` |
 | `assert_has("#notice", count: 0)` for DOM absence | `assert(count(by_css("#notice"), 0))` |
+| `assert_has(".potion", count: 2)` | `assert(count(by_css(".potion"), 2))` |
 | `assert_has("#name", value: "Polyjuice")` | `assert(value(by_css("#name"), "Polyjuice"))` |
 | `assert_has("#ready", checked: true)` | `assert(checked(by_css("#ready")))` |
 | `assert_has("#house", selected: "Ravenclaw")` | `refute(count(by_text(by_css("#house option:checked"), "Ravenclaw", exact: true), 0))` |
@@ -70,11 +71,12 @@ When rewriting, preserve the original assertion's intent:
   for a substring. Pass `ignore_case: true` to retain a case-insensitive assertion.
   To require both text and visibility, use a text locator with `assert_has`, or add
   `filter(visible: true)` to the locator passed to the text assertion.
-- `nth` is zero-based. Fluffy 0.8's facade included hidden elements in `count:` and
-  `at:`. Use `count(locator, n)` and `nth(locator, n - 1)` on the unfiltered
-  locator. For `at:` with `text:`, apply the text and visibility checks after
-  choosing the position. If the original check counted only visible matches,
-  apply `filter(visible: true)` before `count` or `nth`. See [Locators](locators.md#locators).
+- `nth` is zero-based. `count` and `nth` include hidden elements, as did PhoenixTest's and
+  Fluffy 0.8's `count:` and `at:`. Use `count(locator, n)` and
+  `nth(locator, n - 1)` on the unfiltered locator. For `at:` with `text:`, apply the text
+  and visibility checks after choosing the position. PhoenixTest.Playwright's `count:`
+  counted only visible matches: to retain that, or wherever the original check counted only
+  visible matches, apply `filter(visible: true)` before `count` or `nth`. See [Locators](locators.md#locators).
 - `page_title("Potions")` is an exact normalized match. Use a regex
   for an intentional substring title assertion. `page_path` matches only the path
   and ignores the query unless you pass `params:`. For exact `query_params:` checks,
@@ -155,9 +157,15 @@ real LiveSocket parameters; see [Logging in](usage.md#logging-in) for browser se
     `Fluffy.Download.save_as/2` ([Downloads](advanced-events.md#downloads)). The event comes
     when downloading starts; reading or saving waits for completion and raises on failure,
     which PhoenixTest.Playwright's read of the file checked.
-- **`assert_has` and `refute_has` with `text:`:** PhoenixTest.Playwright checked the element
-  holding the text inside the selector. Scope a `by_text` locator to that selector to
-  retain this behavior, or select the visible element directly with a named role.
+- **`assert_has` and `refute_has` with `text:`:** PhoenixTest.Playwright checked the visible element
+  holding the text inside the selector. `assert_has(by_text(by_css(".potion"), "Polyjuice"))`
+  retains this, since `assert_has` counts only visible matches; or select the visible element
+  directly with a named role.
+- **`fill_in`:** PhoenixTest.Playwright blurred the field after filling it; `fill` doesn't, as
+  in Playwright. Until the field loses focus, a `phx-debounce="blur"` input sends no change
+  event, and LiveView doesn't apply server changes to its value. Where a check depends on
+  either, add `Fluffy.Playwright.blur/3` after `fill`. `blur` is Playwright-only; Phoenix
+  sessions don't track focus and need none.
 - **`check` and `uncheck`:** PhoenixTest.Playwright ignored Playwright's "Clicking the
   checkbox did not change its state"; Fluffy raises it, as Playwright does, on both backends.
   It means the app set the box back after the click, such as a hook mirroring server state:
