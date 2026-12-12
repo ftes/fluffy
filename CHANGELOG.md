@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-## 0.9.1 — 2026-12-12
+### Changed
+
+- Requires PlaywrightEx 1.65.1.
 
 ### Added
 
