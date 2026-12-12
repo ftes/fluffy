@@ -1,5 +1,7 @@
 # Changelog for v0.9
 
+## Unreleased
+
 ## 0.9.1 — 2026-12-12
 
 ### Changed
