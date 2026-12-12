@@ -165,6 +165,7 @@ defmodule Fluffy.Support.Web.NavigationLive do
       <.link patch="/live/chamber-map?step=patched">Reveal passage</.link>
       <.link navigate="/live/secret-chamber">Secret chamber</.link>
       <.link navigate="/live/mounted-patch">Patching chamber</.link>
+      <.link navigate="/live/chamber-map?redirect=chain-1">Winding passage</.link>
       <a :if={@topic} href={"/live/redirect-ready?topic=#{@topic}"} target="_blank">Open ready popup</a>
       <a href="/chamber">Sleeping chamber</a>
       <a href={"/chamber?from=#{@step}"}>Chamber from here</a>

@@ -85,6 +85,17 @@ defmodule Fluffy.Conformance.LiveNavigationTest do
       |> assert("The secret passage opened" |> by_text() |> visible())
     end
 
+    # LiveView never stops the browser's first navigation: it replaces it with
+    # the one the view returned as it connected.
+    @tag driver: driver
+    test "follows a Live navigation whose view navigates again as it connects with #{driver}", %{driver: driver} do
+      driver
+      |> start_session()
+      |> visit("/live/chamber-map")
+      |> click(by_role(:link, name: "Winding passage", exact: true))
+      |> assert(page_url("/live/chamber-map?redirect=chain-0"))
+    end
+
     @tag driver: driver
     test "follows a redirect from the connected mount to a static page with #{driver}", %{driver: driver} do
       driver

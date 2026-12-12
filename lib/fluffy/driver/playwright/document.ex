@@ -30,12 +30,15 @@ defmodule Fluffy.Driver.Playwright.Document do
       if (kind === 'patch' || kind === 'redirect') state.navigations.push({kind, to, complete: false})
     })
 
+    // LiveView commits only its latest navigation; one it replaces, such as a
+    // redirect whose view navigates again as it joins, never stops. So once a
+    // navigation stops, those started before it are done too.
     window.addEventListener('phx:page-loading-stop', event => {
       const {kind, to} = event.detail ?? {}
-      const pending = [...state.navigations].reverse().find(candidate =>
+      const index = state.navigations.findLastIndex(candidate =>
         !candidate.complete && candidate.kind === kind && candidate.to === to
       )
-      if (pending) pending.complete = true
+      for (let i = 0; i <= index; i++) state.navigations[i].complete = true
     })
 
     return state
