@@ -15,10 +15,10 @@ requirement in `mix.exs` accepts, which `DependencyFloorsTest` checks. To move o
 `.tool-versions.oldest` to `.tool-versions` and `mix.lock.oldest` to `mix.lock`, require
 exactly the new floor, run `mix deps.update <dep>`, restore the requirement, and keep the
 lock as `mix.lock.oldest` once `mix deps.get --check-locked` accepts it from an empty `deps/`,
-as CI runs it. Then restore `.tool-versions` and `mix.lock`.
+as CI checks it. Then restore `.tool-versions` and `mix.lock`.
 Renovate never updates `mix.lock.oldest`. When `mix.exs` no longer accepts what it locks (a raised
-floor, or a dev dependency's new major), CI's oldest lane fails at setup with "deps.get changed
-mix.lock.oldest"; update the lock as above.
+floor, or a dev dependency's new major), CI's oldest lane fails at its deps task
+(`deps-oldest`), whose `mix deps.get` changes the lock; update the lock as above.
 
 `mix setup` installs Chromium and fetches Playwright's source, for reference, into
 `tmp/playwright-<version>`. To run the suite on Firefox or WebKit, install it with
@@ -40,11 +40,17 @@ mix check
 `mix lint` runs the checks without the tests. Rules for compatibility code and the changelog are
 in `AGENTS.md`.
 
-CI runs on GitHub Actions (`.github/workflows/ci.yml`) and, for now in parallel, on
-[RWX](https://www.rwx.com) (`.rwx/ci.yml`), whose run also previews the PR's docs at
-`https://fluffy-docs-pr-<number>--ftes.rwx.run`. RWX doesn't run on draft PRs, and below the top
-of a stack its run skips every task that needs the code, the preview too (unless the GitHub API
-can't say where the PR is). GitHub Actions still runs on the bots' draft PRs.
+CI runs on [RWX](https://www.rwx.com) (`.rwx/ci.yml`), on PRs, on `main`, nightly and for
+releases; its run also previews the PR's docs at `https://fluffy-docs-pr-<number>--ftes.rwx.run`.
+It doesn't run on draft PRs, except the bots' own, and below the top of a stack its run skips
+every task that needs the code, the preview too (unless the GitHub API can't say where the PR is).
+RWX tests the PR's head, not its merge with `main`. GitHub Actions (`.github/workflows/ci.yml`)
+only releases.
+
+A fork's PR runs on RWX only with "Enable runs on forks" on in its settings for this repo. A
+maintainer then starts each run by hand, after looking at the changes, and again after each push.
+The logs need access to the RWX organization, so a maintainer posts the failures. `mix check` runs
+the same checks locally.
 
 ## Updating PlaywrightEx
 
@@ -104,9 +110,28 @@ release/release.exs fluffy <version>
 ```
 
 It clones this repo into a temporary directory, commits "Release <version>" and "Start the next
-release", pushes `main` and tags the first commit. The tag runs CI (`ci.yml`) on the tagged
-commit; once every job passed, its publish job stages the release on Hex. Approve it on hex.pm;
-the job then creates the GitHub release.
+release", pushes `main` and tags the first commit. The tag runs `.github/workflows/ci.yml`: its
+`release-tests` job runs the tagged commit's tests on RWX, dispatched with the `RWX_RELEASE_TOKEN`
+secret of the `release-tests` environment (limited to `v*` tags). Once they passed, its publish job
+stages the release on Hex. Approve it on hex.pm; the job then creates the GitHub release.
+
+- RWX outage, or the job lost its connection to RWX: rerun the failed job later
+  (`gh run rerun <run-id> --failed`). RWX reuses the tasks that passed on that commit.
+- RWX stays down: publish by hand, only if `release-tests` failed or hangs. If it passed, the
+  workflow publishes.
+  1. No CI tests the tagged commit then. Check that `RWX: ci.yml (push)` is green on the "Start the
+     next release" commit after it, which `main`'s push ran and which should differ from the tag only in
+     the version and the changelog (`git diff <tag> <commit>`), and that `mix check` passes on the tag.
+  2. Stop the workflow, whose publish job starts once `release-tests` passes too: if the run isn't
+     completed, `gh run cancel <run-id>`, until `gh run view <run-id> --json status,conclusion` says
+     `completed`. Don't rerun it afterwards.
+  3. Only then check what the publish job would: the tag is on `main` and matches `@version`. Check
+     that hex.pm has no live or staged release of the version, too.
+  4. As an owner of the Hex package, from a clean checkout of the tag: `mix local.hex --force`
+     (`--wait` needs a recent Hex), `mix deps.get`, `mix hex.publish --wait`.
+  5. Once the release is live, create the GitHub release:
+     `gh release create v<version> --verify-tag --title "Fluffy <version>" --notes-file <file>`
+     (the version's CHANGELOG.md section; `--prerelease` for a release candidate).
 
 `## Unreleased` gathers every change since the last final release, across the release candidates.
 For a final release, drop the entries that only matter to release-candidate users (fixes for bugs

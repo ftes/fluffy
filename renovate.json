@@ -12,7 +12,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Docker images pinned in .rwx/*.yml (Postgres, as ci.yml's service)",
+      "description": "Docker images pinned in .rwx/*.yml (Postgres)",
       "managerFilePatterns": ["/^\\.rwx/.+\\.yml$/"],
       "matchStrings": ["image=(?<depName>[a-z0-9./-]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
       "datasourceTemplate": "docker"

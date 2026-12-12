@@ -191,8 +191,8 @@ defmodule Fluffy.MixProject do
       ],
       "consumer.regenerate": "run --no-start integration/regenerate_consumer.exs",
       "assets.build": ["esbuild.install --if-missing", "esbuild test_browser"],
-      # What CI's checks job runs. Compiles strictly before a later task's own compile could
-      # satisfy it. Dialyzer is last, so CI can append `--format github`.
+      # What CI's lint task runs. Compiles strictly before a later task's own compile could
+      # satisfy it.
       lint: [
         "format --check-formatted",
         "compile --warnings-as-errors",
