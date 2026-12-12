@@ -8,6 +8,11 @@
   them, the Playwright actions and checks inside them, and their errors at the test's line
   ([Replay the failing step](https://fluffy.hexdocs.pm/debugging.html#replay-the-failing-step)).
 
+### Fixed
+
+- On Playwright, an action no longer times out after a LiveView navigation whose view
+  navigates again as it connects (a `push_navigate` in `mount` or `handle_params`).
+
 ## 0.9.0 — 2026-12-09
 
 Fluffy 0.9 follows Playwright on every driver: the same options, timeouts, assertions and
