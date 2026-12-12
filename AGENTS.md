@@ -30,7 +30,7 @@ A difference may stay when it's an edge case most users won't hit, or when closi
 complicated; document the differences you leave. Ask the maintainer before building a complex
 workaround.
 
-Run `mix check` before handing off code changes. It runs what CI's checks job runs (formatting,
+Run `mix check` before handing off code changes. It runs what CI's lint task runs (formatting,
 warnings-as-errors compilation, the usage rules check, Credo, the docs build, Dialyzer) and the
 test suite. When reviewing a change or fixing review findings, follow
 [Reviewing](CONTRIBUTING.md#reviewing).
@@ -56,12 +56,14 @@ and CI changes get no entry.
   and LiveView 1.1.32, and every direct runtime dependency at its floor (`mix.lock.oldest`), which CI's
   oldest lane runs. Move a floor in `mix.exs` and `mix.lock.oldest` together; a test checks
   they match. A test that needs a newer dependency takes `@tag requires(app: requirement)`.
-- `.rwx/ci.yml` is CI on RWX, next to `ci.yml` for now. With access to the RWX org:
-  `rwx lint .rwx/ci.yml`, and `rwx run .rwx/ci.yml` runs it without pushing: it sends the local
-  commits and edits that aren't on the remote. Each run previews the docs at
-  `https://fluffy-docs-pr-<number>--ftes.rwx.run` (`fluffy-docs-main`, `fluffy-docs-cli` for main
-  and `rwx run`). Draft PRs get no run, and below the top of a stack the run skips every task
-  that needs the code, the preview too (unless the GitHub API lookup fails; then it runs them).
+- `.rwx/ci.yml` is CI, on RWX; `.github/workflows/ci.yml` only releases. With access to the RWX
+  org: `rwx lint .rwx/ci.yml`, and `rwx run .rwx/ci.yml` runs it without pushing: it sends the
+  local commits and edits that aren't on the remote, from a jj workspace too (RWX CLI 3.27 and
+  later). Each run previews the docs at `https://fluffy-docs-pr-<number>--ftes.rwx.run`
+  (`fluffy-docs-main`, `fluffy-docs-release`, `fluffy-docs-cli` for main, releases and `rwx run`).
+  Draft PRs get no run, except the bots' own (the PlaywrightEx updater's and the
+  nightly's), and below the top of a stack the run skips every task that needs the code, the
+  preview too (unless the GitHub API lookup fails; then it runs them).
 
 ## Architecture
 

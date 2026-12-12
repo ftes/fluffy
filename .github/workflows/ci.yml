@@ -1,330 +1,55 @@
 name: CI
 
+# Releases only: CI itself is .rwx/ci.yml, on RWX. Hex's workload identity names this file.
 on:
   push:
-    branches: [main]
-    # A release tag, from ftes/ci's release/release.exs: the publish job below releases it.
+    # A release tag, from ftes/ci's release/release.exs.
     tags: ["v*"]
-  # Any base, so a PR stacked on another PR's branch gets CI too.
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  # Nightly, so Firefox and WebKit regressions show up without a push.
-  schedule:
-    - cron: "0 3 * * *"
-  # As playwright_ex's CI. The inputs are for experiments; their defaults (and every other event)
-  # run the full CI.
+  # Runs no job: ftes/ci's usage-rules-sync.yml dispatches its `ci-workflow` after its push, and fails
+  # when it can't. The push itself should start RWX's run (not seen yet with a GITHUB_TOKEN push).
   workflow_dispatch:
-    inputs:
-      max_cases:
-        description: "ExUnit max_cases for the test runs (FLUFFY_MAX_CASES), default: half the cores"
-        required: false
-        type: string
-        default: ""
-      browsers:
-        description: 'Newest lane browsers: one name or a JSON list (firefox, ["firefox","webkit"]), default: all; the oldest lane stays on chromium'
-        required: false
-        type: string
-        default: ""
-      partitions:
-        description: "Partitions per lane and browser (1-8), default: chromium 2, others 3"
-        required: false
-        type: string
-        default: ""
-
-# A new push to a PR cancels its running CI. Other events (main pushes, the nightly, dispatched
-# experiments) get a group of their own: in a shared group GitHub keeps one run pending and cancels
-# the older pending one, which would drop a nightly or a main push's cache save, and serialize
-# parallel experiments.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: true
 
 # Each job asks for what it needs.
 permissions: {}
 
-env:
-  MIX_ENV: test
-
 jobs:
-  # The newest lane compiles strictly and runs the linters, generators, Dialyzer and docs. The
-  # oldest lane (the Elixir/OTP floor, and every dependency floor, locked in mix.lock.oldest) only
-  # compiles, warnings allowed: newer, backwards-compatible features may warn there. Its Chromium
-  # tests guard the floor, so a call to a function the floor lacks, only a warning there, fails CI
-  # only where they run it. No browser or database. Saves the deps and _build cache on main.
-  checks:
-    name: checks (${{ matrix.lane }})
-    # Draft PRs skip CI until marked ready, except the updater's and nightly's own App drafts.
-    # In a stack only the top PR runs it: it holds every change below it.
-    # Tradeoffs (re-run CI on a PR that becomes the top): ftes/ci README, "Pull request CI".
-    if: &stack_top >-
-      (!github.event.pull_request.draft ||
-        (github.event.pull_request.user.login == 'opencode-agent[bot]' &&
-         github.event.pull_request.head.repo.full_name == github.repository &&
-         (startsWith(github.event.pull_request.head.ref, 'opencode/playwright-ex-release-') ||
-          startsWith(github.event.pull_request.head.ref, 'opencode/playwright-ex-pilot-') ||
-          startsWith(github.event.pull_request.head.ref, 'opencode/nightly-')))) &&
-      (github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size)
+  # A release tag's tests on RWX (.rwx/ci.yml's dispatch trigger). A job of its own: no id-token here,
+  # no RWX token in the publish job. The secret isn't named RWX_ACCESS_TOKEN: without the environment's,
+  # the repository's secret of that name would be used. Outages: CONTRIBUTING.md, "Releasing".
+  release-tests:
+    name: Release tests (RWX)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ vars.RUNNER == 'github' && 'ubuntu-26.04' || 'ubicloud-standard-2-ubuntu-2604' }}
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        lane: [oldest, newest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: opencode-output
-        if: matrix.lane == 'newest'
-        uses: ftes/ci/opencode-output@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
-      - name: Test the OpenCode runners
-        if: matrix.lane == 'newest'
-        env:
-          PYTHONPATH: ${{ steps.opencode-output.outputs.python-path }}
-        run: python3 -B -m unittest discover -s .github/opencode
-      - name: Set up toolchain and deps
-        id: setup
-        uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
-        with:
-          lane: ${{ matrix.lane }}
-      # After the deps and _build restore, so a fresher PLT wins. Keyed on the OTP build too: Dialyzer
-      # rejects a PLT from another build of the same version as "Old PLT file". Only main saves it
-      # (below), as with deps and _build.
-      - name: Restore Dialyzer PLTs
-        id: plt
-        if: matrix.lane == 'newest'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.mix/dialyxir*.plt*
-            _build/test/dialyxir*.plt*
-          key: dialyzer-${{ steps.setup.outputs.image }}-erlang-${{ steps.setup.outputs.erlang }}-${{ steps.setup.outputs.erlang-build }}-elixir-${{ steps.setup.outputs.elixir }}-${{ hashFiles('mix.lock') }}
-          restore-keys: |
-            dialyzer-${{ steps.setup.outputs.image }}-erlang-${{ steps.setup.outputs.erlang }}-${{ steps.setup.outputs.erlang-build }}-elixir-${{ steps.setup.outputs.elixir }}-
-      # `mix lint`, as `mix check` runs it locally: formatting, strict compile, generated usage
-      # rules, Credo, the docs build and Dialyzer, whose last-task args take the GitHub format.
-      - name: Lint (mix lint)
-        if: matrix.lane == 'newest'
-        run: mix lint --format github
-      - name: Save Dialyzer PLTs
-        if: matrix.lane == 'newest' && github.ref == 'refs/heads/main' && steps.plt.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.mix/dialyxir*.plt*
-            _build/test/dialyxir*.plt*
-          key: ${{ steps.plt.outputs.cache-primary-key }}
-      - name: Compile
-        if: matrix.lane == 'oldest'
-        run: mix compile
-      # Into _build (as _build/esbuild-linux-x64), so the test jobs restore it instead of each
-      # fetching it from npm for `mix assets.build`. Only when the save below runs.
-      - name: Install esbuild
-        if: github.ref == 'refs/heads/main' && steps.setup.outputs.cache-hit != 'true'
-        run: mix esbuild.install --if-missing
-      # Last, so only a green job saves; under the key computed before deps.get. On main only: a
-      # PR restores main's cache but never writes the shared one.
-      - name: Save deps and _build
-        if: success() && github.ref == 'refs/heads/main' && steps.setup.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          key: ${{ steps.setup.outputs.cache-key }}
-          path: |
-            deps
-            _build
-
-  # Each lane's suite per browser in `partitions` jobs (`mix test --partitions`: test files
-  # round-robin by sorted path), as playwright_ex's CI. Each job has its own Postgres, browser and
-  # FLUFFY_ARTIFACT_DIR.
-  test:
-    name: test (${{ matrix.lane }}, ${{ matrix.browser }}, ${{ matrix.partition }})
-    if: *stack_top
-    runs-on: ${{ vars.RUNNER == 'github' && 'ubuntu-26.04' || 'ubicloud-standard-4-ubuntu-2604' }}
-    # The slowest job took ~3.5 min at 6 partitions (webkit, a retry included), but a cold apt
-    # cache can spend up to 3 x 5 min on the browser install; a hang fails here instead of running on.
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        lane: [oldest, newest]
-        browser: [chromium, firefox, webkit]
-        # Without a dispatch's `partitions`: 3 per browser, 2 for chromium (exclude below), as setup
-        # is about 45 s of each job. TEST_PARTITIONS has the same counts.
-        partition: ${{ fromJSON('{"1":[1],"2":[1,2],"3":[1,2,3],"4":[1,2,3,4],"5":[1,2,3,4,5],"6":[1,2,3,4,5,6],"7":[1,2,3,4,5,6,7],"8":[1,2,3,4,5,6,7,8]}')[inputs.partitions || '3'] }}
-        # The oldest lane checks the Elixir/OTP and dependency floors, which the browser doesn't
-        # depend on. A dispatch's `browsers` drops the newest lane's others ('none' excludes
-        # nothing).
-        exclude:
-          - browser: chromium
-            partition: ${{ !inputs.partitions && 3 || 'none' }}
-          - lane: oldest
-            browser: firefox
-          - lane: oldest
-            browser: webkit
-          - lane: newest
-            browser: ${{ inputs.browsers && !contains(inputs.browsers, 'chromium') && 'chromium' || 'none' }}
-          - lane: newest
-            browser: ${{ inputs.browsers && !contains(inputs.browsers, 'firefox') && 'firefox' || 'none' }}
-          - lane: newest
-            browser: ${{ inputs.browsers && !contains(inputs.browsers, 'webkit') && 'webkit' || 'none' }}
-    services:
-      postgres:
-        image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        # A short interval: the first check runs one interval after start, and the runner waits for it.
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 1s
-          --health-timeout 5s
-          --health-retries 30
-    env:
-      FLUFFY_ARTIFACT_DIR: tmp/fluffy-artifacts
-      FLUFFY_BROWSER: ${{ matrix.browser }}
-      # Empty (the default, and on other events) leaves test_helper.exs's half the cores.
-      FLUFFY_MAX_CASES: ${{ inputs.max_cases }}
-      MIX_TEST_PARTITION: ${{ matrix.partition }}
-      TEST_PARTITIONS: ${{ inputs.partitions || (matrix.browser == 'chromium' && 2 || 3) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up toolchain and deps
-        id: setup
-        uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
-        with:
-          lane: ${{ matrix.lane }}
-      - name: Install Playwright browser
-        uses: ftes/ci/playwright-browser@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
-        with:
-          browser: ${{ matrix.browser }}
-          # One job per browser saves (the action does on main only).
-          save-apt-cache: ${{ matrix.lane == 'newest' && matrix.partition == 1 }}
-      - name: Build test assets
-        run: mix assets.build
-      # Test failures (exit 2) are retried once, only the failed tests (`mix test --failed`);
-      # compile errors are not. The retry takes no --partitions: the failures manifest holds this
-      # partition's failures only, and --partitions would split those files again. The first run's
-      # failures are annotated by Playwright.Test.GitHubFormatter, with a notice summing up the
-      # run even if the retry passes. As upstream annotates every attempt, the retry
-      # is annotated too, under `Retry #1`, and its summary lists a test that passed there as flaky.
-      # Before Elixir 1.21, a failing `setup_all` teardown can be missing from the manifest,
-      # so a green retry can still hide that failure: https://github.com/elixir-lang/elixir/commit/0f654791
-      # `--formatter` replaces test_helper's list, so each run names its formatters. The retry
-      # writes each test's artifacts to `<dir>-retry1`, next to the first run's, as Playwright
-      # Test's retries do. The 10 slowest modules
-      # (Fluffy.Support.ModuleTimesFormatter) are the floor of a partition's time. Warnings fail the
-      # newest lane only, as in the checks job.
-      - name: Run tests with one retry
-        id: tests
-        env:
-          FLUFFY_MODULE_TIMES_FILE: ${{ runner.temp }}/module-times.txt
-          LANE: ${{ matrix.lane }}
-        run: |
-          fluffy_test_seed=$RANDOM
-          strict=()
-          if [[ $LANE == newest ]]; then strict=(--warnings-as-errors); fi
-          label="$LANE, $FLUFFY_BROWSER, $MIX_TEST_PARTITION/$TEST_PARTITIONS"
-          status=0
-          formatters=(
-            --formatter ExUnit.CLIFormatter --formatter Playwright.Test.GitHubFormatter
-            --formatter Fluffy.Support.ModuleTimesFormatter
-          )
-          mix test "${strict[@]}" "${formatters[@]}" --seed "$fluffy_test_seed" --partitions "$TEST_PARTITIONS" || status=$?
-
-          if [[ -s "$FLUFFY_MODULE_TIMES_FILE" ]]; then
-            echo "Slowest modules ($label), wall ms, setup_all included:"
-            sort -rn "$FLUFFY_MODULE_TIMES_FILE" | head -n 10
-          fi
-          if [[ $status != 2 ]]; then
-            exit "$status"
-          fi
-
-          echo "retried=true" >> "$GITHUB_OUTPUT"
-          echo "::warning::Tests failed; retrying once with seed $fluffy_test_seed. Both attempts' failure artifacts will be uploaded."
-          mix test "${strict[@]}" --formatter ExUnit.CLIFormatter --formatter Playwright.Test.GitHubFormatter \
-            --seed "$fluffy_test_seed" --failed
-      - name: Upload browser failure artifacts
-        if: failure() || steps.tests.outputs.retried == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: browser-failures-${{ matrix.lane }}-${{ matrix.browser }}-${{ matrix.partition }}of${{ env.TEST_PARTITIONS }}-elixir-${{ steps.setup.outputs.elixir }}-erlang-${{ steps.setup.outputs.erlang }}
-          path: tmp/fluffy-artifacts
-          if-no-files-found: ignore
-
-  consumer:
-    name: consumer fixture
-    if: *stack_top
-    runs-on: ${{ vars.RUNNER == 'github' && 'ubuntu-26.04' || 'ubicloud-standard-2-ubuntu-2604' }}
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    env:
-      FLUFFY_ARTIFACT_DIR: tmp/fluffy-artifacts
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up toolchain and deps
-        id: setup
-        uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
-      - name: Install Playwright browser
-        uses: ftes/ci/playwright-browser@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
-      # Per commit, as the main deps and _build: the fixture compiles Fluffy as a path dep.
-      - name: Restore consumer deps and _build
-        id: consumer-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          key: consumer-mix-${{ steps.setup.outputs.image }}-erlang-${{ steps.setup.outputs.erlang }}-elixir-${{ steps.setup.outputs.elixir }}-${{ env.MIX_ENV }}-${{ hashFiles('integration/consumer/mix.lock') }}-${{ github.sha }}
-          restore-keys: |
-            consumer-mix-${{ steps.setup.outputs.image }}-erlang-${{ steps.setup.outputs.erlang }}-elixir-${{ steps.setup.outputs.elixir }}-${{ env.MIX_ENV }}-${{ hashFiles('integration/consumer/mix.lock') }}-
-            consumer-mix-${{ steps.setup.outputs.image }}-erlang-${{ steps.setup.outputs.erlang }}-elixir-${{ steps.setup.outputs.elixir }}-${{ env.MIX_ENV }}-
-          path: |
-            integration/consumer/deps
-            integration/consumer/_build
-      - name: Verify external consumer fixture
-        working-directory: integration/consumer
-        run: |
-          mix deps.get --check-locked
-          mix test --formatter ExUnit.CLIFormatter --formatter Playwright.Test.GitHubFormatter
-      - name: Save consumer deps and _build
-        if: success() && github.ref == 'refs/heads/main' && steps.consumer-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          key: ${{ steps.consumer-cache.outputs.cache-primary-key }}
-          path: |
-            integration/consumer/deps
-            integration/consumer/_build
-
-  # The one check to require: green when every job above is.
-  quality:
-    name: quality
-    if: always()
-    needs: [checks, test, consumer]
-    runs-on: ${{ vars.RUNNER == 'github' && 'ubuntu-26.04' || 'ubicloud-standard-2-ubuntu-2604' }}
-    timeout-minutes: 5
+    environment: release-tests
+    timeout-minutes: 45
     permissions: {}
     steps:
-      # On the step, so PRs whose jobs above are skipped report it green rather than skipped.
-      - if: *stack_top
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+      - name: Install the RWX CLI
         run: |
-          for result in $RESULTS; do
-            if [ "$result" != success ]; then
-              echo "::error::A required job finished with: $result"
-              exit 1
-            fi
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/rwx" https://github.com/rwx-cloud/rwx/releases/download/v3.39.1/rwx-linux-x86_64
+          echo "5ad2510f909d767e9f098ec53380f3c8d1ecb656e774adc6dc20ea7a63716cee  $RUNNER_TEMP/rwx" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/rwx"
+      # `--wait` exits 0 only when the run succeeded. Retried only while RWX doesn't know the dispatch
+      # key yet (up to ~90 s after its first push): nothing has started then.
+      - name: Run the tests of the tagged commit
+        env:
+          RWX_ACCESS_TOKEN: ${{ secrets.RWX_RELEASE_TOKEN }}
+        run: |
+          if [[ -z $RWX_ACCESS_TOKEN ]]; then echo "::error::The release-tests environment has no RWX_RELEASE_TOKEN secret"; exit 1; fi
+          for attempt in 1 2 3 4 5 6; do
+            rc=0
+            "$RUNNER_TEMP/rwx" dispatch fluffy-release-tests --ref "$GITHUB_SHA" --wait --json > run.json 2> error.txt || rc=$?
+            cat error.txt >&2
+            if [[ $rc == 0 || $attempt == 6 ]] || ! grep -q "No dispatch definition with the key" error.txt; then break; fi
+            sleep 30
           done
+          jq -r '"\(.ResultStatus): \(.RunURL)", .ResultPrompt // empty' run.json
+          if [[ $rc != 0 ]]; then exit "$rc"; fi
+          sha=$(jq -r .CommitSha run.json)
+          if [[ $sha != "$GITHUB_SHA" ]]; then echo "::error::RWX ran $sha, not the tagged $GITHUB_SHA"; exit 1; fi
 
-  # A pushed vX.Y.Z tag (from ftes/ci's release/release.exs): publishes to Hex once every job
-  # above passed on the tagged commit, then creates the GitHub release from CHANGELOG.md. Hex
+  # A pushed vX.Y.Z tag (from ftes/ci's release/release.exs): publishes to Hex once release-tests
+  # passed on the tagged commit, then creates the GitHub release from CHANGELOG.md. Hex
   # authenticates the job by workload identity (hex.pm/docs/workload-identity): no API key. The
   # package's workload identity names this file and the `release` environment, so renaming either
   # breaks publishing. Staged publishing holds the release until an owner approves it on hex.pm
@@ -332,8 +57,7 @@ jobs:
   # is live. Approve within the job's 6 h, or create the GitHub release by hand.
   publish:
     name: Publish to Hex and GitHub
-    needs: quality
-    # A tag push only: a dispatched run on a tag takes experiment inputs (fewer browsers or partitions).
+    needs: release-tests
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ vars.RUNNER == 'github' && 'ubuntu-26.04' || 'ubicloud-standard-2-ubuntu-2604' }}
     environment: release

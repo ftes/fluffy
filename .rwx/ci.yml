@@ -1,9 +1,8 @@
-# .github/workflows/ci.yml on RWX (rwx.com), next to it for now, to compare, as playwright_ex's. Each
-# task is a cached layer, keyed on its inputs (`use`, `filter`, its definition): a code change reruns
-# the compile, lint, test, consumer and docs tasks, an unchanged commit nothing. Publishing stays on
-# GitHub Actions (Hex's workload identity names that workflow). Not mirrored yet: the nightly, the
-# OpenCode runners' unittests and CI on the bots' draft PRs. Try a change without pushing:
-# `rwx run .rwx/ci.yml` (needs access to the RWX org).
+# CI, on RWX (rwx.com). Each task is a cached layer, keyed on its inputs (`use`, `filter`, its
+# definition): a code change reruns the compile, lint, test, consumer and docs tasks, an unchanged
+# commit nothing. Publishing is on GitHub Actions (Hex's workload identity names
+# .github/workflows/ci.yml). Try a change without pushing: `rwx run .rwx/ci.yml` (needs access to
+# the RWX org; see AGENTS.md).
 on:
   cli:
     # `--init fresh=true` reruns the tests, which are otherwise cache hits on an unchanged commit.
@@ -13,13 +12,21 @@ on:
       fresh: "false"
       docs-endpoint: fluffy-docs-cli
   github:
-    # Draft PRs skip CI until marked ready, and in a stack only the top PR runs it (the scope task).
+    # Draft PRs skip CI until marked ready, except the PlaywrightEx updater's and nightly's own App
+    # drafts, which are reviewed with their CI before they're marked ready. In a stack only the top
+    # PR runs it (the scope task).
     # A fork's PR runs only once an org member starts it in RWX (the repo's "Enable runs on forks";
     # off, RWX skips them), and its check stays pending until then. The run takes the PR's own
     # .rwx/ci.yml, docs endpoint included: check its changes before starting it.
     pull_request:
       actions: [opened, reopened, synchronize, ready_for_review]
-      if: ${{ !event.github.pull_request.pull_request.draft }}
+      if: >-
+        ${{ !event.github.pull_request.pull_request.draft ||
+        (event.github.pull_request.pull_request.user.login == 'opencode-agent[bot]' &&
+        event.github.pull_request.pull_request.head.repo.full_name == 'ftes/fluffy' &&
+        (starts-with(event.git.branch, 'opencode/playwright-ex-release-') ||
+        starts-with(event.git.branch, 'opencode/playwright-ex-pilot-') ||
+        starts-with(event.git.branch, 'opencode/nightly-'))) }}
       status-checks:
         start-manually-behavior: waiting
       init:
@@ -29,14 +36,29 @@ on:
         docs-endpoint: fluffy-docs-pr-${{ event.github.pull_request.number }}
     push:
       if: ${{ event.git.branch == 'main' }}
-      init:
+      init: &main-init
         ref: ${{ event.git.sha }}
         pr: ""
         fresh: "false"
         docs-endpoint: fluffy-docs-main
+  # Nightly on main, the tests rerun, so Firefox and WebKit regressions show up without a push.
+  cron:
+    - key: fluffy-nightly
+      schedule: "0 3 * * *"
+      init:
+        <<: *main-init
+        fresh: "true"
+  # A release's tests: ci.yml's release-tests job dispatches the tagged commit, whose definition and
+  # code RWX then runs. No ref parameter: it could name other code than `--ref`, the commit RWX reports.
+  dispatch:
+    key: fluffy-release-tests
+    # An endpoint of its own: else the tagged commit's docs would replace main's head's.
+    init:
+      <<: *main-init
+      docs-endpoint: fluffy-docs-release
 
 # A new push to a PR cancels its running CI (keyed on the PR number: forks can share a branch
-# name); main and cli runs stay outside, so every push gets a result.
+# name); main, nightly, dispatched and cli runs stay outside, so every push gets a result.
 concurrency-pools:
   - id: ftes/fluffy:pr-${{ init.pr }}
     if: ${{ init.pr != '' }}
@@ -44,7 +66,7 @@ concurrency-pools:
     on-overflow: cancel-running
 
 base:
-  # As GitHub Actions' ubuntu-26.04, which Hex builds Erlang for.
+  # Hex builds Erlang for it.
   image: ubuntu:26.04
   config: rwx/base 1.2.2
 
@@ -54,8 +76,8 @@ defaults:
     memory: 8gb
 
 aliases:
-  # What only lint reads (and the versions tasks, through their own filters): a change to only
-  # these reuses the others' results. Negated only,
+  # What only lint reads (and the versions and opencode-runners tasks, through their own filters): a
+  # change to only these reuses the others' results. Negated only,
   # so it keeps the rest of the workspace (deps and _build too). Filters merge nested arrays.
   meta-filter: &meta-filter
     - "!.agents"
@@ -142,13 +164,13 @@ aliases:
     FORMATTERS: --formatter ExUnit.CLIFormatter --formatter Playwright.Test.JSONFormatter
     # Each failed test's trace and screenshot (config/test.exs).
     FLUFFY_ARTIFACT_DIR: /tmp/fluffy-artifacts
-    # test_helper.exs's default is half the cores: 1 on 2 vCPU. GitHub Actions' 4-vCPU jobs run 2.
+    # test_helper.exs's default is half the cores: 1 on 2 vCPU.
     FLUFFY_MAX_CASES: "2"
     # Captain execs it without a shell. `tests` are the report's `file:line`s, relative to test/.
     # Captain requires `project` (empty without `parameterize:`); it is only bash's $0.
     RETRY_COMMAND: >-
       bash -c 'mix test $FORMATTERS "${@/#/test/}"' 'project={{ project }}' {{ tests }}
-    # The failed tests' artifacts, as ci.yml uploads them: the artifact `fluffy-artifacts`
+    # The failed tests' artifacts: the artifact `fluffy-artifacts`
     # (`rwx artifacts download`). Moved there before each retry, which would overwrite them, and
     # after a final failure. No artifact when the first attempt is green.
     KEEP_RESULTS: >-
@@ -241,8 +263,8 @@ tasks:
     filter: [mix.exs, mix.lock.oldest, config/**/*]
     run: *deps-run
 
-  # Warnings fail the newest lane only, as on GitHub Actions: newer, backwards-compatible features
-  # may warn on the floor. With the lane's test assets (its Phoenix and LiveView client JS).
+  # Warnings fail the newest lane only: newer, backwards-compatible features may warn on the floor.
+  # With the lane's test assets (its Phoenix and LiveView client JS).
   - key: compile-newest
     use: deps-newest
     env: {MIX_ENV: test}
@@ -259,7 +281,7 @@ tasks:
       mix compile
       mix assets.build
 
-  # PostgreSQL, the image of ci.yml's service (Renovate updates both), pulled once into a layer.
+  # PostgreSQL (Renovate updates the pinned image), pulled once into a layer.
   - key: postgres
     docker: preserve-data
     run: |
@@ -304,8 +326,8 @@ tasks:
   - key: captain
     call: rwx/install-captain 1.2.0
 
-  # The tests, as ci.yml's matrix: the newest lane on every browser, the oldest on chromium. The
-  # compiled code last, over the deps layer the browser task's chain carries.
+  # The tests: the newest lane on every browser, the oldest on chromium. The compiled code last,
+  # over the deps layer the browser task's chain carries.
   - key: test-newest-chromium
     <<: *test
     use: [browser-newest-chromium, postgres, captain, compile-newest]
@@ -344,6 +366,19 @@ tasks:
     use: plt
     env: {MIX_ENV: test}
     run: mix lint
+
+  # The OpenCode runners' unittests (.github/opencode). They import ftes/ci's structured_output, which
+  # its opencode-output action puts on the PYTHONPATH: fetched here at the commit the workflows pin.
+  - key: opencode-runners
+    use: code
+    filter: [.github]
+    run: |
+      sha=$(sed -n 's|.*ftes/ci/opencode-output@\([0-9a-f]\{40\}\).*|\1|p' .github/workflows/opencode-commands.yml)
+      if [ -z "$sha" ]; then echo "No ftes/ci/opencode-output@<sha> in opencode-commands.yml"; exit 1; fi
+      mkdir /tmp/opencode-output
+      curl -fsSL --retry 3 -o /tmp/opencode-output/structured_output.py \
+        "https://raw.githubusercontent.com/ftes/ci/$sha/opencode-output/structured_output.py"
+      PYTHONPATH=/tmp/opencode-output python3 -B -m unittest discover -s .github/opencode
 
   # integration/consumer: a Phoenix app with Fluffy as a path dependency, on the newest lane's
   # chromium (its lock pins the same playwright_ex).
