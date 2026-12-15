@@ -40,7 +40,8 @@ need `import Fluffy.Locator.Roles`):
 | `uncheck("Ready")` | `uncheck(by_label("Ready", exact: true))` |
 | `click_button("Brew")` | `click(button("Brew"))` |
 | `click_link("Potions")` | `click(link("Potions"))` |
-| `assert_has("#notice", text: "Saved")` | `assert_has(by_text(by_css("#notice"), "Saved"))` |
+| `assert_has("#notice", text: "Saved")` in PhoenixTest | `assert_has(by_text(by_css("#notice"), ~r/Saved/))` |
+| `assert_has("#notice", text: "Saved")` in PhoenixTest.Playwright | `assert_has(by_text(by_css("#notice"), "Saved"))` |
 | `refute_has("#notice")` | `refute_has(by_css("#notice"))` |
 | `assert_has("#notice", count: 0)` for DOM absence | `assert(count(by_css("#notice"), 0))` |
 | `assert_has(".potion", count: 2)` | `assert(count(by_css(".potion"), 2))` |
@@ -67,9 +68,9 @@ When rewriting, preserve the original assertion's intent:
 - The `selected:` replacement checks whether any selected option has the given
   text, including in a multi-select. Use `values` to check the entire ordered
   list of selected values.
-- Like PhoenixTest.Playwright's `text:`, `by_text("Saved")` matches a case-insensitive
-  substring. Use `by_text(~r/Saved/)` for a case-sensitive substring or
-  `by_text("Saved", exact: true)` for a case-sensitive full match.
+- PhoenixTest's `text:` matches a case-sensitive substring. Use `by_text(~r/Saved/)`
+  to preserve case. PhoenixTest.Playwright ignores case, like `by_text("Saved")`.
+  For a case-sensitive full match, use `by_text("Saved", exact: true)`.
 - Role-name and label locators also default to substring matching; use `exact: true`
   to retain an exact field label.
 - Use `text` for exact normalized text or `contain_text`
