@@ -69,6 +69,67 @@ defmodule Fluffy.Conformance.LabelLocatorTest do
 
   for driver <- Drivers.html() do
     @tag driver: driver
+    test "an empty reference permits a role name fallback but still supplies the label with #{driver}" do
+      html = """
+      <span id="empty"></span>
+      <label for="bird">Hedwig</label>
+      <input id="bird" aria-labelledby="missing empty" aria-label="Owl">
+      """
+
+      unquote(driver)
+      |> session_for_html(html)
+      |> assert(:textbox |> by_role("Owl", exact: true) |> count(1))
+      |> assert("" |> by_label(exact: true) |> count(1))
+      |> assert("Owl" |> by_label(exact: true) |> count(0))
+      |> assert("Hedwig" |> by_label(exact: true) |> count(0))
+    end
+
+    @tag driver: driver
+    test "a hidden reference includes hidden descendants by default with #{driver}" do
+      html = """
+      <span id="visible">Owl <span hidden>Post</span></span>
+      <span id="hidden" hidden>Owl <span hidden>Post</span></span>
+      <button aria-labelledby="visible"></button>
+      <input aria-labelledby="hidden">
+      """
+
+      unquote(driver)
+      |> session_for_html(html)
+      |> assert(:button |> by_role("Owl", exact: true) |> count(1))
+      |> assert(:button |> by_role("Owl Post", exact: true, include_hidden: true) |> count(1))
+      |> assert(:textbox |> by_role("Owl Post", exact: true) |> count(1))
+      |> assert("Owl Post" |> by_label(exact: true) |> count(2))
+    end
+
+    @tag driver: driver
+    test "a child referenced before its parent contributes to the role name only once with #{driver}" do
+      html = """
+      <span id="route">Owl <span id="tail">Post</span></span>
+      <button aria-labelledby="tail route">Deliver</button>
+      """
+
+      unquote(driver)
+      |> session_for_html(html)
+      |> assert(:button |> by_role("Post Owl", exact: true) |> count(1))
+    end
+
+    @tag driver: driver
+    test "a self reference uses aria-label and a chained reference stops at the first hop with #{driver}" do
+      html = """
+      <span id="other">Howler</span>
+      <span id="post" aria-labelledby="other">Post</span>
+      <button id="send" aria-label="Owl" aria-labelledby="send post">Deliver</button>
+      """
+
+      unquote(driver)
+      |> session_for_html(html)
+      |> assert(:button |> by_role("Owl Post", exact: true) |> count(1))
+      |> assert("Deliver" |> by_label(exact: true) |> count(1))
+      |> assert("Post" |> by_label(exact: true) |> count(1))
+      |> assert("Owl Post" |> by_label(exact: true) |> count(0))
+    end
+
+    @tag driver: driver
     test "uses accessible-name precedence for labelled controls with #{driver}" do
       html = """
       <label for="search">HTML Search</label>
