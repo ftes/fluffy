@@ -12,6 +12,7 @@ defmodule Fluffy.Support.Case do
       import Fluffy.Support.Case,
         only: [
           assert_action_error: 4,
+          assert_eventually: 1,
           browser_context_guids: 1,
           freeze_page: 1,
           monitor_running: 1,
@@ -146,6 +147,18 @@ defmodule Fluffy.Support.Case do
     monitor = Process.monitor(pid)
     :sys.get_state(pid)
     monitor
+  end
+
+  # Asserts `fun` turns truthy, checking every 10ms for up to 100 tries, for state another
+  # process updates without a message the test can wait for.
+  def assert_eventually(fun, attempts \\ 100)
+  def assert_eventually(fun, 0), do: ExUnit.Assertions.assert(fun.())
+
+  def assert_eventually(fun, attempts) do
+    if !fun.() do
+      Process.sleep(10)
+      assert_eventually(fun, attempts - 1)
+    end
   end
 
   # The contexts open in `browser`, which a test reads from a context while it's open
