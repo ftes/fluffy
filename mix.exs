@@ -214,13 +214,23 @@ defmodule Fluffy.MixProject do
 
   defp fuzz_all(args) do
     {opts, rest} = OptionParser.parse!(args, strict: [max_time: :integer])
-    if rest != [], do: Mix.raise("Usage: mix fuzz.all [--max-time milliseconds]")
+
+    targets =
+      case rest do
+        [] -> ["page", "form"]
+        [target] when target in ["page", "form"] -> [target]
+        _ -> Mix.raise("Usage: mix fuzz.all [page|form] [--max-time milliseconds]")
+      end
+
     budget = Keyword.get(opts, :max_time, 300_000)
     if budget <= 0, do: Mix.raise("--max-time must be positive (milliseconds)")
 
-    args = ["fuzz", "dev/fuzz/page_test.exs:fuzz page", "--max-time", to_string(budget)]
     env = [{"MIX_ENV", "test"}, {"FLUFFY_FUZZ", "1"}]
-    {_, status} = System.cmd("mix", args, env: env, into: IO.stream())
-    if status != 0, do: Mix.raise("Fuzzing page reads failed")
+
+    Enum.each(targets, fn target ->
+      args = ["fuzz", "dev/fuzz/#{target}_test.exs:fuzz #{target}", "--max-time", to_string(budget)]
+      {_, status} = System.cmd("mix", args, env: env, into: IO.stream())
+      if status != 0, do: Mix.raise("Fuzzing #{target} failed")
+    end)
   end
 end

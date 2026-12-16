@@ -48,8 +48,8 @@ and CI changes get no entry.
   sets in `Fluffy.Support.Drivers`. The matrix in `docs/capabilities.md` is rendered from
   `Fluffy.Capability`, and a test keeps them in sync.
 - Run [differential fuzzing](CONTRIBUTING.md#differential-fuzzing) manually with `mix fuzz.all`
-  before releases, after LazyHTML or Playwright upgrades and when changing `content/1`
-  or `title/1`. Promote failures to conformance tests.
+  before releases, after LazyHTML or Playwright upgrades and when changing `content/1`,
+  `title/1` or form entry construction. Promote failures to conformance tests.
 - Docs, doc examples and test fixtures follow the Fluffy / Harry Potter theme; keep new examples on theme.
 - `.agents/skills` (linked from `.claude/skills`) is generated: after updating deps run
   `mix usage_rules.sync --yes`; `mix check` fails when it's stale. On Renovate's PRs a workflow
