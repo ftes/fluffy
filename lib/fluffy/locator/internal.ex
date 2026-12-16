@@ -14,47 +14,29 @@ defmodule Fluffy.Locator.Internal do
   end
 
   @doc "Whether `locator` or a nested locator enters a frame."
-  def crosses_frame?(%Locator{operations: operations}) do
-    Enum.any?(operations, fn
-      :enter_frame ->
-        true
-
-      {operator, inner} when operator in [:and, :or] ->
-        crosses_frame?(inner)
-
-      {:within, parent, child} ->
-        crosses_frame?(parent) or crosses_frame?(child)
-
-      {:filter, options} ->
-        Enum.any?(options, fn
-          {key, %Locator{} = inner} when key in [:has, :has_not] -> crosses_frame?(inner)
-          _ -> false
-        end)
-
-      _ ->
-        false
-    end)
+  def crosses_frame?(%Locator{} = locator) do
+    any_operation?(locator, &(&1 == :enter_frame))
   end
 
   @doc "Whether a role locator in `locator`, nested ones included, takes one of `keys`."
-  def role_option?(%Locator{operations: operations}, keys) do
-    Enum.any?(operations, fn
-      {:role, _role, options} ->
-        Enum.any?(keys, &Keyword.has_key?(options, &1))
-
-      {:filter, options} ->
-        Enum.any?(options, fn {_key, inner} -> is_struct(inner, Locator) and role_option?(inner, keys) end)
-
-      {operator, %Locator{} = inner} when operator in [:and, :or] ->
-        role_option?(inner, keys)
-
-      {:within, parent, child} ->
-        role_option?(parent, keys) or role_option?(child, keys)
-
-      _operation ->
-        false
+  def role_option?(%Locator{} = locator, keys) do
+    any_operation?(locator, fn
+      {:role, _role, options} -> Enum.any?(keys, &Keyword.has_key?(options, &1))
+      _operation -> false
     end)
   end
+
+  # Whether `fun` holds for an operation of `locator` or of a locator nested in one.
+  defp any_operation?(%Locator{operations: operations}, fun) do
+    Enum.any?(operations, fn operation ->
+      fun.(operation) or Enum.any?(nested_locators(operation), &any_operation?(&1, fun))
+    end)
+  end
+
+  defp nested_locators({operator, %Locator{} = inner}) when operator in [:and, :or], do: [inner]
+  defp nested_locators({:within, parent, child}), do: [parent, child]
+  defp nested_locators({:filter, options}), do: for({_key, %Locator{} = inner} <- options, do: inner)
+  defp nested_locators(_operation), do: []
 
   @doc "Renders `locator` as the Fluffy calls that build it."
   def describe(%Locator{} = locator) do
