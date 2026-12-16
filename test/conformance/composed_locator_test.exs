@@ -55,6 +55,38 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
     end
   end
 
+  @table """
+  <table>
+    <tbody>
+      <tr><td>a1</td><td>a2</td></tr>
+      <tr><td>b1</td><td>b2</td></tr>
+    </tbody>
+  </table>
+  """
+
+  @tag driver: :playwright
+  test "row-scoped unions and intersections return the same ordered cells as Playwright" do
+    static = session_for_html(:static, @table)
+    browser = session_for_html(:playwright, @table)
+    row = by_css("tbody tr")
+    cell = by_css("td")
+
+    # Each cell's unique text identifies it in a single list read per driver.
+    for child <- [
+          or_(last(cell), first(cell)),
+          or_(last(cell), cell),
+          or_(last(cell), nth(cell, 2)),
+          and_(last(cell), nth(cell, 1)),
+          and_(last(cell), by_text("a2"))
+        ] do
+      locator = within(child, row)
+      expected = all_text_contents(browser, locator)
+      actual = all_text_contents(static, locator)
+
+      assert actual == expected, "#{inspect(locator)}: Static #{inspect(actual)}, Playwright #{inspect(expected)}"
+    end
+  end
+
   for driver <- Drivers.html() do
     @tag driver: driver
     test "within resolves nth and first separately inside each parent with #{driver}", %{driver: driver} do
@@ -62,14 +94,7 @@ defmodule Fluffy.Conformance.ComposedLocatorTest do
       row = by_css("tbody tr")
 
       driver
-      |> session_for_html("""
-      <table>
-        <tbody>
-          <tr><td>a1</td><td>a2</td></tr>
-          <tr><td>b1</td><td>b2</td></tr>
-        </tbody>
-      </table>
-      """)
+      |> session_for_html(@table)
       |> assert(cell |> nth(1) |> within(row) |> text(["a2", "b2"]))
       |> assert(cell |> first() |> within(row) |> text(["a1", "b1"]))
       |> assert(count(within(cell, row), 4))
