@@ -59,7 +59,7 @@ defmodule Fluffy.MixProject do
   end
 
   def cli do
-    [preferred_envs: [lint: :test, check: :test]]
+    [preferred_envs: [lint: :test, check: :test, "fuzz.all": :test]]
   end
 
   # `dev/` holds maintainer tasks, kept out of the package and consumers' builds.
@@ -83,14 +83,10 @@ defmodule Fluffy.MixProject do
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:esbuild, "~> 0.10.1", only: [:dev, :test], runtime: false},
+      {:ex_fuzz, "~> 0.2.2", only: :test, runtime: false},
       {:bandit, "~> 1.0", only: :test},
       {:postgrex, ">= 0.16.0 and < 1.0.0", only: :test}
-    ] ++ fuzz_deps()
-  end
-
-  # ExFuzz starts a MIX_ENV=test worker. Keep the native engine out of ordinary tests.
-  defp fuzz_deps do
-    if System.get_env("FLUFFY_FUZZ") == "1", do: [{:ex_fuzz, "~> 0.2.2", only: :test, runtime: false}], else: []
+    ]
   end
 
   defp docs do
@@ -214,24 +210,22 @@ defmodule Fluffy.MixProject do
 
   @fuzz_targets ~w(page form locator interaction)
   defp fuzz_all(args) do
-    {opts, rest} = OptionParser.parse!(args, strict: [max_time: :integer])
+    {opts, targets} = OptionParser.parse!(args, strict: [max_time: :integer])
+    targets = if targets == [], do: @fuzz_targets, else: Enum.uniq(targets)
 
-    targets =
-      case rest do
-        [] -> @fuzz_targets
-        [target] when target in @fuzz_targets -> [target]
-        _ -> Mix.raise("Usage: mix fuzz.all [#{Enum.join(@fuzz_targets, "|")}] [--max-time milliseconds]")
-      end
+    if targets -- @fuzz_targets != [] do
+      Mix.raise("Unknown fuzz target. Choose from: #{Enum.join(@fuzz_targets, ", ")}")
+    end
 
     budget = Keyword.get(opts, :max_time, 300_000)
     if budget <= 0, do: Mix.raise("--max-time must be positive (milliseconds)")
 
-    env = [{"MIX_ENV", "test"}, {"FLUFFY_FUZZ", "1"}]
+    Mix.Task.run("compile")
+    # Each ExFuzz worker boots its own test VM and reads FLUFFY_BROWSER there.
+    System.put_env("FLUFFY_BROWSER", "chromium")
 
     Enum.each(targets, fn target ->
-      args = ["fuzz", "dev/fuzz/#{target}_test.exs:fuzz #{target}", "--max-time", to_string(budget)]
-      {_, status} = System.cmd("mix", args, env: env, into: IO.stream())
-      if status != 0, do: Mix.raise("Fuzzing #{target} failed")
+      Mix.Task.rerun("fuzz", ["test/fuzz/#{target}_test.exs:fuzz #{target}", "--max-time", to_string(budget)])
     end)
   end
 end

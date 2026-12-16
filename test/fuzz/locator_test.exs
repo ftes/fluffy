@@ -1,11 +1,13 @@
 defmodule Fluffy.Fuzz.Locator do
   @moduledoc false
   use ExUnit.Case
-  use Playwright.Test, browser_name: :chromium
+  use Playwright.Test
   use ExFuzz
 
   import Fluffy.Locator
   import Fluffy.Support.Case, only: [session_for_html: 2, set_html: 2]
+
+  @moduletag skip: if(not Fluffy.Support.Case.playwright_engine?(:chromium), do: "seed replay uses Chromium")
 
   setup do
     [static: Fluffy.start_session(:phoenix), chromium: session_for_html(:playwright, "")]

@@ -1,9 +1,11 @@
 defmodule Fluffy.Fuzz.Page do
   @moduledoc false
-  use Playwright.Case, browser_name: :chromium
+  use Playwright.Case
   use ExFuzz
 
   alias Fluffy.Driver.Phoenix.ClientDOM
+
+  @moduletag skip: if(not Fluffy.Support.Case.playwright_engine?(:chromium), do: "seed replay uses Chromium")
 
   @text {"Hogwarts", "⚡", " ", "\n", "\t", "\r", "\f", "&nbsp;", "&#13;", "&amp;", "&lt;", "&#x200B;", "\r\n", "&quot;",
          "&#39;", "&#x1F989;", "  notice board  "}

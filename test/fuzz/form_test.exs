@@ -1,11 +1,13 @@
 defmodule Fluffy.Fuzz.Form do
   @moduledoc false
-  use Playwright.Case, browser_name: :chromium
+  use Playwright.Case
   use ExFuzz
 
   alias Fluffy.Driver.Phoenix.ClientDOM
   alias Fluffy.Driver.Phoenix.Form
   alias Fluffy.Driver.Phoenix.HTML.DocumentIndex
+
+  @moduletag skip: if(not Fluffy.Support.Case.playwright_engine?(:chromium), do: "seed replay uses Chromium")
 
   @controls {
     ~s(<input form="post" name="owl" value="Hedwig">),
