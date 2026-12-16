@@ -58,19 +58,24 @@ After `mix setup`, opt in to ExFuzz's native engine:
 
 ```bash
 FLUFFY_FUZZ=1 MIX_ENV=test mix deps.get
-FLUFFY_FUZZ=1 mix test dev/fuzz/page_test.exs
+FLUFFY_FUZZ=1 mix test dev/fuzz
 mix fuzz.all
-mix fuzz.all --max-time 10000
+mix fuzz.all form --max-time 10000
 ```
 
-Run before a release, when changing page reads or after upgrading LazyHTML or
-Playwright. The budget is in milliseconds, five minutes by default.
+Run before a release, when changing page reads or form entries, or after upgrading LazyHTML or
+Playwright. The budget is in milliseconds **per target**, five minutes each by default.
+Pass `page` or `form` to run just one.
 
-The `page` target compares both `title/1` and `content/1` with Chromium on each generated document.
-Chromium supplies the expected result. In conformance tests we spell out the expected result for every driver.
+The `page` target compares `title/1` and `content/1` with Chromium. The `form` target compares
+Phoenix's initial ordered string entries with Chromium's `FormData(form, submitter)`, including
+duplicate names and values. This checks entries before HTTP encoding.
+
 ExFuzz saves failures under `tmp/fuzz/corpus`; the `mix test` command above replays
-them and the starting seeds. Reduce a mismatch to a readable example and add it to
-`test/conformance/page_read_test.exs`. Ordinary `mix test` and PR CI run those
+them and the starting seeds. Reduce a mismatch to a readable example in
+`test/conformance/page_read_test.exs` or `test/conformance/static_http_form_test.exs`.
+Spell out the expected result for every driver, using an actual HTTP submission for forms.
+Ordinary `mix test` and PR CI run those
 regressions without loading ExFuzz.
 
 ## Updating PlaywrightEx
