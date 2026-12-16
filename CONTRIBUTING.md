@@ -71,7 +71,7 @@ For a port or behavior change, pass one name per invocation to check each affect
 - `form` compares Phoenix's initial ordered string entries with Chromium's
   `FormData(form, submitter)`, including duplicate names and values, before HTTP encoding.
 - `locator` compares ordered element IDs on Static and Playwright for scoped role, label
-  and text queries, including hidden and disabled controls.
+  and text queries, including hidden and disabled controls and overlapping `aria-labelledby` references.
 - `interaction` compares current values, checked state, selections and ordered form
   entries after up to six actions on both drivers.
 

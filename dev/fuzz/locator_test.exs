@@ -24,7 +24,16 @@ defmodule Fluffy.Fuzz.Locator do
          {:label, false, <<3, 5, 6, 7, 65>>},
          {:text, true, <<0, 8, 16, 24>>},
          {:visible, false, <<64, 128, 192, 24>>},
-         {:either, true, <<2, 1, 2>>}
+         {:either, true, <<2, 1, 2>>},
+         {:button, true, <<0>>},
+         {:button, true, <<9>>},
+         {:textbox, true, <<130>>},
+         {:button, true, <<35>>},
+         {:hidden, true, <<36>>},
+         {:button, true, <<96>>},
+         {:textbox, true, <<5>>},
+         {:label, true, <<22>>},
+         {:textbox, true, <<23>>}
        ] do
     generated = rows |> :binary.bin_to_list() |> Enum.with_index() |> Enum.map_join(&row/1)
 
@@ -33,7 +42,7 @@ defmodule Fluffy.Fuzz.Locator do
     html = """
     <span id="owl" hidden>Owl</span><span id="post">Post</span>
     <section>#{row({32, "outside"})}</section>
-    <section><i>Hogwarts</i>#{generated}#{row({32, "inside"})}</section>
+    <section><i>Hogwarts</i>#{generated}#{graph(rows)}#{row({32, "inside"})}</section>
     """
 
     scope = filter(by_css("section"), has: by_text("Hogwarts"))
@@ -45,6 +54,31 @@ defmodule Fluffy.Fuzz.Locator do
     assert Enum.any?(expected, &String.ends_with?(&1, "-inside")), html
     refute Enum.any?(expected, &String.ends_with?(&1, "-outside")), html
     assert actual == expected, "#{inspect(locator)}\nStatic: #{inspect(actual)}\nChromium: #{inspect(expected)}\n#{html}"
+  end
+
+  # Reuse the first byte to keep existing corpus entries and their rows intact.
+  defp graph(<<>>), do: ""
+
+  defp graph(<<chain::1, root::1, child::1, source::2, shape::3, _rest::binary>>) do
+    nested = if chain == 1, do: ~s(aria-labelledby="other"), else: ""
+    outer = if root == 1, do: "hidden", else: ""
+    inner = if child == 1, do: ~s(aria-hidden="true"), else: ""
+    label = elem({"", ~s(aria-label="Owl"), ~s(aria-label="Owl Post"), ~s(aria-label="Howler")}, source)
+
+    refs = fn id ->
+      elem(
+        {"route", "#{id} post", "route tail", "tail route", "route route", "missing route", "empty", "missing"},
+        shape
+      )
+    end
+
+    """
+    <span id="other">Howler</span><span id="empty"></span>
+    <span id="route" #{nested} #{outer}>Owl <span id="tail" #{inner}>Post</span></span>
+    <button id="send" #{label} aria-labelledby="#{refs.("send")}">Deliver</button>
+    <label id="bird-label" for="bird">Hedwig</label>
+    <input id="bird" #{label} aria-labelledby="#{refs.("bird")}">
+    """
   end
 
   defp ids(session, locator) do
