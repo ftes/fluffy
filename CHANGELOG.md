@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Phoenix keeps cookies set before a redirect loop fails and no longer crashes on
+  `Set-Cookie` headers with a bare `Domain` or `Max-Age` attribute.
 - On the Phoenix drivers, `content/1` now uses browser escaping and end tags for HTML
   inside MathML annotations and for `mglyph` and `malignmark` inside MathML text.
 

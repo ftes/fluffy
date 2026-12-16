@@ -117,8 +117,7 @@ defmodule Fluffy.Backend.Phoenix do
     http = Session.context(session)
     # A test that visits another origin has nothing in the app to check.
     url = HTTP.validate_url!(http, URI.merge(http.base_url, path))
-    {http, response} = HTTP.request(http, url)
-    session = Session.put_context(session, http)
+    response = HTTP.request(session, url)
 
     # Playwright's goto fails when the browser aborts the navigation; the
     # browser keeps the cookies the response set.
@@ -291,13 +290,11 @@ defmodule Fluffy.Backend.Phoenix do
     url =
       URI.merge(Session.current_page(session).url || Session.context(session).base_url, destination)
 
-    {http, response} = HTTP.follow(Session.context(session), conn, url)
-    session |> Session.put_context(http) |> finish_response(response, nil)
+    finish_response(session, HTTP.follow(session, conn, url), nil)
   end
 
   defp request(session, url, method, body, download_name, redirects) do
-    {http, response} = HTTP.request(Session.context(session), url, method, body, redirects)
-    session |> Session.put_context(http) |> finish_response(response, download_name)
+    finish_response(session, HTTP.request(session, url, method, body, redirects), download_name)
   end
 
   # Like the LiveView client's Browser.redirect, a redirect's flash travels to
