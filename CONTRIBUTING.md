@@ -54,18 +54,21 @@ the same checks locally.
 
 ## Differential fuzzing
 
-After `mix setup`, opt in to ExFuzz's native engine:
+On Chromium, `mix test` (including `mix check` and PR CI) replays each target's
+declared seeds and any locally saved failures. Run `mix test --only fuzz` for just
+that replay. ExFuzz is a test dependency with a prebuilt native engine for macOS
+and Linux on x86-64 and ARM64.
+
+Generate new inputs manually:
 
 ```bash
-FLUFFY_FUZZ=1 MIX_ENV=test mix deps.get
-FLUFFY_FUZZ=1 mix test dev/fuzz
 mix fuzz.all
-mix fuzz.all form --max-time 10000
+mix fuzz.all locator interaction --max-time 60000
 ```
 
 Run all targets before a release or after upgrading LazyHTML or PlaywrightEx. The budget is
 in milliseconds **per target**, five minutes each by default (about 20 minutes total).
-For a port or behavior change, pass one name per invocation to check each affected area:
+For a port or behavior change, pass the names of the affected targets to run them in order:
 
 - `page` compares `title/1` and `content/1` with Chromium.
 - `form` compares Phoenix's initial ordered string entries with Chromium's
@@ -75,17 +78,17 @@ For a port or behavior change, pass one name per invocation to check each affect
 - `interaction` compares current values, checked state, selections and ordered form
   entries after up to six actions on both drivers.
 
-ExFuzz saves failures under `tmp/fuzz/corpus`; the `mix test` command above replays
-them and the starting seeds. Reduce a mismatch to a readable example in `test/conformance/`.
+ExFuzz saves failures under `tmp/fuzz/corpus`, outside version control.
+Reduce a mismatch to a readable example in `test/conformance/`.
 Spell out the expected result for every driver, using an actual HTTP submission for
-form entry regressions. Ordinary `mix test` and PR CI run those regressions without loading ExFuzz.
+form entry regressions.
 
 ## Updating PlaywrightEx
 
 **PlaywrightEx Release Update** checks Hex daily at 04:37 UTC. Maintainers can also run it on
 the default branch from Actions, optionally selecting an exact release. Only a newer release
 gets a draft PR from `opencode/playwright-ex-release-<version>`, after `mix check` passes. Review the member classifications, release notes and
-normal PR checks before marking it ready. The updater runs `mix check`, which skips fuzzing.
+normal PR checks before marking it ready. The updater replays seeds through `mix check`.
 On the updated branch, run [differential fuzzing](#differential-fuzzing) locally with the
 new Chromium version and record the results on the PR.
 

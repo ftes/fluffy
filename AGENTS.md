@@ -47,7 +47,8 @@ and CI changes get no entry.
 - Tests in `test/conformance/` run the same behavior against several drivers, listed by the
   sets in `Fluffy.Support.Drivers`. The matrix in `docs/capabilities.md` is rendered from
   `Fluffy.Capability`, and a test keeps them in sync.
-- `mix check` excludes [differential fuzzing](CONTRIBUTING.md#differential-fuzzing).
+- `mix check` replays [differential fuzzing](CONTRIBUTING.md#differential-fuzzing)
+  seeds on Chromium. Generating new inputs is manual.
   When porting Playwright behavior, run the affected targets (`mix fuzz.all locator`,
   for example). Run all targets with `mix fuzz.all` before releases and after upgrading
   LazyHTML or PlaywrightEx (`playwright_ex`), including when reviewing a bot bump.

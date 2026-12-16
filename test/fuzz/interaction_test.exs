@@ -1,7 +1,7 @@
 defmodule Fluffy.Fuzz.Interaction do
   @moduledoc false
   use ExUnit.Case
-  use Playwright.Test, browser_name: :chromium, assert_steps: false
+  use Playwright.Test, assert_steps: false
   use ExFuzz
 
   import Fluffy
@@ -12,6 +12,8 @@ defmodule Fluffy.Fuzz.Interaction do
   alias Fluffy.Driver.Phoenix.ClientDOM
   alias Fluffy.Driver.Phoenix.Form
   alias Fluffy.Driver.Phoenix.HTML.DocumentIndex
+
+  @moduletag skip: if(not Fluffy.Support.Case.playwright_engine?(:chromium), do: "seed replay uses Chromium")
 
   @html """
   <form id="post">
