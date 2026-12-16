@@ -137,6 +137,45 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
     end
 
     @tag driver: driver
+    test "a multiple selection survives title and component patches until the view patches with #{driver}", %{
+      driver: driver
+    } do
+      driver
+      |> start_session()
+      |> visit("/live/patched-controls")
+      |> select_option(by_label("Many"), ["a", "b"])
+      |> click(by_role(:button, name: "Retitle"))
+      |> assert(page_title("Retitled controls"))
+      |> click(by_role(:button, name: "Bump component"))
+      |> assert("Component count: 1" |> by_text() |> visible())
+      |> assert(values(by_label("Many"), ["a", "b"]))
+      |> click(by_role(:button, name: "Bump", exact: true))
+      |> assert("Count: 1" |> by_text(exact: true) |> visible())
+      |> assert(values(by_label("Many"), ["b"]))
+    end
+
+    @tag driver: driver
+    test "a re-edited portal follows its component across a view patch with #{driver}", %{driver: driver} do
+      portal = by_label("Portal note")
+      bump = by_role(:button, name: "Bump component")
+
+      driver
+      |> start_session()
+      |> visit("/live/patched-controls")
+      |> fill(portal, "first")
+      |> click(bump)
+      |> assert("Component count: 1" |> by_text() |> visible())
+      |> assert(value(portal, ""))
+      |> fill(portal, "second")
+      |> click(by_role(:button, name: "Bump", exact: true))
+      |> assert("Count: 1" |> by_text(exact: true) |> visible())
+      |> assert(value(portal, "second"))
+      |> click(bump)
+      |> assert("Component count: 2" |> by_text() |> visible())
+      |> assert(value(portal, ""))
+    end
+
+    @tag driver: driver
     test "a view patch keeps typed text in the root layout but resets it in the view's portal with #{driver}", %{
       driver: driver
     } do
@@ -234,6 +273,43 @@ defmodule Fluffy.Conformance.LivePatchReconcileTest do
       |> assert(value(by_label("Stored note"), ""))
       |> click(by_role(:button, name: "Show params"))
       |> assert("Params: bumped=on, note=typed, other=on" |> by_text() |> visible())
+    end
+
+    @tag driver: driver
+    test "a second click sends fresh values without the checkbox reset by the first with #{driver}", %{driver: driver} do
+      driver
+      |> start_session()
+      |> visit("/live/patched-checks")
+      |> check(by_label("Other box"))
+      |> click(by_label("Bumped box"))
+      |> assert("Count: 1" |> by_text() |> visible())
+      |> assert(checked(by_label("Other box"), checked: false))
+      |> fill(by_label("Stored note"), "owl")
+      |> click(by_label("Bumped box"))
+      |> assert("Count: 2" |> by_text() |> visible())
+      |> click(by_role(:button, name: "Show params"))
+      |> assert("Params: bumped=on, note=owl" |> by_text(exact: true) |> visible())
+    end
+
+    @tag driver: driver
+    test "an ignored checkbox keeps its latest state across change and click patches with #{driver}", %{driver: driver} do
+      ignored = by_label("Ignored")
+
+      driver
+      |> start_session()
+      |> visit("/live/patched-checks")
+      |> check(ignored)
+      |> click(by_label("Tracked"))
+      |> assert("Changes: 1" |> by_text() |> visible())
+      |> assert(checked(ignored))
+      |> uncheck(ignored)
+      |> click(by_label("Clicked"))
+      |> assert("Count: 1" |> by_text() |> visible())
+      |> assert(checked(ignored, checked: false))
+      |> check(ignored)
+      |> click(by_label("Clicked"))
+      |> assert("Count: 2" |> by_text() |> visible())
+      |> assert(checked(ignored))
     end
 
     @tag driver: driver

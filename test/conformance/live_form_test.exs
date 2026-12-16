@@ -96,6 +96,30 @@ defmodule Fluffy.Conformance.LiveFormTest do
     end
 
     @tag driver: driver
+    test "the inserted note inherits the first radio's used state with #{driver}", %{driver: driver} do
+      driver
+      |> start_session()
+      |> visit("/live/used-shift")
+      |> click(by_role(:radio, name: "a"))
+      |> assert("Changed: true" |> by_text() |> visible())
+      |> click(by_role(:radio, name: "b"))
+      |> assert(text(by_css("li"), ~w(key:_unused_other key:choice key:note key:other)))
+      |> fill(by_label("Other"), "owl")
+      |> assert(text(by_css("li"), ~w(key:note key:other)))
+    end
+
+    @tag driver: driver
+    test "a new input at the end of the shifted form starts unused with #{driver}", %{driver: driver} do
+      driver
+      |> start_session()
+      |> visit("/live/used-shift")
+      |> fill(by_label("Other"), "owl")
+      |> assert("Changed: true" |> by_text() |> visible())
+      |> click(by_role(:radio, name: "c"))
+      |> assert(text(by_css("li"), ~w(key:_unused_note key:_unused_other key:choice key:note key:other)))
+    end
+
+    @tag driver: driver
     test "a submit marks every form control used for later changes with #{driver}", %{driver: driver} do
       driver
       |> start_session()
