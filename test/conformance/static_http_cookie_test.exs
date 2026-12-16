@@ -9,6 +9,77 @@ defmodule Fluffy.Conformance.StaticHTTPCookieTest do
 
   for driver <- Drivers.backends() do
     @tag driver: driver
+    test "updates same-name cookies between POST redirects with #{driver}", %{driver: driver} do
+      fixture =
+        HTTPFixtures.register_sequence([
+          %{body: ~s(<form method="post" action="send"><button name="owl" value="hedwig">Send</button></form>)},
+          %{
+            status: 307,
+            headers: [
+              {"location", "relay?hop=1"},
+              {"set-cookie", "post=ordinary; Path=/"},
+              {"set-cookie", "post=express"}
+            ]
+          },
+          %{
+            status: 303,
+            headers: [
+              {"location", "../receipt?hop=2"},
+              {"set-cookie", "post=delivered; Path=/"},
+              {"set-cookie", "post=; Max-Age=0"}
+            ]
+          },
+          %{body: html()},
+          %{body: html()}
+        ])
+
+      session = start_session(driver)
+
+      session
+      |> visit(HTTPFixtures.path(fixture, "/owlery/start"))
+      |> click(by_role(:button, name: "Send"))
+      |> assert(page_url(HTTPFixtures.url(fixture, "/receipt?hop=2")))
+      |> visit(HTTPFixtures.path(fixture, "/owlery/read"))
+
+      assert Enum.map(HTTPFixtures.requests(fixture), fn request ->
+               {request.method, request.path, request.query, request.body, cookie_header(request)}
+             end) == [
+               {"GET", "/owlery/start", "", "", ""},
+               {"POST", "/owlery/send", "", "owl=hedwig", ""},
+               {"POST", "/owlery/relay", "hop=1", "owl=hedwig", "post=express; post=ordinary"},
+               {"GET", "/receipt", "hop=2", "", "post=delivered"},
+               {"GET", "/owlery/read", "", "", "post=delivered"}
+             ]
+
+      assert [%{name: "post", value: "delivered", path: "/"}] = cookies(session)
+    end
+
+    for attribute <- ["Domain", "Max-Age"] do
+      @tag driver: driver
+      test "handles a bare #{attribute} cookie attribute with #{driver}", %{driver: driver} do
+        fixture =
+          HTTPFixtures.register_sequence([
+            %{headers: [{"set-cookie", "owl=hedwig; #{unquote(attribute)}; Path=/"}], body: html()},
+            %{body: html()}
+          ])
+
+        driver
+        |> start_session()
+        |> visit(HTTPFixtures.path(fixture, "/set"))
+        |> visit(HTTPFixtures.path(fixture, "/read"))
+
+        [_set, read] = HTTPFixtures.requests(fixture)
+        # WebKit on macOS drops the whole cookie for a bare Max-Age.
+        if unquote(attribute) == "Max-Age" and driver == :playwright and playwright_engine?(:webkit) and
+             :os.type() == {:unix, :darwin} do
+          assert cookie_header(read) == ""
+        else
+          assert cookie_header(read) == "owl=hedwig"
+        end
+      end
+    end
+
+    @tag driver: driver
     test "creates, scopes, replaces, and deletes cookies with #{driver}", %{driver: driver} do
       fixture = HTTPFixtures.register(&cookie_response/1)
       session = start_session(driver)
@@ -130,12 +201,16 @@ defmodule Fluffy.Conformance.StaticHTTPCookieTest do
     end
   end
 
-  defp cookie_map(request) do
-    request.headers
-    |> Enum.find_value("", fn
+  defp cookie_header(request) do
+    Enum.find_value(request.headers, "", fn
       {"cookie", value} -> value
       _header -> nil
     end)
+  end
+
+  defp cookie_map(request) do
+    request
+    |> cookie_header()
     |> String.split(";", trim: true)
     |> Map.new(fn pair ->
       [name, value] = pair |> String.trim() |> String.split("=", parts: 2)

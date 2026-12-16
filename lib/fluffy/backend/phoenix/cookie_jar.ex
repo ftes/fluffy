@@ -251,7 +251,7 @@ defmodule Fluffy.Backend.Phoenix.CookieJar do
   defp parse_attribute(raw_attribute) do
     case raw_attribute |> String.trim() |> String.split("=", parts: 2) do
       [name, value] -> {String.downcase(name), value}
-      [name] -> {String.downcase(name), true}
+      [name] -> {String.downcase(name), ""}
     end
   end
 
@@ -265,7 +265,7 @@ defmodule Fluffy.Backend.Phoenix.CookieJar do
     request_host = String.downcase(request_host)
 
     case Map.get(attributes, "domain") do
-      nil ->
+      value when value in [nil, ""] ->
         {:ok, request_host}
 
       requested_domain ->

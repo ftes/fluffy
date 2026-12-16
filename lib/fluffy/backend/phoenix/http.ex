@@ -50,6 +50,7 @@ defmodule Fluffy.Backend.Phoenix.HTTP do
   alias Fluffy.Backend.Phoenix.HTTP.Client
   alias Fluffy.Backend.Phoenix.HTTP.Request
   alias Fluffy.Backend.Phoenix.HTTP.Response
+  alias Fluffy.Session
 
   @redirect_statuses [301, 302, 303, 307, 308]
 
@@ -57,22 +58,23 @@ defmodule Fluffy.Backend.Phoenix.HTTP do
   # redirects, so a redirect loop through either fails at the same limit.
   # A browser leaves the app for an off-origin request, whether a link, a form
   # or a redirect hop, so it isn't sent: the response reports where it went.
-  def request(%Client{} = client, %URI{} = url, method \\ :get, body \\ nil, redirects \\ 0) do
+  def request(%Session{} = session, %URI{} = url, method \\ :get, body \\ nil, redirects \\ 0) do
+    client = Session.context(session)
     request = %Request{body: body, method: method, url: url}
 
     if external?(client, url) do
-      {client, %Response{conn: nil, redirects: redirects, request: request}}
+      %Response{conn: nil, redirects: redirects, request: request}
     else
-      client
-      |> dispatch_request(%{request | url: validate_url!(client, url)})
-      |> follow_redirects(redirects)
+      request = %{request | url: validate_url!(client, url)}
+      {client, conn} = dispatch_request(client, request)
+      follow_redirects(session, client, %Response{conn: conn, redirects: redirects, request: request})
     end
   end
 
-  def follow(%Client{} = client, %Plug.Conn{} = conn, %URI{} = url) do
+  def follow(%Session{} = session, %Plug.Conn{} = conn, %URI{} = url) do
+    client = Session.context(session)
     request = %Request{body: nil, method: :get, url: validate_url!(client, url)}
-    client = store_response_cookies(client, request.url, conn)
-    follow_redirects({client, %Response{conn: conn, redirects: 0, request: request}}, 0)
+    follow_redirects(session, client, %Response{conn: conn, redirects: 0, request: request})
   end
 
   def validate_url!(%Client{} = client, %URI{} = url) do
@@ -98,24 +100,26 @@ defmodule Fluffy.Backend.Phoenix.HTTP do
     %{client | cookie_jar: CookieJar.store_response(client.cookie_jar, url, [header])}
   end
 
-  defp follow_redirects({client, %Response{} = response}, redirects) do
+  defp follow_redirects(session, client, %Response{} = response) do
     conn = response.conn
+    # Each response sets cookies even if the next redirect fails.
+    Session.put_context(session, store_response_cookies(client, response.request.url, conn))
 
     if conn.status in @redirect_statuses do
       case Plug.Conn.get_resp_header(conn, "location") do
         [] ->
-          {client, response}
+          response
 
         [location | _rest] ->
-          redirects = Fluffy.Internal.Navigation.count_redirect!(redirects, response.request.url)
+          redirects = Fluffy.Internal.Navigation.count_redirect!(response.redirects, response.request.url)
 
           {method, body} =
             redirected_request(conn.status, response.request.method, response.request.body)
 
-          request(client, redirect_url(response.request.url, location), method, body, redirects)
+          request(session, redirect_url(response.request.url, location), method, body, redirects)
       end
     else
-      {client, %{response | redirects: redirects}}
+      response
     end
   end
 
@@ -132,8 +136,7 @@ defmodule Fluffy.Backend.Phoenix.HTTP do
         request_body(request.body)
       )
 
-    client = store_response_cookies(client, request.url, conn)
-    {client, %Response{conn: conn, redirects: 0, request: request}}
+    {client, conn}
   end
 
   defp request_conn(%Client{initial_conn: nil} = client, url, operation_headers) do

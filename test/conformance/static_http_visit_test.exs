@@ -85,19 +85,20 @@ defmodule Fluffy.Conformance.StaticHTTPVisitTest do
     end
 
     @tag driver: driver
-    test "fails a redirect loop instead of retrying forever with #{driver}", %{driver: driver} do
+    test "fails a redirect loop but keeps its cookies with #{driver}", %{driver: driver} do
       fixture =
-        HTTPFixtures.register(%{
-          status: 302,
-          headers: [{"location", "loop"}]
-        })
+        HTTPFixtures.register(fn request ->
+          headers = if request.path == "/start", do: [{"set-cookie", "owl=hedwig; Path=/"}], else: []
+          %{status: 302, headers: [{"location", "loop"} | headers]}
+        end)
 
       session = start_session(driver)
 
-      error = assert_raise Fluffy.OperationError, fn -> visit(session, HTTPFixtures.path(fixture, "/loop")) end
+      error = assert_raise Fluffy.OperationError, fn -> visit(session, HTTPFixtures.path(fixture, "/start")) end
       assert {error.backend, error.operation, error.locator} == {driver, :visit, nil}
 
       assert length(HTTPFixtures.requests(fixture)) >= 20
+      assert [%{name: "owl", value: "hedwig"}] = cookies(session)
     end
 
     # The browser aborts the navigation and stays where it was; Playwright's goto fails.
