@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- On the Phoenix drivers, `content/1` now uses browser escaping and end tags for HTML
+  inside MathML annotations and for `mglyph` and `malignmark` inside MathML text.
+
 ## 0.9.1 — 2026-12-12
 
 ### Changed

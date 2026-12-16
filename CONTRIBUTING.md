@@ -52,6 +52,27 @@ maintainer then starts each run by hand, after looking at the changes, and again
 The logs need access to the RWX organization, so a maintainer posts the failures. `mix check` runs
 the same checks locally.
 
+## Differential fuzzing
+
+After `mix setup`, opt in to ExFuzz's native engine:
+
+```bash
+FLUFFY_FUZZ=1 MIX_ENV=test mix deps.get
+FLUFFY_FUZZ=1 mix test dev/fuzz/page_test.exs
+mix fuzz.all
+mix fuzz.all --max-time 10000
+```
+
+Run before a release, when changing page reads or after upgrading LazyHTML or
+Playwright. The budget is in milliseconds, five minutes by default.
+
+The `page` target compares both `title/1` and `content/1` with Chromium on each generated document.
+Chromium supplies the expected result. In conformance tests we spell out the expected result for every driver.
+ExFuzz saves failures under `tmp/fuzz/corpus`; the `mix test` command above replays
+them and the starting seeds. Reduce a mismatch to a readable example and add it to
+`test/conformance/page_read_test.exs`. Ordinary `mix test` and PR CI run those
+regressions without loading ExFuzz.
+
 ## Updating PlaywrightEx
 
 **PlaywrightEx Release Update** checks Hex daily at 04:37 UTC. Maintainers can also run it on

@@ -45,6 +45,7 @@ defmodule Fluffy.MixProject do
       package: package(),
       deps: deps(),
       aliases: aliases(),
+      ex_fuzz: [corpus_dir: "tmp/fuzz/corpus", cache_dir: "tmp/fuzz/cache", crash_dump_dir: "tmp/fuzz"],
       usage_rules: usage_rules(),
       dialyzer: [plt_add_apps: [:ex_unit, :mix]]
     ]
@@ -84,7 +85,12 @@ defmodule Fluffy.MixProject do
       {:esbuild, "~> 0.10.1", only: [:dev, :test], runtime: false},
       {:bandit, "~> 1.0", only: :test},
       {:postgrex, ">= 0.16.0 and < 1.0.0", only: :test}
-    ]
+    ] ++ fuzz_deps()
+  end
+
+  # ExFuzz starts a MIX_ENV=test worker. Keep the native engine out of ordinary tests.
+  defp fuzz_deps do
+    if System.get_env("FLUFFY_FUZZ") == "1", do: [{:ex_fuzz, "~> 0.2.2", only: :test, runtime: false}], else: []
   end
 
   defp docs do
@@ -190,6 +196,7 @@ defmodule Fluffy.MixProject do
         "fluffy.playwright_source"
       ],
       "consumer.regenerate": "run --no-start integration/regenerate_consumer.exs",
+      "fuzz.all": &fuzz_all/1,
       "assets.build": ["esbuild.install --if-missing", "esbuild test_browser"],
       # What CI's lint task runs. Compiles strictly before a later task's own compile could
       # satisfy it.
@@ -203,5 +210,17 @@ defmodule Fluffy.MixProject do
       ],
       check: ["lint", "test --warnings-as-errors"]
     ]
+  end
+
+  defp fuzz_all(args) do
+    {opts, rest} = OptionParser.parse!(args, strict: [max_time: :integer])
+    if rest != [], do: Mix.raise("Usage: mix fuzz.all [--max-time milliseconds]")
+    budget = Keyword.get(opts, :max_time, 300_000)
+    if budget <= 0, do: Mix.raise("--max-time must be positive (milliseconds)")
+
+    args = ["fuzz", "dev/fuzz/page_test.exs:fuzz page", "--max-time", to_string(budget)]
+    env = [{"MIX_ENV", "test"}, {"FLUFFY_FUZZ", "1"}]
+    {_, status} = System.cmd("mix", args, env: env, into: IO.stream())
+    if status != 0, do: Mix.raise("Fuzzing page reads failed")
   end
 end
