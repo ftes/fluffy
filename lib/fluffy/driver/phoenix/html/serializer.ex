@@ -20,23 +20,35 @@ defmodule Fluffy.Driver.Phoenix.HTML.Serializer do
 
     if ns == :html and tag in @void_tags,
       do: start,
-      else: [start, serialize(children, children_ns(tag, ns), ns == :html and tag in @raw_text_tags), "</", tag, ">"]
+      else: [
+        start,
+        serialize(children, children_ns(tag, attributes, ns), ns == :html and tag in @raw_text_tags),
+        "</",
+        tag,
+        ">"
+      ]
   end
 
   defp node({:comment, content}, _ns, _raw?), do: ["<!--", content, "-->"]
   defp node(text, _ns, true) when is_binary(text), do: text
   defp node(text, _ns, false) when is_binary(text), do: escape(text, false)
 
-  # The tree has no namespaces, so these infer them from the tags, as LazyHTML.Tree does but
-  # without its `annotation-xml encoding="text/html"` and `mglyph`/`malignmark` cases.
+  # The tree has no namespaces, so infer them as LazyHTML.Tree does.
   defp element_ns("svg", ns) when ns in [:html, :math_text], do: :svg
   defp element_ns("math", ns) when ns in [:html, :math_text], do: :math
+  defp element_ns(tag, :math_text) when tag in ["mglyph", "malignmark"], do: :math
   defp element_ns(_tag, :math_text), do: :html
   defp element_ns(_tag, ns), do: ns
 
-  defp children_ns(tag, :svg) when tag in ["foreignObject", "desc", "title"], do: :html
-  defp children_ns(tag, :math) when tag in ["mi", "mo", "mn", "ms", "mtext"], do: :math_text
-  defp children_ns(_tag, ns), do: ns
+  defp children_ns(tag, _, :svg) when tag in ["foreignObject", "desc", "title"], do: :html
+  defp children_ns(tag, _, :math) when tag in ["mi", "mo", "mn", "ms", "mtext"], do: :math_text
+
+  defp children_ns("annotation-xml", attributes, :math) do
+    encoding = Enum.find_value(attributes, fn {name, value} -> name == "encoding" && String.downcase(value, :ascii) end)
+    if encoding in ["text/html", "application/xhtml+xml"], do: :html, else: :math
+  end
+
+  defp children_ns(_tag, _, ns), do: ns
 
   # The spec's escapes: `&` and no-break spaces, `"` in attribute values, and `<` and `>`.
   defp escape(text, true), do: String.replace(text, ["&", "\u00A0", "\"", "<", ">"], &escape/1)

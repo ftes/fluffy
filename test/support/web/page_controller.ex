@@ -61,6 +61,9 @@ defmodule Fluffy.Support.Web.PageController do
           <textarea name="letter" aria-label="Letter">Dear Harry</textarea>
         </form>
         <svg viewBox="0 0 10 10"><circle r="1"/></svg>
+        <math><annotation-xml encoding="text/html">Owl<br>post</annotation-xml></math>
+        <math><mi><mglyph><style>a&amp;b</style></mglyph></mi></math>
+        <math><annotation-xml encoding="Application/XHTML+XML"><br></annotation-xml><mo><malignmark><style>a&amp;b</style></malignmark></mo></math>
         <script type="text/plain">if (owls < 3 && post) send("Hedwig")</script></body>
     </html>
     <!-- Taken down at midnight -->
