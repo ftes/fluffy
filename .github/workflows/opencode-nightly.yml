@@ -34,32 +34,23 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      focus: ${{ steps.focus.outputs.area }}
       artifact: ${{ steps.infer.outputs.artifact-id }}
     steps: &editor_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 21
           persist-credentials: false
-      - id: focus
-        name: Pick tonight's focus
-        if: env.EDITOR_PHASE == 'infer'
-        run: |
-          areas=(
-            "Static and LiveView drivers and form state (lib/fluffy/driver/{static,live,phoenix}*)"
-            "Playwright driver and backend (lib/fluffy/{driver,backend}/playwright*)"
-            "HTML semantics, locators, and actionability (lib/fluffy/locator*, lib/fluffy/driver/phoenix/)"
-            "public API and options (lib/fluffy.ex, lib/fluffy/{page,assert,expect,options}*)"
-            "sessions, backends, and events (lib/fluffy/{session,backend,event}*)"
-            "timeouts and test context (lib/fluffy/{timeouts,deadline,test_timeout,test_info}.ex)"
-            "tests and support code (test/), without weakening what a test checks"
-          )
-          echo "area=${areas[$(((10#$(date -u +%j) - 1) % ${#areas[@]}))]}" >> "$GITHUB_OUTPUT"
       - id: select
         uses: ftes/ci/opencode-nightly@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           phase: select
-          focus: ${{ env.ORIGINAL_FOCUS || steps.focus.outputs.area }}
+          focus: Evidence of maintenance problems across Fluffy's drivers
+      - name: Give the editor recent changes for context
+        if: steps.select.outputs.eligible == 'true'
+        run: |
+          git log -20 --first-parent --format='%h %s' --stat=100,70,8 |
+            jq -Rs '{recent_changes: .[:8000]}' > "$RUNNER_TEMP/recent.json"
       - name: Set up the trusted Mix formatter
         if: steps.select.outputs.eligible == 'true'
         uses: ftes/ci/setup@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
@@ -70,6 +61,8 @@ jobs:
         uses: ftes/ci/opencode-nightly@30be53bd945671737c9b28eedb39887a853046c8 # v1.0.32
         with:
           phase: ${{ env.EDITOR_PHASE }}
+          instructions: prompt
+          data-file: ${{ runner.temp }}/recent.json
           manage-artifacts: "true"
           eligible: ${{ steps.select.outputs.eligible }}
           artifact-id: ${{ env.FAILED_ARTIFACT }}
@@ -156,7 +149,6 @@ jobs:
     env:
       MIX_ENV: test
       EDITOR_PHASE: repair
-      ORIGINAL_FOCUS: ${{ needs.infer.outputs.focus }}
       FAILED_ARTIFACT: ${{ needs.verify.outputs.failed_artifact }}
       CHECK_DIAGNOSTIC: ${{ needs.verify.outputs.diagnostic }}
     outputs:

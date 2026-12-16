@@ -106,16 +106,18 @@ names when referring to the upstream API.
 Besides correctness, review a change for simplicity, consistency and scope. This applies to
 human and agent reviews alike.
 
-- Prefer the change that removes or shares code over one that adds a parallel path; a rule all
-  drivers follow belongs in one place, not in each driver.
+- Prefer simplicity over deduplication. Share a rule when its implementations must change
+  together. Keep similar code separate when it expresses different driver responsibilities
+  or makes control flow easier to follow.
 - Follow how the codebase already does the same thing. A new pattern needs a reason.
 - A PR fixes its issue. Edge cases and gaps that predate it are follow-ups: note them
   instead of adding code for them in the PR.
 
 ## Nightly improvements
 
-The nightly rotates through Fluffy's code and can open one refactor PR after `mix check`, or
-skip. It opens the PR ready for automated review and normal CI. Maintainers decide whether
+The nightly looks for concrete maintenance problems, using recent changes as leads. It
+normally skips. If a fresh reviewer prefers the refactor and `mix check` passes, it can open
+one PR ready for automated review and normal CI. Maintainers decide whether
 to merge or close it; the nightly waits while its previous PR is open.
 Maintainers can also run `gh workflow run opencode-nightly.yml --ref main`.
 
