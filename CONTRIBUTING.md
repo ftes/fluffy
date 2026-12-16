@@ -63,27 +63,31 @@ mix fuzz.all
 mix fuzz.all form --max-time 10000
 ```
 
-Run before a release, when changing page reads or form entries, or after upgrading LazyHTML or
-Playwright. The budget is in milliseconds **per target**, five minutes each by default.
-Pass `page` or `form` to run just one.
+Run all targets before a release or after upgrading LazyHTML or PlaywrightEx. The budget is
+in milliseconds **per target**, five minutes each by default (about 20 minutes total).
+For a port or behavior change, pass one name per invocation to check each affected area:
 
-The `page` target compares `title/1` and `content/1` with Chromium. The `form` target compares
-Phoenix's initial ordered string entries with Chromium's `FormData(form, submitter)`, including
-duplicate names and values. This checks entries before HTTP encoding.
+- `page` compares `title/1` and `content/1` with Chromium.
+- `form` compares Phoenix's initial ordered string entries with Chromium's
+  `FormData(form, submitter)`, including duplicate names and values, before HTTP encoding.
+- `locator` compares ordered element IDs on Static and Playwright for scoped role, label
+  and text queries, including hidden and disabled controls.
+- `interaction` compares current values, checked state, selections and ordered form
+  entries after up to six actions on both drivers.
 
 ExFuzz saves failures under `tmp/fuzz/corpus`; the `mix test` command above replays
-them and the starting seeds. Reduce a mismatch to a readable example in
-`test/conformance/page_read_test.exs` or `test/conformance/static_http_form_test.exs`.
-Spell out the expected result for every driver, using an actual HTTP submission for forms.
-Ordinary `mix test` and PR CI run those
-regressions without loading ExFuzz.
+them and the starting seeds. Reduce a mismatch to a readable example in `test/conformance/`.
+Spell out the expected result for every driver, using an actual HTTP submission for
+form entry regressions. Ordinary `mix test` and PR CI run those regressions without loading ExFuzz.
 
 ## Updating PlaywrightEx
 
 **PlaywrightEx Release Update** checks Hex daily at 04:37 UTC. Maintainers can also run it on
 the default branch from Actions, optionally selecting an exact release. Only a newer release
 gets a draft PR from `opencode/playwright-ex-release-<version>`, after `mix check` passes. Review the member classifications, release notes and
-normal PR checks before marking it ready.
+normal PR checks before marking it ready. The updater runs `mix check`, which skips fuzzing.
+On the updated branch, run [differential fuzzing](#differential-fuzzing) locally with the
+new Chromium version and record the results on the PR.
 
 The updater skips releases with an existing update branch or any previous update PR, even a
 closed one. If publication stops after the push, inspect the branch and open the draft manually;
@@ -127,6 +131,9 @@ Maintainers can use `/agent` followed by a request in an issue, PR comment, or r
 The command works on pull requests from this repository.
 
 ## Releasing
+
+Run [differential fuzzing](#differential-fuzzing) locally on the release candidate first.
+The release workflow does not run `mix fuzz.all`.
 
 Releases run from a checkout of [ftes/ci](https://github.com/ftes/ci), with `gh` logged in as a
 repo admin (to push `main` past its ruleset and create the tag) and `jj` and `elixir` on the PATH:

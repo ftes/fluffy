@@ -212,14 +212,15 @@ defmodule Fluffy.MixProject do
     ]
   end
 
+  @fuzz_targets ~w(page form locator interaction)
   defp fuzz_all(args) do
     {opts, rest} = OptionParser.parse!(args, strict: [max_time: :integer])
 
     targets =
       case rest do
-        [] -> ["page", "form"]
-        [target] when target in ["page", "form"] -> [target]
-        _ -> Mix.raise("Usage: mix fuzz.all [page|form] [--max-time milliseconds]")
+        [] -> @fuzz_targets
+        [target] when target in @fuzz_targets -> [target]
+        _ -> Mix.raise("Usage: mix fuzz.all [#{Enum.join(@fuzz_targets, "|")}] [--max-time milliseconds]")
       end
 
     budget = Keyword.get(opts, :max_time, 300_000)

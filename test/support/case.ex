@@ -39,6 +39,11 @@ defmodule Fluffy.Support.Case do
 
   def set_html(session, html) do
     case Fluffy.Session.current_driver(session) do
+      # Fuzz tests reuse the session but defer parsing until after ExFuzz instruments
+      # the code. LazyHTML's native module cannot be reloaded.
+      :unvisited ->
+        session |> Fluffy.visit("/harness") |> set_html(html)
+
       :static ->
         dom = Fluffy.Driver.Phoenix.ClientDOM.from_document(LazyHTML.from_fragment(html), nil)
         Fluffy.Session.put_page_state(session, %{Fluffy.Session.page_state(session) | client_dom: dom})
