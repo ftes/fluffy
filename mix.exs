@@ -1,7 +1,7 @@
 defmodule Fluffy.MixProject do
   use Mix.Project
 
-  @version "0.9.1"
+  @version "1.0.0-rc.1"
   @description "Phoenix feature tests. Three drivers, one Playwright-shaped API."
   @source_url "https://github.com/ftes/fluffy"
   @hex_url "https://hex.pm/packages/fluffy"
