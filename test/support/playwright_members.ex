@@ -312,30 +312,39 @@ defmodule Fluffy.Support.PlaywrightMembers do
   defp data_classification(["na", reason]), do: {:na, reason}
 
   @doc """
-  Wrapped members whose upstream call takes `timeout:` but whose options Fluffy does not
-  classify in `Fluffy.Options`, with how they are handled instead.
+  Exact upstream keys for wrappers outside the native option tables. Keep omissions
+  explicit so adding an option to an existing exception also triggers review.
   """
-  def unclassified_options do
-    %{
-      {Playwright.Page, :goto} => "Fluffy.visit/2 navigates by path and takes no options",
-      {Playwright.Page, :wait_for_event} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_event} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_download} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_popup} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_file_chooser} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_request} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_response} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_console_message} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_request_finished} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_websocket} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :expect_worker} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :wait_for_request} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.Page, :wait_for_response} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.BrowserContext, :wait_for_event} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.BrowserContext, :expect_event} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.BrowserContext, :expect_page} => "Fluffy.Event waits take timeout: and scope:",
-      {Playwright.FileChooser, :set_files} => "Fluffy.set_input_files/4 takes timeout: and max_bytes:"
-    }
+  def other_options do
+    # Event waits use Fluffy.Event predicates and timeouts, without cancellation signals.
+    events = ~w(wait_for_event expect_event expect_download expect_popup expect_file_chooser
+                expect_console_message expect_request_finished expect_websocket expect_worker)a
+    requests = ~w(expect_request expect_response wait_for_request wait_for_response)a
+
+    groups = [
+      {Playwright.Page, events, [:predicate, :signal, :timeout]},
+      {Playwright.Page, requests, [:signal, :timeout]},
+      {Playwright.BrowserContext, [:wait_for_event, :expect_event, :expect_page], [:predicate, :signal, :timeout]},
+      # visit takes a path, close_page owns the page lifecycle and set_input_files takes only the timeout.
+      {Playwright.Page, [:goto], [:referer, :signal, :timeout, :wait_until]},
+      {Playwright.Page, [:close], [:reason, :run_before_unload]},
+      {Playwright.FileChooser, [:set_files], [:no_wait_after, :signal, :timeout]},
+      # Page evaluation and init scripts take a JS argument, without exposing functions.
+      {Playwright.Page, [:evaluate], [:expose_functions]},
+      {Playwright.BrowserContext, [:add_init_script], [:expose_functions]},
+      # Dedicated schemas or direct passthrough. Routes always operate on the context.
+      {Playwright.Page, [:add_script_tag], [:content, :path, :type, :url]},
+      {Playwright.Page, [:add_style_tag], [:content, :path, :url]},
+      {Playwright.Page, [:route], [:times]},
+      {Playwright.Page, [:unroute_all], [:behavior]},
+      {Playwright.Tracing, [:group], [:location]},
+      {Playwright.BrowserContext, [:route], [:times]},
+      {Playwright.BrowserContext, [:clear_cookies], [:domain, :name, :path]},
+      {Playwright.BrowserContext, [:grant_permissions], [:origin]},
+      {Playwright.BrowserContext, [:storage_state], [:credentials, :indexed_db, :opfs, :path]}
+    ]
+
+    for {module, names, keys} <- groups, name <- names, into: %{}, do: {{module, name}, keys}
   end
 
   # Apply the same constructor with `Fluffy.Assert.refute/2` for a negated matcher.

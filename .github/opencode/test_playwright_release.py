@@ -96,7 +96,7 @@ class PlaywrightReleaseTest(unittest.TestCase):
             release.publish_update(RELEASE, "main", BASE, "9", "10")
         load.assert_called_with("10", "verified", "9", BASE, RELEASE)
         stage.assert_called_with(BASE, files)
-        body = release.BODY + release.CHECKS
+        body = release.BODY + release.CHECKS + "\n\n[API review and migration notes](https://github.com/ftes/fluffy/actions/runs/9)"
         publisher.return_value.publish_draft.assert_called_once_with(
             repository="ftes/fluffy", base="main", parent=BASE, branch=BRANCH,
             aliases=(f"opencode/playwright-ex-pilot-{RELEASE}", f"opencode/playwright-ex-{RELEASE}",
@@ -121,15 +121,16 @@ class PlaywrightReleaseTest(unittest.TestCase):
         events = [
             {"type": "step_start"},
             {"type": "tool_use", "part": {"tool": structured_output.TOOL,
-                                          "state": {"status": "completed", "input": {}}}},
+                                          "state": {"status": "completed", "input": {"review": [], "docs": [], "notes": {}}}}},
             {"type": "step_finish", "part": {"reason": "stop"}},
         ]
         result = subprocess.CompletedProcess([], 0, stdout="\n".join(map(json.dumps, events)).encode())
         with (patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN="test", GH_TOKEN="unavailable",
                          OPENCODE_API_KEY="unavailable", ANTHROPIC_API_KEY="unavailable", PWD="/checkout",
                          OPENCODE_MODEL="opencode-go/kimi-k3.1-pro"),
+              patch.dict(os.environ, GITHUB_STEP_SUMMARY=os.devnull),
               patch.object(subprocess, "run", return_value=result) as cli):
-            self.assertEqual(release.classify({"inventory": "reference"}), {})
+            self.assertEqual(release.classify({"inventory": "reference"}), {"classifications": {}, "notes": {}})
         auth, request = cli.call_args_list
         self.assertEqual(auth.args[0], ["opencode", "--standalone", "auth", "login", "claude-agent", "--method",
                                         "claude-login"])
@@ -145,6 +146,39 @@ class PlaywrightReleaseTest(unittest.TestCase):
         self.assertEqual(config["permissions"], [run.permission("*", effect="deny"),
                                                  run.permission(structured_output.TOOL)])
         self.assertIn(run.permission("tool.use", effect="deny"), config["policies"])
+
+    def test_review_is_visible_before_verification_and_separate_from_inventory(self):
+        answer = {"review": ["Expose new_page(background: true) <later>"], "notes": {"Added": ["Visible matches."]},
+                  "docs": ["set_offline/2 can leave LiveView sockets open."]}
+        with (tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory),
+              patch.dict(os.environ, GITHUB_STEP_SUMMARY="summary"),
+              patch.object(release, "classification_session", return_value=answer)):
+            self.assertEqual(release.classify({}), {"classifications": {}, "notes": {"Added": ["Visible matches."]}})
+            self.assertIn("new_page(background: true) &lt;later&gt;", Path("summary").read_text())
+            self.assertIn("set_offline/2 can leave LiveView sockets open.", Path("summary").read_text())
+
+    def test_release_notes_preserve_existing_sections_and_pair_breaking_changes_with_migrations(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            log = Path("CHANGELOG.md")
+            guide = Path("docs/upgrading.md")
+            guide.parent.mkdir()
+            guide.write_text("# Upgrade\n\n## Behavior changes\n\nIntro.\n\n- Earlier.\n")
+            previous = "## 1.0\n\n### Added\n\n- Original.\n"
+            log.write_text(updated_files()["CHANGELOG.md"] + "\n### Fixed\n\n- Earlier.\n\n" + previous)
+            release.apply_notes(release.validate_notes({
+                "Breaking": [{"change": "Paths changed.", "migration": "Set path."}],
+                "Added": ["Visible matches."], "Fixed": ["Labels."],
+            }))
+            self.assertEqual(log.read_text(), updated_files()["CHANGELOG.md"] +
+                             "- **Breaking:** Paths changed.\n\n### Fixed\n\n- Earlier.\n- Labels.\n\n"
+                             "### Added\n\n- Visible matches.\n\n" + previous)
+            self.assertTrue(guide.read_text().endswith("- Paths changed. Set path.\n- Earlier.\n"))
+
+    def test_release_notes_reject_missing_migrations_and_extra_markdown_sections(self):
+        for invalid in ({"Breaking": [{"change": "Paths changed."}]}, {"Added": ["x\n## Other"]},
+                        {"Fixed": ["<img>"]}, {"Other": []}):
+            with self.assertRaises(ValueError):
+                release.validate_notes(invalid)
 
     def test_claude_output_uses_physical_newlines_between_events(self):
         answer = {"members": {"Playwright.Page": {"method": ["unwrap", "First.\u2028Second."]}}}
