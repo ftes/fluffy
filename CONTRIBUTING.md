@@ -87,8 +87,13 @@ form entry regressions.
 
 **PlaywrightEx Release Update** checks Hex daily at 04:37 UTC. Maintainers can also run it on
 the default branch from Actions, optionally selecting an exact release. Only a newer release
-gets a draft PR from `opencode/playwright-ex-release-<version>`, after `mix check` passes. Review the member classifications, release notes and
-normal PR checks before marking it ready. The updater replays seeds through `mix check`.
+gets a draft PR from `opencode/playwright-ex-release-<version>`, after `mix check` passes.
+The workflow summary lists API and documentation recommendations and proposed release notes even if verification
+blocks the draft. Review new functions and options against the wrappers, including passthroughs.
+For options outside the native tables, update `PlaywrightMembers.other_options/0` with the exact
+keys and explain any omissions. Check inherited driver changes against the PlaywrightEx changelog,
+including breaking changes and their migration steps, before marking the PR ready.
+The updater replays seeds through `mix check`.
 On the updated branch, run [differential fuzzing](#differential-fuzzing) locally with the
 new Chromium version and record the results on the PR.
 

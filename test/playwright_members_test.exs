@@ -74,30 +74,49 @@ defmodule Fluffy.Support.PlaywrightMembersTest do
     end
   end
 
-  test "wrapped calls with a timeout classify their options in Fluffy.Options" do
-    classified =
-      for {_action, call} <- Options.native_actions() ++ Options.playwright_actions() ++ Options.native_expectations(),
-          into: MapSet.new(),
-          do: {elem(call, 0), elem(call, 1)}
+  test "every option of a wrapped or renamed call is accounted for" do
+    actions =
+      for {action, {module, fun, _}} <- Options.native_actions() ++ Options.playwright_actions(), into: MapSet.new() do
+        accepted = Keyword.keys(Options.action_schema(action).schema)
+        assert upstream_options(module, fun) -- (accepted ++ [:no_wait_after, :signal]) == []
+        {module, fun}
+      end
 
-    exceptions = PlaywrightMembers.unclassified_options()
+    expectations =
+      for {_, {module, fun, _, _}} <- Options.native_expectations(), into: actions, do: {module, fun}
 
-    wrapped =
+    # NativeOptionsTest checks each locator factory and expectation key.
+    factories =
+      for {_, {_, fun, _, _}} <- Options.native_locators(),
+          module <- [Playwright.Locator, Playwright.Page, Playwright.FrameLocator],
+          into: expectations,
+          do: {module, fun}
+
+    remaining =
       for {module, _groups} <- PlaywrightMembers.members(),
           {fun, classification} <- classified(PlaywrightMembers.members(), module),
           classification == :wrapped or match?({:renamed, _}, classification),
-          :timeout in upstream_options(module, fun),
-          not negated_expectation?(module, fun),
-          do: {module, fun}
+          {module, fun} not in factories,
+          keys = upstream_options(module, fun),
+          keys != [],
+          into: %{} do
+        {{module, fun}, Enum.sort(keys)}
+      end
 
-    for member <- wrapped do
-      assert member in classified or Map.has_key?(exceptions, member),
-             "classify the upstream options of #{inspect(member)} in Fluffy.Options or unclassified_options/0"
-    end
+    expected =
+      for {Playwright.Expect, fun} <- expectations,
+          negated = :"not_#{fun}",
+          Keyword.has_key?(Playwright.Expect.__info__(:functions), negated),
+          into: PlaywrightMembers.other_options(),
+          do: {{Playwright.Expect, negated}, Enum.sort(upstream_options(Playwright.Expect, fun))}
 
-    for {member, _reason} <- exceptions do
-      refute member in classified, "#{inspect(member)} is classified in Fluffy.Options; drop its exception"
-      assert member in wrapped, "#{inspect(member)} is not a wrapped call with a timeout; drop its exception"
+    for member <- Enum.uniq(Map.keys(remaining) ++ Map.keys(expected)) do
+      actual = Map.get(remaining, member, [])
+      reviewed = Map.get(expected, member, [])
+
+      assert actual == reviewed,
+             "Review #{inspect(member)} in Fluffy.Options or PlaywrightMembers.other_options/0: " <>
+               "added #{inspect(actual -- reviewed)}, removed #{inspect(reviewed -- actual)}"
     end
   end
 
@@ -153,9 +172,6 @@ defmodule Fluffy.Support.PlaywrightMembersTest do
       []
     end
   end
-
-  defp negated_expectation?(Playwright.Expect, fun), do: fun |> Atom.to_string() |> String.starts_with?("not_")
-  defp negated_expectation?(_module, _fun), do: false
 
   # A documented function or macro, or a field of a value struct.
   defp exists?(module, name) do
