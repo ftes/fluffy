@@ -84,7 +84,7 @@ defmodule Fluffy.Dev.PlaywrightRelease do
   defp requires(section, release, followed?) do
     bullet = "- Requires PlaywrightEx #{release}.\n"
     changed = ~r/^### Changed\n+(- )?/m
-    other = ~r/^(?=### )/m
+    other = ~r/^(?=### (?!Upgrading from ))/m
 
     section =
       section

@@ -160,19 +160,18 @@ class PlaywrightReleaseTest(unittest.TestCase):
     def test_release_notes_preserve_existing_sections_and_pair_breaking_changes_with_migrations(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
             log = Path("CHANGELOG.md")
-            guide = Path("docs/upgrading.md")
-            guide.parent.mkdir()
-            guide.write_text("# Upgrade\n\n## Behavior changes\n\nIntro.\n\n- Earlier.\n")
             previous = "## 1.0\n\n### Added\n\n- Original.\n"
-            log.write_text(updated_files()["CHANGELOG.md"] + "\n### Fixed\n\n- Earlier.\n\n" + previous)
+            current = updated_files()["CHANGELOG.md"].replace(
+                "### Changed", "### Upgrading from 1.0\n\n1. Update the config.\n\n### Changed")
+            log.write_text(current + "\n### Fixed\n\n- Earlier.\n\n" + previous)
             release.apply_notes(release.validate_notes({
                 "Breaking": [{"change": "Paths changed.", "migration": "Set path."}],
                 "Added": ["Visible matches."], "Fixed": ["Labels."],
             }))
-            self.assertEqual(log.read_text(), updated_files()["CHANGELOG.md"] +
-                             "- **Breaking:** Paths changed.\n\n### Fixed\n\n- Earlier.\n- Labels.\n\n"
+            self.assertEqual(log.read_text(), current +
+                             "- **Breaking:** Paths changed. Set path.\n\n### Fixed\n\n- Earlier.\n- Labels.\n\n"
                              "### Added\n\n- Visible matches.\n\n" + previous)
-            self.assertTrue(guide.read_text().endswith("- Paths changed. Set path.\n- Earlier.\n"))
+            self.assertNotIn("docs/upgrading.md", release.UPDATE_FILES)
 
     def test_release_notes_reject_missing_migrations_and_extra_markdown_sections(self):
         for invalid in ({"Breaking": [{"change": "Paths changed."}]}, {"Added": ["x\n## Other"]},
