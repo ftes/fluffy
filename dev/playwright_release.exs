@@ -77,12 +77,15 @@ defmodule Fluffy.Dev.PlaywrightRelease do
     end
 
     [section | later] = String.split(rest, ~r/^(?=## )/m, parts: 2)
-    File.write!("CHANGELOG.md", head <> heading <> requires(section, release, later != []) <> Enum.join(later))
+    File.write!("CHANGELOG.md", head <> heading <> requires(section, previous, release, later != []) <> Enum.join(later))
   end
 
+  defp requirement(version),
+    do: "Requires [PlaywrightEx #{version}](https://hexdocs.pm/playwright_ex/#{version}/changelog.html)."
+
   # Lists the requirement first under the Unreleased section's Changed subsection, removing an older one.
-  defp requires(section, release, followed?) do
-    bullet = "- Requires PlaywrightEx #{release}.\n"
+  defp requires(section, previous, release, followed?) do
+    bullet = "- #{requirement(release)}\n"
     changed = ~r/^### Changed\n+(- )?/m
     other = ~r/^(?=### (?!Upgrading from ))/m
 
@@ -93,6 +96,10 @@ defmodule Fluffy.Dev.PlaywrightRelease do
       |> String.replace(~r/^- Requires PlaywrightEx [^\n]*\n/m, "")
 
     cond do
+      # Keep the impact of an earlier bump in the same Unreleased section.
+      String.contains?(section, requirement(previous)) ->
+        String.replace(section, requirement(previous), requirement(release), global: false)
+
       Regex.match?(changed, section) ->
         # An empty Changed subsection keeps a blank line after the bullet.
         first = fn _, item -> "### Changed\n\n#{bullet}#{if item == "", do: "\n", else: item}" end

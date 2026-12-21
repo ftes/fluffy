@@ -293,6 +293,11 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
   describe "aria snapshots" do
     @html ~s(<section id="panel"><h1>Potions</h1><button>Cast</button></section>)
 
+    test "snapshots include required fields" do
+      session = session_for_html(:playwright, ~s(<input required aria-label="Potion">))
+      assert Fluffy.Playwright.aria_snapshot(session) =~ ~s(textbox "Potion" [required])
+    end
+
     test "aria_snapshot returns the snapshot of the page or a locator" do
       session = session_for_html(:playwright, @html)
 
@@ -616,6 +621,14 @@ defmodule Fluffy.Conformance.PlaywrightNativeWrappersTest do
 
       assert Fluffy.Playwright.wait_for_function(session, one, "element => element.id === 'one'", timeout: 1_000) ==
                session
+    end
+
+    test "wait_for_function retries an async locator predicate that resolves to false", %{session: session} do
+      one = by_css("#one")
+      predicate = "async el => (el.attempts = (el.attempts || 0) + 1) >= 2"
+      Fluffy.Playwright.wait_for_function(session, one, predicate, timeout: 1_000)
+      attempts = Fluffy.Playwright.evaluate(session, one, "el => el.attempts")
+      assert is_integer(attempts) and attempts >= 2
     end
 
     test "wait_for_function on a locator is bounded", %{session: session} do

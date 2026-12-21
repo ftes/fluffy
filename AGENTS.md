@@ -40,6 +40,11 @@ last final release. For a change that can break a suite, start a `### Changed` b
 **Breaking:** and say what to update in the same bullet. The section becomes the GitHub
 release notes, so use absolute HexDocs links. Refactors, tests, docs fixes and CI changes get no entry.
 
+For inherited changes, including ones Phoenix adopts for parity, link the dependency's
+versioned changelog for details and migration steps. Group breaking changes in one bullet
+with the dependency requirement. Name the affected Fluffy APIs and drivers and explain any
+extra action Fluffy users must take. Document Fluffy's own features and fixes directly.
+
 When a breaking major or minor release needs several coordinated steps, put them in
 `### Upgrading from X.Y` at the start of that release's changelog section. Cover only the
 transition from the previous release line (for example, 0.9 to 0.10). Keep the individual

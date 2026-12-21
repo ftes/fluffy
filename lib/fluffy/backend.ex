@@ -12,7 +12,7 @@ defmodule Fluffy.Backend do
 
   def close_session(%Session{} = session), do: Fluffy.SessionRuntime.close(session.runtime)
 
-  def new_page(session), do: dispatch(session, :new_page, [])
+  def new_page(session, options), do: dispatch(session, :new_page, [options])
   def history(session, direction, options), do: navigation!(session, direction, :history, [direction, options])
   def visit(session, destination), do: navigation!(session, :visit, :visit, [destination])
   def reload(session, options), do: navigation!(session, :reload, :reload, [options])

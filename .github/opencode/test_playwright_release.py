@@ -24,7 +24,7 @@ def updated_files():
     lock = f'  "playwright": {{:hex, :playwright_ex, "{RELEASE}", ...}}\n'
     return dict.fromkeys(release.LOCKFILES, lock) | {
         "mix.exs": f'{{:playwright, "~> {RELEASE}", hex: :playwright_ex}}',
-        "CHANGELOG.md": f"## Unreleased\n\n### Changed\n\n- Requires PlaywrightEx {RELEASE}.\n",
+        "CHANGELOG.md": f"## Unreleased\n\n### Changed\n\n- Requires [PlaywrightEx {RELEASE}](https://hexdocs.pm/playwright_ex/{RELEASE}/changelog.html).\n",
     }
 
 
@@ -173,9 +173,19 @@ class PlaywrightReleaseTest(unittest.TestCase):
                              "### Added\n\n- Visible matches.\n\n" + previous)
             self.assertNotIn("docs/upgrading.md", release.UPDATE_FILES)
 
+    def test_inherited_changes_share_one_linked_requirement_across_bumps(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            log = Path("CHANGELOG.md")
+            current = updated_files()["CHANGELOG.md"]
+            log.write_text(current)
+            for impact in ("Both backends change cookie paths.", "Playwright changes locator waits."):
+                release.apply_notes(release.validate_notes({"InheritedBreaking": impact}))
+            self.assertEqual(log.read_text(), current.replace("- Requires", "- **Breaking:** Requires") +
+                             "  Playwright changes locator waits.\n  Both backends change cookie paths.\n")
+
     def test_release_notes_reject_missing_migrations_and_extra_markdown_sections(self):
         for invalid in ({"Breaking": [{"change": "Paths changed."}]}, {"Added": ["x\n## Other"]},
-                        {"Fixed": ["<img>"]}, {"Other": []}):
+                        {"Fixed": ["<img>"]}, {"InheritedBreaking": "x\n## Other"}, {"Other": []}):
             with self.assertRaises(ValueError):
                 release.validate_notes(invalid)
 

@@ -220,6 +220,8 @@ defmodule Fluffy do
   seconds, `-1` for a session cookie), `httpOnly:`, `secure:` and `sameSite:` (`"Strict"`,
   `"Lax"` or `"None"`). A `url:` makes a host-only cookie for its host and directory, secure
   for `https`; a `domain:` with a leading dot also matches its subdomains.
+  For example, `/owlery/post` gives a path of `/owlery`, matching both `/owlery`
+  and its descendants.
 
       add_cookies(session, [%{name: "house", value: "gryffindor", url: base_url(session)}])
 

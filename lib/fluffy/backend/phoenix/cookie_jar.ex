@@ -169,9 +169,7 @@ defmodule Fluffy.Backend.Phoenix.CookieJar do
     if String.starts_with?(url, "data:"), do: raise(ArgumentError, ~s(Data URL page can not have cookie "#{name}"))
 
     url = parse_url!(url)
-    {last_slash, 1} = url.path |> :binary.matches("/") |> List.last()
-
-    %{domain: url.host, path: binary_part(url.path, 0, last_slash + 1), secure: url.scheme == "https"}
+    %{domain: url.host, path: default_path(url.path), secure: url.scheme == "https"}
   end
 
   defp check_type!(_field, :string, value) when is_binary(value), do: value

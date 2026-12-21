@@ -6,7 +6,7 @@ defmodule Fluffy.Backend.Contract do
   alias Fluffy.Session
 
   @callback start_session(keyword()) :: Session.t()
-  @callback new_page(Session.t()) :: Page.t()
+  @callback new_page(Session.t(), keyword()) :: Page.t()
   @callback history(Session.t(), :go_back | :go_forward, keyword()) :: Session.t()
   @callback visit(Session.t(), String.t()) :: Session.t()
   @callback reload(Session.t(), keyword()) :: Session.t()
@@ -22,7 +22,7 @@ defmodule Fluffy.Backend.Contract do
   @callback clear_cookies(Session.t(), keyword() | map()) :: Session.t()
 
   # Browser pages and history, which `Fluffy.Playwright` gates to a Playwright session.
-  @optional_callbacks new_page: 1, history: 3, close_page: 2
+  @optional_callbacks new_page: 2, history: 3, close_page: 2
 
   # A navigation a driver reports; the Playwright driver adopts what the browser did itself.
   @optional_callbacks navigate: 2

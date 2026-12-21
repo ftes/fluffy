@@ -42,6 +42,7 @@ defmodule Fluffy.Playwright do
   @type route_handler ::
           (Playwright.Route.t() -> term()) | (Playwright.Route.t(), Playwright.Request.t() -> term())
 
+  @type new_page_option :: unquote(NimbleOptions.option_typespec(Options.action_schema(:new_page)))
   @type go_back_option :: unquote(NimbleOptions.option_typespec(Options.action_schema(:go_back)))
   @type go_forward_option :: unquote(NimbleOptions.option_typespec(Options.action_schema(:go_forward)))
   @type hover_option :: unquote(NimbleOptions.option_typespec(Options.action_schema(:hover)))
@@ -144,23 +145,28 @@ defmodule Fluffy.Playwright do
   Creates a blank page in the session's browser context and returns its handle.
 
   The session keeps its current page selection. Use `switch_page/2` to select
-  the new page. Pages share the context's cookies and storage.
+  the new page. Pass `background: true` to keep the browser's current tab in
+  front too. Pages share the context's cookies and storage.
 
       import Fluffy
       import Fluffy.Playwright
 
       main = current_page(session)
-      other = Fluffy.Playwright.new_page(session)
+      other = Fluffy.Playwright.new_page(session, background: true)
 
       session
       |> switch_page(other)
       |> visit("/common-room")
       |> switch_page(main)
+
+  ## Options
+
+  #{NimbleOptions.docs(Options.action_schema(:new_page))}
   """
-  @spec new_page(Session.t()) :: Fluffy.Page.t()
-  def new_page(%Session{} = session) do
+  @spec new_page(Session.t(), [new_page_option()]) :: Fluffy.Page.t()
+  def new_page(%Session{} = session, options \\ []) do
     CapabilityError.require_playwright!(session, :pages, :new_page)
-    Backend.new_page(session)
+    Backend.new_page(session, Options.validate_action!(:new_page, options))
   end
 
   @doc group: "Lifecycle and navigation"
@@ -1006,6 +1012,8 @@ defmodule Fluffy.Playwright do
   With a string, like `wait_for_function/2` with `arg` or options. With a
   `Fluffy.Locator`, waits until a function of the locator's element returns a truthy
   value and returns the session; the function receives the element and then `arg`.
+  Playwright awaits a returned promise. A falsy result keeps the wait going;
+  a rejection fails the call.
 
       Playwright.wait_for_function(session, by_css("#status"), "element => element.dataset.ready === 'true'")
 
@@ -1203,7 +1211,13 @@ defmodule Fluffy.Playwright do
 
   @doc group: "Network"
   @doc playwright_only: true
-  @doc "Emulates the network being offline, or back online, and returns the session."
+  @doc """
+  Emulates the network being offline, or back online, and returns the session.
+
+  Offline mode affects HTTP requests. An established WebSocket can stay open
+  and may still deliver messages, depending on the browser. Don't rely on
+  `set_offline(session, true)` to disconnect a LiveView or trigger a reconnect.
+  """
   @spec set_offline(Session.t(), boolean()) :: Session.t()
   def set_offline(session, offline) when is_boolean(offline) do
     set_context!(session, :browser_context_setters, :set_offline, &BrowserContext.set_offline(&1, offline))
