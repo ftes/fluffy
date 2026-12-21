@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
@@ -39,13 +40,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 21
+          # A previous skip can be more than 20 commits back. Repair only reads the recent log.
+          fetch-depth: ${{ env.EDITOR_PHASE == 'infer' && '0' || '21' }}
           persist-credentials: false
+      - id: focus
+        run: |
+          src=lib/fluffy
+          cases=test/conformance
+          areas=(
+            "locators $src/locator* $src/frame_locator.ex $src/strictness_error.ex test/fluffy/locator $cases/*locator* $cases/*diagnostics* $cases/test_id* $cases/regex*"
+            "phoenix-and-static $src/driver/phoenix $src/driver/static* test/fluffy/driver/phoenix $cases/phoenix* $cases/static* $cases/html* $cases/template* $cases/*action* $cases/clear_set_checked* $cases/*submission* $cases/form* $cases/initial_conn*"
+            "sessions-and-pages $src/session* $src/page* $src/backend* $src/internal $src/driver/no_document* $src/open_browser.ex test/session* test/internal* $cases/*page* $cases/*navigation* $cases/session* $cases/open_browser* $cases/cookie* $cases/reload* $cases/step*"
+            "liveview $src/driver/live* $src/live_view_error.ex test/fluffy/driver/live $cases/live* $cases/client_navigation*"
+            "assertions-and-timeouts $src/assert* $src/expect* $src/deadline.ex $src/*timeout* test/assert* test/fluffy/test_timeout* $cases/*expectation* $cases/*timeout* $cases/*assert* $cases/poll* $cases/element_state*"
+            "playwright-and-events $src/playwright* $src/driver/playwright* $src/event* $src/download.ex $src/*file* $src/server_trace.ex test/playwright* test/event* test/server_trace* test/browser* $cases/*event* $cases/browser* $cases/playwright* $cases/clock* $cases/file* $cases/route*"
+            "test-support $src/sandbox.ex $src/test_info.ex $src/application.ex test/application* test/support* test/ecto_sandbox* test/sandbox* test/fuzz test/http_fixture* test/test_helper.exs test/dependency*"
+            "driver-contracts lib/fluffy.ex $src/driver/contract.ex $src/driver/registry.ex $src/capability* $src/*error.ex $src/options* test/backend* test/capability* test/driver* test/operation* test/*option* test/registration* $cases/*capability* $cases/native_options* $cases/unwrap*"
+          )
+          read -r area paths <<< "${areas[$(( (GITHUB_RUN_NUMBER - 1) % ${#areas[@]} ))]}"
+          echo "area=$area" >> "$GITHUB_OUTPUT"
+          echo "paths=$paths" >> "$GITHUB_OUTPUT"
       - id: select
         uses: ftes/ci/opencode-nightly@04f526bd785defc130a611622b437f88ef70b7c7 # v1.0.33
         with:
           phase: select
-          focus: Evidence of maintenance problems across Fluffy's drivers
+          focus: ${{ steps.focus.outputs.area }}
+          focus-paths: ${{ steps.focus.outputs.paths }}
+          skip-history: ${{ env.EDITOR_PHASE == 'infer' }}
       - name: Give the editor recent changes for context
         if: steps.select.outputs.eligible == 'true'
         run: |
