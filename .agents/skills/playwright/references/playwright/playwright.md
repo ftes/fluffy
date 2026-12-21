@@ -19,8 +19,8 @@ guides are at hexdocs.pm/playwright_ex.
   write `timeout: :infinity` for none, and never use `0` for an immediate check.
 - A Chromium `--enable-features=`/`--disable-features=` in `launch_options: [args: ...]` replaces
   the list Playwright passes (Chromium keeps the last flag): repeat Playwright's features, from
-  `chromiumSwitches.ts` at the tag of the package's `DRIVER_VERSION` (for 1.65.2,
-  github.com/microsoft/playwright/blob/v1.65.2/packages/playwright-core/src/server/chromium/chromiumSwitches.ts),
+  `chromiumSwitches.ts` at the tag of the package's `DRIVER_VERSION` (for 1.66.1,
+  github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/chromium/chromiumSwitches.ts),
   or leave the flag out.
 - There is no npm, `package.json`, `playwright.config.ts` or `@playwright/test`:
   `mix playwright.install` installs the driver and browsers, and Elixir config replaces the rest.
@@ -57,6 +57,8 @@ guides are at hexdocs.pm/playwright_ex.
   `get_by_placeholder`, `get_by_text`, `get_by_alt_text` or `get_by_title`, `get_by_test_id`;
   `Page.locator/3` with CSS or XPath last, never by CSS classes or DOM structure. Narrow by
   chaining and `Locator.filter/2`. Locators are strict: an action on several matches fails.
+  For hidden duplicates, use `Locator.visible/1` on one locator or `locate_only_visible: true`
+  for the context. The context option also changes counts.
 - Assert with `Playwright.Expect`'s web-first matchers, which retry until their timeout:
   `Expect.to_be_visible!(locator)`. `assert Locator.is_visible!(locator)` reads once and races the
   page. An `Expect.poll!` callback that raises fails at once instead of retrying.

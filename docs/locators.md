@@ -36,6 +36,25 @@ Use `first`, `last`, or zero-based `nth` when position matters.
 `by_css("td") |> nth(2) |> within(by_css("tr"))` picks the third cell **in each
 row**; `by_css("tr") |> by_css("td") |> nth(2)` picks one cell overall.
 
+### Visible matches
+
+If a mobile menu and a desktop menu share a test ID, use
+`by_test_id("menu") |> filter(visible: true)` to pick the visible one.
+Phoenix checks [visibility from markup](assertions.md#visibility-and-dom-presence)
+such as the `hidden` attribute. If CSS hides one menu, use Playwright.
+
+For a whole Playwright session, opt in when creating the browser context:
+
+```elixir
+session = start_session(:playwright, browser_context: [locate_only_visible: true])
+```
+
+Counts and assertions then see only visible matches, and `first`, `last` and
+`nth` select among them. A count of zero can mean the element is hidden.
+An explicit `filter(visible: false)` still finds hidden elements. For role
+locators, pass `include_hidden: true` too if the element is hidden from the
+accessibility tree. Phoenix sessions support per-locator filters only.
+
 ### Matching names and state
 
 Text, labels, and role names match normalized substrings by default; pass

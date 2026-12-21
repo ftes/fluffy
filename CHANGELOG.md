@@ -2,8 +2,23 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** Requires [PlaywrightEx 1.66.0](https://hexdocs.pm/playwright_ex/1.66.0/changelog.html).
+  Both backends adopt its changes to URL-derived cookie paths and accessible
+  names for options and option groups. Playwright sessions also inherit changes
+  to ARIA snapshots and async locator predicates in `wait_for_function`.
+  See the linked changelog for migration advice.
+
+### Added
+
+- `Fluffy.Playwright.new_page(session, background: true)` opens a tab without bringing it to the front.
+- Playwright sessions accept `browser_context: [locate_only_visible: true]` to restrict locator matches to visible elements.
+
 ### Fixed
 
+- On Playwright, `by_label`, `by_role` and accessible name assertions now use
+  associated labels for form-associated custom elements.
 - Phoenix keeps cookies set before a redirect loop fails and no longer crashes on
   `Set-Cookie` headers with a bare `Domain` or `Max-Age` attribute.
 - On the Phoenix drivers, `content/1` now uses browser escaping and end tags for HTML

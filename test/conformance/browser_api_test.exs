@@ -11,6 +11,37 @@ defmodule Fluffy.Conformance.BrowserAPITest do
   alias Fluffy.Support.Server
 
   @tag driver: :playwright
+  test "a background page is tracked and usable without changing the session selection" do
+    session = start_session(:playwright)
+    main = current_page(session)
+    other = new_page(session, background: true)
+    assert current_page(session) == main
+    assert other in pages(session)
+
+    session
+    |> switch_page(other)
+    |> visit("/harness")
+    |> set_html(~s(<button onclick="this.textContent='Lumos'">Cast</button>))
+    |> click(by_role(:button, name: "Cast"))
+    |> assert(visible(by_role(:button, name: "Lumos")))
+
+    assert_raise NimbleOptions.ValidationError, fn -> new_page(session, timeout: 100) end
+  end
+
+  @tag driver: :playwright
+  test "visible-only contexts filter before indexing and respect explicit hidden filters" do
+    html = "<p hidden>Secret</p><p>Lumos</p><p>Nox</p>"
+    spells = by_css("p")
+
+    :playwright
+    |> session_for_html(html, browser_context: [locate_only_visible: true])
+    |> assert(count(spells, 2))
+    |> assert(text(first(spells), "Lumos"))
+    |> assert(text(nth(spells, 1), "Nox"))
+    |> assert(spells |> filter(visible: false) |> first() |> text("Secret"))
+  end
+
+  @tag driver: :playwright
   test "creates page handles sharing cookies without changing the selection" do
     session = start_session(:playwright)
     main = current_page(session)

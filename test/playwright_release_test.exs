@@ -34,9 +34,14 @@ defmodule Fluffy.PlaywrightReleaseTest do
       for {path, original} <- originals do
         expected =
           case path do
-            "CHANGELOG.md" -> "## Unreleased\n\n### Changed\n\n- Requires PlaywrightEx 1.0.1.\n"
-            "docs/installation.md" -> ~s({:playwright, "~> 1.0.1", hex: :playwright_ex}\n{:phoenix, "~> 1.0.0"}\n)
-            _ -> String.replace(original, "1.0.0", "1.0.1")
+            "CHANGELOG.md" ->
+              "## Unreleased\n\n### Changed\n\n- Requires [PlaywrightEx 1.0.1](https://hexdocs.pm/playwright_ex/1.0.1/changelog.html).\n"
+
+            "docs/installation.md" ->
+              ~s({:playwright, "~> 1.0.1", hex: :playwright_ex}\n{:phoenix, "~> 1.0.0"}\n)
+
+            _ ->
+              String.replace(original, "1.0.0", "1.0.1")
           end
 
         assert File.read!(Path.join(dir, path)) == expected
@@ -46,10 +51,12 @@ defmodule Fluffy.PlaywrightReleaseTest do
 
   @tag :tmp_dir
   test "lists the requirement first under Changed in the Unreleased section, replacing an older one", %{tmp_dir: dir} do
-    bullet = "- Requires PlaywrightEx 1.0.1."
+    bullet = "- Requires [PlaywrightEx 1.0.1](https://hexdocs.pm/playwright_ex/1.0.1/changelog.html)."
     released = "## 0.9.0\n\n### Changed\n\n- Requires PlaywrightEx 0.9.0.\n"
 
     cases = [
+      {"## Unreleased\n\n### Changed\n\n- **Breaking:** Requires [PlaywrightEx 1.0.0](https://hexdocs.pm/playwright_ex/1.0.0/changelog.html).\n  Cookie paths changed.\n\n#{released}",
+       "## Unreleased\n\n### Changed\n\n- **Breaking:** Requires [PlaywrightEx 1.0.1](https://hexdocs.pm/playwright_ex/1.0.1/changelog.html).\n  Cookie paths changed.\n\n#{released}"},
       {"## Unreleased\n\n#{released}", "## Unreleased\n\n### Changed\n\n#{bullet}\n\n#{released}"},
       {"## Unreleased\n\n### Upgrading from 0.9\n\n1. Update the spell.\n\n### Added\n\n- Owls.\n\n#{released}",
        "## Unreleased\n\n### Upgrading from 0.9\n\n1. Update the spell.\n\n### Changed\n\n#{bullet}\n\n### Added\n\n- Owls.\n\n#{released}"},

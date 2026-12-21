@@ -111,11 +111,12 @@ session
 ```
 
 `Fluffy.Playwright.new_page(session)` returns a new blank page handle without changing the session's
-selection. Pass that handle to `Fluffy.Playwright.switch_page/2` or `Fluffy.Playwright.close_page/2`:
+selection. Pass `background: true` to keep the current browser tab in front too.
+Pass the handle to `Fluffy.Playwright.switch_page/2` or `Fluffy.Playwright.close_page/2`:
 
 ```elixir
 main = current_page(session)
-common_room = new_page(session)
+common_room = new_page(session, background: true)
 
 session
 |> switch_page(common_room)

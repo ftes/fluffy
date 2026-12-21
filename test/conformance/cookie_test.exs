@@ -47,8 +47,11 @@ defmodule Fluffy.Conformance.CookieTest do
 
       session = add_cookies(session, [%{name: "toad", value: "trevor", url: "http://hogwarts.example/owlery/post"}])
 
-      assert [%{domain: "hogwarts.example", path: "/owlery/", secure: false}] =
-               cookies(session, "http://hogwarts.example/owlery/")
+      assert [%{domain: "hogwarts.example", path: "/owlery", secure: false}] =
+               cookies(session, "http://hogwarts.example/owlery")
+
+      assert cookies(session, "http://hogwarts.example/owlery/post") == cookies(session, "http://hogwarts.example/owlery")
+      assert cookies(session, "http://hogwarts.example/owlery2") == []
     end
 
     @tag driver: driver

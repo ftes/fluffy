@@ -148,7 +148,7 @@ These changes compile, but tests behave differently. The silent ones come first.
 | `config :fluffy, :playwright` | `config :playwright, :test` |
 | `engine:` | `browser_name:` |
 | `assets_dir:`, `enabled:` | gone |
-| `executable:` | usually drop it; otherwise `config :playwright, :driver, executable:` with a Playwright 1.65 CLI such as `node_modules/.bin/playwright`, not `cli.js` |
+| `executable:` | usually drop it; otherwise `config :playwright, :driver, executable:` with a Playwright 1.66.1 CLI such as `node_modules/.bin/playwright`, not `cli.js` |
 | `config :fluffy, timeout:` | `phoenix_backend_timeout`; Playwright Test's `action_timeout`, `navigation_timeout`, `expect: [timeout:]` |
 | `start_session(timeout:)` | gone: pass `timeout:` per call, or for a browser test `@tag Playwright.Test.use(action_timeout: ...)` |
 | `config :fluffy, base_url:` | Playwright Test's `base_url` |

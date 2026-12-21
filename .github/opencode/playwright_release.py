@@ -34,7 +34,11 @@ for example, set_offline/2 may leave established sockets open, so it cannot reli
 a disconnect. Check the evidence for this release. Return [] if no docs need updating.
 Compare PlaywrightEx changelog changes with the API and implementation diff and Fluffy inventory.
 Check for inherited driver behavior even without signature changes, and patch fixes without new APIs.
-In notes, give one short plain-text line per user-visible Fluffy change, grouped by Added, Changed,
+In notes, use "InheritedBreaking" for ONE short summary of inherited breaking changes, including
+Phoenix parity. Name affected Fluffy calls and drivers, plus any extra action specific to Fluffy.
+The updater attaches this to the requirement and links the versioned PlaywrightEx changelog for
+details and migration steps. Do not repeat upstream explanations or list these changes again.
+For Fluffy's own changes, give one short plain-text line per change, grouped by Added, Changed,
 Fixed or Breaking. Use Fluffy names and specify affected drivers. For Breaking supply both change
 and migration (one concrete action for the same changelog bullet). Flag any coordinated migration
 in review for the release maintainer. Omit unavailable APIs, proposed wrappers, tooling-only changes,
@@ -59,7 +63,7 @@ CLASSIFICATION_SCHEMA = {
     "properties": {
         "members": CLASSIFICATION_GROUP, "events": CLASSIFICATION_GROUP, "review": LINES, "docs": LINES,
         "notes": {"type": "object", "additionalProperties": False, "properties": {
-            "Added": LINES, "Changed": LINES, "Fixed": LINES,
+            "Added": LINES, "Changed": LINES, "Fixed": LINES, "InheritedBreaking": {"type": "string"},
             "Breaking": {"type": "array", "items": {
                 "type": "object", "additionalProperties": False, "required": ["change", "migration"],
                 "properties": {"change": {"type": "string"}, "migration": {"type": "string"}},
@@ -321,8 +325,12 @@ def note_line(value):
 
 
 def validate_notes(notes):
-    run.check(type(notes) is dict and notes.keys() <= {"Added", "Changed", "Fixed", "Breaking"}, "Invalid notes")
+    run.check(type(notes) is dict and notes.keys() <= {"Added", "Changed", "Fixed", "Breaking", "InheritedBreaking"},
+              "Invalid notes")
     for kind, entries in notes.items():
+        if kind == "InheritedBreaking":
+            note_line(entries)
+            continue
         run.check(type(entries) is list, "Expected a list of changes")
         for entry in entries:
             if kind == "Breaking":
@@ -338,6 +346,11 @@ def apply_notes(notes):
     path = Path("CHANGELOG.md")
     before, rest = path.read_text().split("## Unreleased\n", 1)
     section, separator, later = rest.partition("\n## ")
+    if impact := notes.get("InheritedBreaking"):
+        requirement = r"^- (?:\*\*Breaking:\*\* )?(Requires \[PlaywrightEx .*)$"
+        section, count = re.subn(requirement, lambda match: f"- **Breaking:** {match[1]}\n  {impact}",
+                                 section, flags=re.M)
+        run.check(count == 1, "Expected one linked PlaywrightEx requirement in Unreleased")
     breaking = notes.get("Breaking", [])
     for kind in ("Changed", "Added", "Fixed"):
         entries = notes.get(kind, [])

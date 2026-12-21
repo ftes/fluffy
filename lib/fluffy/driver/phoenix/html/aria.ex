@@ -1025,6 +1025,11 @@ defmodule Fluffy.Driver.Phoenix.HTML.Aria do
     caption_or_title(aria, node, "figcaption", context, visited)
   end
 
+  defp native_name(_aria, %{tag: tag} = node, _references, _context, visited) when tag in ["option", "optgroup"] do
+    label = text_attribute(node, "label")
+    if not Regex.match?(~r/\A#{@js_white_space}*\z/u, label), do: {label, visited}
+  end
+
   defp native_name(_aria, %{tag: tag} = node, _references, _context, visited) when tag in ["img", "area"] do
     {non_blank_attribute(node, ["alt"]) || text_attribute(node, "title"), visited}
   end

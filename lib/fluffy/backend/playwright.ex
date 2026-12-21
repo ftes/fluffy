@@ -172,9 +172,9 @@ defmodule Fluffy.Backend.Playwright do
   end
 
   @impl true
-  def new_page(session) do
+  def new_page(session, options) do
     context = Session.context(session)
-    browser_page = BrowserContext.new_page!(context.browser_context)
+    browser_page = BrowserContext.new_page!(context.browser_context, options)
     Session.register_page(session, page_record(browser_page))
   end
 

@@ -30,6 +30,7 @@ defmodule Fluffy.Options do
   # Calls that, as in Playwright, have no timeout: they wait while a script blocks the page.
   @untimed_schema NimbleOptions.new!([])
   @untimed_actions [
+    :new_page,
     :content,
     :pdf,
     :emulate_media,
@@ -80,6 +81,7 @@ defmodule Fluffy.Options do
 
   # Playwright-only actions, whose options pass through the same way.
   @playwright_actions [
+    new_page: {Playwright.BrowserContext, :new_page, 2},
     hover: {Playwright.Locator, :hover, 2},
     drag_to: {Playwright.Locator, :drag_to, 3},
     press_sequentially: {Playwright.Locator, :press_sequentially, 3},
