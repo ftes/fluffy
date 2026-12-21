@@ -51,6 +51,8 @@ defmodule Fluffy.PlaywrightReleaseTest do
 
     cases = [
       {"## Unreleased\n\n#{released}", "## Unreleased\n\n### Changed\n\n#{bullet}\n\n#{released}"},
+      {"## Unreleased\n\n### Upgrading from 0.9\n\n1. Update the spell.\n\n### Added\n\n- Owls.\n\n#{released}",
+       "## Unreleased\n\n### Upgrading from 0.9\n\n1. Update the spell.\n\n### Changed\n\n#{bullet}\n\n### Added\n\n- Owls.\n\n#{released}"},
       {"## Unreleased\n\nSince 0.9.\n\n### Changed\n\n- Faster brooms.\n\n#{released}",
        "## Unreleased\n\nSince 0.9.\n\n### Changed\n\n#{bullet}\n- Faster brooms.\n\n#{released}"},
       {"## Unreleased\n\nSince 0.9.\n\n### Added\n\n- Owl post.\n\n### Fixed\n\n- Snitch.\n\n#{released}",

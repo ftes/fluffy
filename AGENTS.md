@@ -35,11 +35,17 @@ warnings-as-errors compilation, the usage rules check, Credo, the docs build, Di
 test suite. When reviewing a change or fixing review findings, follow
 [Reviewing](CONTRIBUTING.md#reviewing).
 
-A change users can see gets an entry under `## Unreleased` in `CHANGELOG.md`, written as a change
-from the last final release. One that breaks a suite is a one-line **Breaking:** item under
-Changed, with the porting steps in the upgrade notes (`docs/upgrading.md`). The section becomes
-the GitHub release notes, so its links are absolute HexDocs links. Refactors, tests, docs fixes
-and CI changes get no entry.
+A change users can see gets an entry under `## Unreleased` in `CHANGELOG.md`, relative to the
+last final release. For a change that can break a suite, start a `### Changed` bullet with
+**Breaking:** and say what to update in the same bullet. The section becomes the GitHub
+release notes, so use absolute HexDocs links. Refactors, tests, docs fixes and CI changes get no entry.
+
+When a breaking major or minor release needs several coordinated steps, put them in
+`### Upgrading from X.Y` at the start of that release's changelog section. Cover only the
+transition from the previous release line (for example, 0.9 to 0.10). Keep the individual
+breaking bullets short and avoid repeating the steps. Reserve a separate, version-specific
+guide for a long migration. Leave earlier guides such as `docs/upgrading.md` (from 0.8)
+focused on their original transition.
 
 - `mix setup` installs deps, builds test assets and installs Chromium. Tests need PostgreSQL
   (`FLUFFY_DB_*` overrides the defaults in `config/test.exs`); `FLUFFY_BROWSER` picks

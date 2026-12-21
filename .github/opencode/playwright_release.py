@@ -36,7 +36,8 @@ Compare PlaywrightEx changelog changes with the API and implementation diff and 
 Check for inherited driver behavior even without signature changes, and patch fixes without new APIs.
 In notes, give one short plain-text line per user-visible Fluffy change, grouped by Added, Changed,
 Fixed or Breaking. Use Fluffy names and specify affected drivers. For Breaking supply both change
-and migration (concrete porting steps). Omit unavailable APIs, proposed wrappers, tooling-only changes,
+and migration (one concrete action for the same changelog bullet). Flag any coordinated migration
+in review for the release maintainer. Omit unavailable APIs, proposed wrappers, tooling-only changes,
 the automatic version requirement and duplicates of Fluffy's Unreleased entries. No bullet markers,
 HTML or links. Return an empty notes object if nothing applies.
 """
@@ -73,7 +74,7 @@ VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+
 INVENTORY = run.PLAYWRIGHT_MEMBERS
 DEPENDENCY = r'^[ \t]*\{:playwright, "~> ([^"]+)", hex: :playwright_ex\},?$'
 UPDATE_FILES = (
-    *LOCKFILES, "mix.exs", "CHANGELOG.md", "docs/upgrading.md", "docs/installation.md", "usage-rules.md", run.PLAYWRIGHT_CLASSIFICATIONS,
+    *LOCKFILES, "mix.exs", "CHANGELOG.md", "docs/installation.md", "usage-rules.md", run.PLAYWRIGHT_CLASSIFICATIONS,
     ".agents/skills/playwright/SKILL.md",
     ".agents/skills/playwright/references/playwright/playwright.md",
 )
@@ -341,7 +342,7 @@ def apply_notes(notes):
     for kind in ("Changed", "Added", "Fixed"):
         entries = notes.get(kind, [])
         if kind == "Changed":
-            entries = ["**Breaking:** " + item["change"] for item in breaking] + entries
+            entries = [f"**Breaking:** {item['change']} {item['migration']}" for item in breaking] + entries
         if not entries:
             continue
         heading = f"\n### {kind}\n"
@@ -354,13 +355,6 @@ def apply_notes(notes):
         else:
             section = section.rstrip() + "\n" + heading + "\n" + bullets
     path.write_text(before + "## Unreleased\n" + section + separator + later)
-    if breaking:
-        guide = Path("docs/upgrading.md")
-        heading = "\n## Behavior changes\n"
-        intro, rest = guide.read_text().split(heading, 1)
-        lead, items = rest.split("\n- ", 1)
-        steps = "".join(f"- {item['change']} {item['migration']}\n" for item in breaking)
-        guide.write_text(intro + heading + lead + "\n" + steps + "- " + items)
 
 
 def classify(context):
