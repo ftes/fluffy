@@ -1,4 +1,4 @@
-# Changelog for v1.0
+# Changelog
 
 ## Unreleased
 
