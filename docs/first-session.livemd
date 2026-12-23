@@ -2,7 +2,7 @@
 
 ```elixir
 Mix.install([
-  {:fluffy, "1.0.0-rc.1"},
+  {:fluffy, "~> 1.0.0-rc.1"},
   {:bandit, "~> 1.6"}
 ])
 ```
