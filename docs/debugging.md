@@ -57,10 +57,11 @@ test "brews Polyjuice" do
 end
 ```
 
-Open `test-results/<test>/error-context.md` for the failure, source and page's
-ARIA snapshot. To replay the actions, run
-`mix playwright.cli show-trace test-results/<test>/trace.zip`. One trace covers
-every page of every session in the test. Steps nest and link to source on all
+Read `test-results/<test>/error-context.md` for the failure, source and, when available,
+the page's ARIA snapshot and [server log](#the-server-in-the-trace). Open the trace with
+`mix playwright.cli show-trace test-results/<test>/trace.zip` or
+[inspect it in the terminal](https://hexdocs.pm/playwright_ex/debugging-and-ci.html#traces).
+One trace covers every page of every session in the test. Steps nest and link to source on all
 drivers; a Phoenix-only trace contains steps but no browser pages. To keep
 traces only for failures, configure `trace: :retain_on_failure`
 ([CI](installation.md#ci)).
@@ -98,6 +99,18 @@ Phoenix sessions' requests and LiveViews run in the test's process and are not p
 
 ### Inspect the current page
 
+On Playwright, check the accessible names and states in the part of the page
+you're debugging. Omit the locator for the whole page:
+
+```elixir
+IO.puts(Fluffy.Playwright.aria_snapshot(session, by_role(:dialog)))
+```
+
+To try this at a breakpoint, follow Playwright's
+[IEx and Inspector instructions](https://hexdocs.pm/playwright_ex/debugging-and-ci.html#watching-it-run).
+Put `IEx.pry()` where `session` is bound. To pause a headed browser in the Inspector
+from a pipeline, insert `|> Fluffy.unwrap(&Playwright.Page.pause!/1)`.
+
 For a layout problem, capture the rendered browser page. `screenshot/2` returns
 the PNG bytes; `path:` also saves them:
 
@@ -118,6 +131,20 @@ session
 See [CI](installation.md#ci) to keep traces, screenshots and videos from failures,
 or [Troubleshooting](installation.md#troubleshooting) to log browser output. See [Advanced events and pages](advanced-events.md)
 for downloads, popups, dialogs, and network events.
+
+## From a bug report to a regression test
+
+Use [Playwright's CLI](https://hexdocs.pm/playwright_ex/debugging-and-ci.html#explore-a-bug-report) to try
+the reported steps against the running app. If you need an existing login, follow
+[Automating your existing browser](https://hexdocs.pm/playwright_ex/existing-browser.html).
+
+`start_session(:playwright, ...)` creates a fresh context even with `browser:`, so your
+browser login doesn't carry over. Recreate the data and login with test fixtures.
+Start with the Phoenix backend if it
+can reproduce the bug. Use Playwright when the failure depends on JavaScript, layout
+or browser events. For example, if clicking “Brew” does nothing after editing a field,
+assert the potion appears and check [which events the click triggered](#the-server-in-the-trace).
+Confirm the test fails for the reported reason before fixing the app, then rerun it.
 
 ## Native escape hatch
 

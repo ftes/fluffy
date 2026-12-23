@@ -17,6 +17,10 @@ Use these alongside Playwright's rules (`deps/fluffy/docs/installation.md`). For
 - Driver capabilities (`deps/fluffy/docs/capabilities.md`): choose Playwright for CSS visibility, JavaScript, focus and browser events. Phoenix ignores `data-confirm` and LiveView debounce/throttle. For HTTP status, inspect a browser response event.
 - Hidden elements (`deps/fluffy/docs/assertions.md`): check hidden inputs with a CSS locator and `value` or `count`. For a styled checkbox or radio, act on the visible label element; `by_label` targets the input. Closed dropdown options (`deps/fluffy/docs/actions.md`) are invisible even in a browser: distinguish available options from the current selection.
 
+## Debugging
+
+- For a failing test or bug report, start with `deps/fluffy/docs/debugging.md`. On Playwright, check the Phoenix events and queries under the browser action in the trace.
+
 ## Native calls and existing suites
 
 - Native access (`deps/fluffy/docs/debugging.md`): prefer Fluffy's reads and actions to `evaluate` or `unwrap`. Don't consume LiveView navigation notifications, close or replace the native page, remove listeners, stop tracing, or pass `no_wait_after:` or `signal:`. Don't alias `Fluffy.Playwright` as `Playwright` where you use the dependency's modules.
