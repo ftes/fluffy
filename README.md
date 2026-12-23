@@ -27,6 +27,9 @@ start_session(:phoenix)
 [Install Fluffy](docs/installation.md), then follow [Your first test](docs/usage.md#your-first-test)
 for the imports and session setup used above.
 
+[Test a page two ways](docs/first-session.livemd) in Livebook with a small
+Phoenix endpoint and Chromium. No existing app or database required.
+
 Coming from PhoenixTest? The [migration guide](docs/migration-from-phoenix-test.md)
 maps common helpers to Fluffy's API. For an existing
 Fluffy suite, see [Upgrading from 0.8](docs/upgrading.md).

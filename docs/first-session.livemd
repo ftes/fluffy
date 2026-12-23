@@ -1,0 +1,98 @@
+# Test a page two ways
+
+```elixir
+Mix.install([
+  {:fluffy, "~> 1.0.0-rc.1"},
+  {:bandit, "~> 1.6"}
+])
+```
+
+## Give Fluffy a page to visit
+
+This tiny Phoenix endpoint serves two pages. It listens on a free loopback
+port so Chromium can reach it. The Phoenix backend calls it in-process.
+Neither page needs a database or JavaScript.
+
+```elixir
+defmodule Kennel.Endpoint do
+  use Phoenix.Endpoint, otp_app: :kennel
+  plug :page
+
+  defp page(conn, _) do
+    html =
+      case conn.request_path do
+        "/" -> ~s(<a href="/sleep">Play flute</a>)
+        "/sleep" -> "<h1>Fluffy is asleep</h1>"
+        _ -> ""
+      end
+
+    conn |> put_resp_content_type("text/html") |> send_resp(200, html)
+  end
+end
+```
+
+## Run the same test twice
+
+The first run downloads the Playwright driver and Chromium. Use a machine
+with Chromium's system dependencies. To try just the in-process test, skip
+this cell and remove `:playwright` from the list below.
+
+```elixir
+Playwright.Driver.install_browsers(["chromium"])
+```
+
+```elixir
+ExUnit.start(autorun: false)
+
+defmodule KennelTest do
+  use ExUnit.Case
+  use Playwright.Test
+  use Fluffy.Assert
+
+  import Fluffy
+  import Fluffy.Locator.Roles
+
+  setup_all do
+    Application.put_env(:kennel, Kennel.Endpoint,
+      adapter: Bandit.PhoenixAdapter,
+      server: true,
+      http: [ip: {127, 0, 0, 1}, port: 0],
+      url: [host: "127.0.0.1"]
+    )
+
+    start_supervised!(Kennel.Endpoint)
+    :ok
+  end
+
+  for backend <- [:phoenix, :playwright] do
+    test "play the flute with #{backend}" do
+      start_session(unquote(backend), endpoint: Kennel.Endpoint)
+      |> visit("/")
+      |> click(link("Play flute"))
+      |> assert_has(heading("Fluffy is asleep", exact: true))
+    end
+  end
+end
+
+ExUnit.run() |> Map.take([:total, :failures]) |> IO.inspect()
+```
+
+<!-- livebook:{"output":true} -->
+
+```
+%{total: 2, failures: 0}
+```
+
+## Read a failure
+
+Change the expected heading to `"Fluffy is awake"` and rerun the test cell.
+Look for the heading name in the failure. Here is part of Chromium's report:
+
+```text
+Locator:  Page.get_by_role(page, :heading, name: "Fluffy is awake", exact: true) |> Locator.visible()
+Expected: not 0
+Received: 0
+```
+
+`assert_has` needs at least one visible match. Both backends found zero, so
+check the text served at `/sleep` first. Restore `"Fluffy is asleep"` to pass.

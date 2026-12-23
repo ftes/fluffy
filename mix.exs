@@ -9,6 +9,7 @@ defmodule Fluffy.MixProject do
   @guides [
     "docs/why-fluffy.md",
     "docs/installation.md",
+    "docs/first-session.livemd",
     "docs/usage.md",
     "docs/locators.md",
     "docs/actions.md",
