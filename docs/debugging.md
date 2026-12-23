@@ -57,9 +57,10 @@ test "brews Polyjuice" do
 end
 ```
 
-For a CI failure, read `test-results/<test>/error-context.md`, including the
-[server log](#the-server-in-the-trace), then
-[inspect the trace in the viewer or terminal](https://hexdocs.pm/playwright_ex/debugging-and-ci.html#traces).
+Read `test-results/<test>/error-context.md` for the failure, source and, when available,
+the page's ARIA snapshot and [server log](#the-server-in-the-trace). Open the trace with
+`mix playwright.cli show-trace test-results/<test>/trace.zip` or
+[inspect it in the terminal](https://hexdocs.pm/playwright_ex/debugging-and-ci.html#traces).
 One trace covers every page of every session in the test. Steps nest and link to source on all
 drivers; a Phoenix-only trace contains steps but no browser pages. To keep
 traces only for failures, configure `trace: :retain_on_failure`
@@ -135,10 +136,11 @@ for downloads, popups, dialogs, and network events.
 
 Use [Playwright's CLI](https://hexdocs.pm/playwright_ex/debugging-and-ci.html#explore-a-bug-report) to try
 the reported steps against the running app. If you need an existing login, follow
-[Automating your existing browser](https://hexdocs.pm/playwright_ex/existing-browser.html). Passing
-`browser:` to `start_session(:playwright, ...)` creates a fresh context with its own cookies.
+[Automating your existing browser](https://hexdocs.pm/playwright_ex/existing-browser.html).
 
-Recreate the data and login with test fixtures. Start with the Phoenix backend if it
+`start_session(:playwright, ...)` creates a fresh context even with `browser:`, so your
+browser login doesn't carry over. Recreate the data and login with test fixtures.
+Start with the Phoenix backend if it
 can reproduce the bug. Use Playwright when the failure depends on JavaScript, layout
 or browser events. For example, if clicking “Brew” does nothing after editing a field,
 assert the potion appears and check [which events the click triggered](#the-server-in-the-trace).
