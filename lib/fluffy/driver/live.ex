@@ -24,6 +24,7 @@ defmodule Fluffy.Driver.Live do
   alias Fluffy.Internal.Navigation
   alias Fluffy.Internal.Navigation.Redirect
   alias Fluffy.Internal.Navigation.Submission
+  alias Fluffy.Internal.OperationFailure
   alias Fluffy.Locator
   alias Fluffy.Page
   alias Fluffy.Session
@@ -706,14 +707,11 @@ defmodule Fluffy.Driver.Live do
   defp put_timeout(options, timeout), do: Keyword.put(options, :timeout, timeout)
 
   defp raise_navigated_away(operation, arguments, deadline) do
-    [action: action_label(operation, arguments), reason: :navigated_away, locator: hd(arguments)]
+    [action: OperationFailure.public_operation(operation, arguments), reason: :navigated_away, locator: hd(arguments)]
     |> Fluffy.ActionabilityError.exception()
     |> TestTimeout.explain(deadline)
     |> raise()
   end
-
-  defp action_label(:set_checked, [_locator, desired, _options]), do: if(desired, do: :check, else: :uncheck)
-  defp action_label(operation, _arguments), do: operation
 
   # Checks the mailbox only: a view that left or patched reports it to Fluffy
   # right away. Returns the session on the patched document, if any, or the
